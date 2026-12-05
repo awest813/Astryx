@@ -63,6 +63,7 @@ src_engines_kotorbase_libkotorbase_la_SOURCES += \
     src/engines/kotorbase/swoopminigame.h \
     src/engines/kotorbase/pazaak.h \
     src/engines/kotorbase/creditssequence.h \
+    src/engines/kotorbase/partyrevival.h \
     src/engines/kotorbase/minigamedesc.h \
     src/engines/kotorbase/minigameruntime.h \
     src/engines/kotorbase/creatureinfo.h \
@@ -120,6 +121,7 @@ src_engines_kotorbase_libkotorbase_la_SOURCES += \
     src/engines/kotorbase/swoopminigame.cpp \
     src/engines/kotorbase/pazaak.cpp \
     src/engines/kotorbase/creditssequence.cpp \
+    src/engines/kotorbase/partyrevival.cpp \
     src/engines/kotorbase/minigamedesc.cpp \
     src/engines/kotorbase/minigameruntime.cpp \
     src/engines/kotorbase/creatureinfo.cpp \

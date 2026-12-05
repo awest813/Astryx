@@ -222,3 +222,8 @@ check_PROGRAMS                                       += tests/engines/kotorbase/
 tests_engines_kotorbase_test_creditssequence_SOURCES  = tests/engines/kotorbase/creditssequence.cpp
 tests_engines_kotorbase_test_creditssequence_LDADD    = $(kotorbase_LIBS)
 tests_engines_kotorbase_test_creditssequence_CXXFLAGS = $(test_CXXFLAGS)
+
+check_PROGRAMS                                       += tests/engines/kotorbase/test_partyrevival
+tests_engines_kotorbase_test_partyrevival_SOURCES     = tests/engines/kotorbase/partyrevival.cpp
+tests_engines_kotorbase_test_partyrevival_LDADD       = $(kotorbase_LIBS)
+tests_engines_kotorbase_test_partyrevival_CXXFLAGS    = $(test_CXXFLAGS)

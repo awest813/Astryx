@@ -597,6 +597,7 @@ void Module::unload(bool completeUnload) {
 	_pendingTutorialWindows.clear();
 	_workbenchRequested = false;
 	_creditsRequested = false;
+	_revivalTimer.reset();
 	if (_area) // The party (used to re-target the camera) dies with the area.
 		_cameraController.resetToOrbit();
 	_delayedConversation.reset();
@@ -1325,6 +1326,8 @@ void Module::processEventQueue() {
 
 		// Run NPC and party combat AI before executing movement/actions.
 		updateCombatAI();
+
+		updatePartyRevival();
 	}
 
 	lockFrame();
@@ -2311,31 +2314,85 @@ void Module::updateOutOfCombatRecovery() {
 		}
 	}
 
-	if (anyInCombat) {
-		_calmHeartbeats = 0;
+	if (anyInCombat)
 		return;
-	}
-
-	++_calmHeartbeats;
 
 	// Force points slowly come back outside of combat.
 	for (Creature *c : _area->getCreatures())
 		c->regenerateForcePoints();
+}
 
-	// Fallen party members get back up once nobody has fought for two
-	// heartbeats, even when no battle music transition happened (scripted
-	// damage, a death outside of a fight, ...).
-	if (_calmHeartbeats < 2)
-		return;
+bool Module::isPartySeenByHostile() const {
+	if (!_area)
+		return false;
 
+	for (Creature *c : _area->getCreatures()) {
+		if (c->isDead() || _partyController.isObjectPartyMember(c) || !isHostileToParty(c))
+			continue;
+
+		for (size_t i = 0; i < _partyController.getPartyMemberCount(); ++i) {
+			Creature *member = _partyController.getPartyMemberByIndex(static_cast<int>(i)).second;
+			if (member && c->hasSeenObject(member))
+				return true;
+		}
+	}
+
+	return false;
+}
+
+void Module::updatePartyRevival() {
+	bool anyFallen = false;
+	for (size_t i = 0; i < _partyController.getPartyMemberCount(); ++i) {
+		Creature *member = _partyController.getPartyMemberByIndex(static_cast<int>(i)).second;
+		if (member && member->isDead())
+			anyFallen = true;
+	}
+
+	// A fallen leader is replaced by a living member (Area::handleCreaturesDeath)
+	const uint32_t elapsed = static_cast<uint32_t>(MAX(_frameTime, 0.0f) * 1000.0f);
+	if (_revivalTimer.update(elapsed, anyFallen, [this]() { return isPartySeenByHostile(); }))
+		reviveParty();
+}
+
+void Module::reviveParty() {
 	Creature *leader = getPartyLeader();
-	if (!leader || leader->isDead())
+	if (!leader || leader->isDead() || !_area)
 		return;
 
 	for (size_t i = 0; i < _partyController.getPartyMemberCount(); ++i) {
 		Creature *member = _partyController.getPartyMemberByIndex(static_cast<int>(i)).second;
 		if (member && member->isDead())
 			member->resurrect(1);
+	}
+
+	// Those left far behind rejoin the leader in formation
+	float lx, ly, lz, ax, ay, az, angle;
+	leader->getPosition(lx, ly, lz);
+	leader->getOrientation(ax, ay, az, angle);
+
+	const glm::vec3 leaderPosition(lx, ly, lz);
+
+	for (size_t i = 1; i < _partyController.getPartyMemberCount(); ++i) {
+		Creature *member = _partyController.getPartyMemberByIndex(static_cast<int>(i)).second;
+		if (!member || (member == leader))
+			continue;
+
+		float mx, my, mz;
+		member->getPosition(mx, my, mz);
+		if (!needsRegroup(leaderPosition, glm::vec3(mx, my, mz)))
+			continue;
+
+		const glm::vec2 spot = getFormationPosition(glm::vec2(lx, ly), (az < 0.0f) ? -angle : angle, i);
+		glm::vec3 destination(spot.x, spot.y, _area->evaluateElevation(spot.x, spot.y));
+
+		// Not through walls: else, on the leader
+		if ((destination.z == FLT_MIN) || !_area->walkable(leaderPosition, destination))
+			destination = leaderPosition;
+
+		member->clearActions();
+		member->setPosition(destination.x, destination.y, destination.z);
+		member->setOrientation(0.0f, 0.0f, 1.0f, angle);
+		notifyObjectTeleported(*member);
 	}
 }
 

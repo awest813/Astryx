@@ -57,6 +57,7 @@ class GFF3WriterStruct;
 #include "src/engines/kotorbase/location.h"
 #include "src/engines/kotorbase/savedgame.h"
 #include "src/engines/kotorbase/partyleader.h"
+#include "src/engines/kotorbase/partyrevival.h"
 #include "src/engines/kotorbase/partycontroller.h"
 #include "src/engines/kotorbase/cameracontroller.h"
 #include "src/engines/kotorbase/creatureinfo.h"
@@ -756,7 +757,7 @@ protected:
 	float _playTime { 0.0f };
 	std::map<Common::UString, std::vector<bool>> _exploredMaps;
 	bool _inBattleMusic { false };  ///< Is the battle music track currently playing?
-	int _calmHeartbeats { 0 };      ///< Consecutive heartbeats without anyone in combat.
+	PartyRevivalTimer _revivalTimer;       ///< Fallen party members getting back up.
 	Object *_lastAcquiredItem { nullptr }; ///< Last item acquired via script events.
 	int _spellScriptId { -1 };
 	Object *_spellScriptCaster { nullptr };
@@ -890,9 +891,16 @@ private:
 	/** Award XP to the party for creatures that died this frame. */
 	void updateXPOnKill();
 
-	/** Heartbeat: out-of-combat Force regeneration, and fallen party members
-	 *  getting back up once nobody has been fighting for a while. */
+	/** Heartbeat: out-of-combat Force regeneration. */
 	void updateOutOfCombatRecovery();
+
+	/** Each frame: fallen party members get up once no hostile has seen the
+	 *  party for a while, and the far-off rejoin the leader. */
+	void updatePartyRevival();
+	/** Does a living hostile creature see a member of the party? */
+	bool isPartySeenByHostile() const;
+	/** Revive the fallen party members; bring those far away to the leader. */
+	void reviveParty();
 
 	/** Is this creature hostile to the player's party? */
 	bool isHostileToParty(const Creature *creature) const;

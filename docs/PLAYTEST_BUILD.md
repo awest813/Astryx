@@ -252,6 +252,13 @@ new way:
   the way KotOR.js reads them — check against retail saves). NPCs now use
   the stats and Force powers of their `.utc` blueprint, so fights may be
   harder than in earlier builds.
+- **Fallen companions** get up (at 1 HP) once no living hostile has seen
+  the party for five seconds, checked once a second, as in KotOR.js; it
+  used to be two heartbeats without anyone in combat. Members more than
+  40 m from the leader are then placed beside it (KotOR.js' formation 0,
+  else on the leader if the walkmesh doesn't allow it). When the whole
+  party falls, TLK 42351 is shown before the load menu. Not done: the
+  original's slow-motion fade before that message.
 - **Force powers, talents, effects and items** follow the rules but are
   untested with game data; confirm in play:
   - AI talents (`GetCreatureTalentBest/Random`) pick from known powers the

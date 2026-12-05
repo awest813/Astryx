@@ -104,6 +104,9 @@ void Module::showMenu() {
 	showIngameOptionsMenu();
 }
 
+/** The death message shown when the whole party has fallen (KotOR.js). */
+static const uint32_t kStrRefDeathMessage = 42351;
+
 void Module::showDeathGUI() {
 	if (_inDialog || !_ingame || !_running)
 		return;
@@ -113,8 +116,18 @@ void Module::showDeathGUI() {
 	_partyLeaderController.stopMovement();
 	_ingame->hideSelection();
 
-	// As in the original, a defeated party can only load a game or quit;
-	// no saving, and no returning to the dead party.
+	// KotOR I tells the player the party has fallen (TLK 42351, as in KotOR.js).
+	const Common::UString message = TalkMan.getString(kStrRefDeathMessage);
+	if (!message.empty()) {
+		ConfirmDialog dialog(_console);
+		dialog.setText(message);
+		dialog.show();
+		dialog.run();
+		dialog.hide();
+	}
+
+	// A defeated party can only load a game or quit; no saving, and no
+	// returning to the dead party.
 	SaveLoadMenu menu(*this, _console, kSaveLoadMenuTypeLoad, true);
 	menu.show();
 
