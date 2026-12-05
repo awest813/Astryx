@@ -170,6 +170,9 @@ public:
 	/** Advance a paced opponent's turn by @p dt seconds. */
 	void update(float dt);
 
+	/** How many cards the player has drawn this match (for the tutorial). */
+	int getPlayerDraws() const { return _playerDraws; }
+
 	/** The GUI sounds played since the last call, oldest first. */
 	std::vector<Common::UString> takeSounds();
 
@@ -200,6 +203,8 @@ private:
 	uint32_t _setMessage { 0 };
 
 	std::vector<Common::UString> _sounds;
+
+	int _playerDraws { 0 };
 
 	bool _paced { false };
 	float _wait { 0.0f };      ///< Seconds until the opponent's next step.

@@ -63,6 +63,7 @@ src_engines_kotorbase_libkotorbase_la_SOURCES += \
     src/engines/kotorbase/swoopminigame.h \
     src/engines/kotorbase/pazaak.h \
     src/engines/kotorbase/pazaakcollection.h \
+    src/engines/kotorbase/pazaaktutorial.h \
     src/engines/kotorbase/creditssequence.h \
     src/engines/kotorbase/partyrevival.h \
     src/engines/kotorbase/deathsequence.h \
@@ -125,6 +126,7 @@ src_engines_kotorbase_libkotorbase_la_SOURCES += \
     src/engines/kotorbase/swoopminigame.cpp \
     src/engines/kotorbase/pazaak.cpp \
     src/engines/kotorbase/pazaakcollection.cpp \
+    src/engines/kotorbase/pazaaktutorial.cpp \
     src/engines/kotorbase/creditssequence.cpp \
     src/engines/kotorbase/partyrevival.cpp \
     src/engines/kotorbase/deathsequence.cpp \

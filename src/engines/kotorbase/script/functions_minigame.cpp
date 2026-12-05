@@ -60,7 +60,7 @@ void Functions::playPazaak(Aurora::NWScript::FunctionContext &ctx) {
 	       opponent ? opponent->getTag().c_str() : "INVALID");
 
 	// The match runs modally; GetLastPazaakResult() reports it to sEndScript.
-	const bool won = _game->getModule().playPazaak(opponentDeck, maxWager, opponent);
+	const bool won = _game->getModule().playPazaak(opponentDeck, maxWager, showTutorial, opponent);
 	_game->getModule().setGlobalNumber("__pazaak_result", won ? 1 : 0);
 
 	// Retail runs sEndScript once the match is over; GetLastPazaakResult()

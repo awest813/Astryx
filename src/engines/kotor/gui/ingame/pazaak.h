@@ -26,12 +26,18 @@
 #define ENGINES_KOTOR_GUI_INGAME_PAZAAK_H
 
 #include "src/engines/kotorbase/pazaak.h"
+#include "src/engines/kotorbase/pazaaktutorial.h"
 
 #include "src/engines/kotorbase/gui/gui.h"
 
 namespace Engines {
 
 namespace KotOR {
+
+/** Show the tutorial's help, starting with @p strRef (0: none), one message
+ *  box after another. Returns what the last warning read asks for. */
+KotORBase::PazaakTutorial::Action showPazaakHelp(KotORBase::PazaakTutorial &tutorial,
+		uint32_t strRef, Console *console = nullptr);
 
 /** The pazaakgame GUI. run() returns kReturnCodeSetOver when a set is over
  *  (the caller reports it and deals the next), kReturnCodeForfeit if the
@@ -43,6 +49,9 @@ public:
 
 	PazaakGUI(KotORBase::PazaakGame &game, const Common::UString &playerName,
 	          const Common::UString &opponentName, Console *console = nullptr);
+
+	/** With the tutorial's help and warnings. */
+	void setTutorial(KotORBase::PazaakTutorial *tutorial);
 
 	void show() override;
 
@@ -56,6 +65,9 @@ protected:
 
 private:
 	KotORBase::PazaakGame &_game;
+	KotORBase::PazaakTutorial *_tutorial { nullptr };
+
+	int _drawsSeen { 0 }; ///< The player's draws the tutorial has seen.
 
 	uint32_t _lastTime { 0 }; ///< When the opponent's turn last moved on.
 
@@ -68,6 +80,14 @@ private:
 	void playSounds();
 	/** A set over: hand back to the caller to report it. */
 	void checkSetOver();
+
+	/** Show the tutorial's help for what just happened. */
+	void checkTutorial();
+	/** Show help; play pauses while it's up. */
+	KotORBase::PazaakTutorial::Action showHelp(uint32_t strRef);
+	/** A tutorial warning before the player's choice: true if it was shown,
+	 *  and what it asks for in @p action. */
+	bool warn(uint32_t (KotORBase::PazaakTutorial::*begin)(), KotORBase::PazaakTutorial::Action &action);
 };
 
 } // End of namespace KotOR

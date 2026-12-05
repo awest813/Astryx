@@ -33,9 +33,9 @@ Compared against KotOR.js `master` as of 2026-12-05. Paths below are in
 
 All four items found on 2026-12-05 are applied, and so are the four
 things they left out (journal quest XP, the death fade, the Pazaak cards,
-the HUD icons), and the summary's sounds, effect and scripts. Smaller gaps
-left are listed in PLAYTEST_BUILD.md: the Pazaak tutorial and the
-Feedback option for the summary panel.
+the HUD icons), and the summary's sounds, effect and scripts, and the
+Pazaak tutorial (`PazaakTutorialDriver.ts`). The one gap left, listed in
+PLAYTEST_BUILD.md, is the Feedback option for the summary panel.
 
 ## Checked and not taken
 

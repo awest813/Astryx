@@ -51,6 +51,18 @@ void ConfirmDialog::setText(const Common::UString &text) {
 	lbMessage->refreshItemWidgets();
 }
 
+void ConfirmDialog::setCancelShown(bool shown) {
+	Widget *cancel = getWidget("BTN_CANCEL");
+	if (!cancel)
+		return;
+
+	cancel->setInvisible(!shown);
+	if (!shown)
+		cancel->hide();
+	else if (isVisible())
+		cancel->show();
+}
+
 bool ConfirmDialog::getAccepted() {
 	return _accepted;
 }

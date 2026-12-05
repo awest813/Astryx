@@ -38,6 +38,8 @@ public:
 	ConfirmDialog(::Engines::Console *console = 0);
 
 	void setText(const Common::UString &text);
+	/** Without Cancel, as a message box. */
+	void setCancelShown(bool shown);
 	bool getAccepted();
 
 protected:

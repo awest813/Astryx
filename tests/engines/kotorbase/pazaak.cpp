@@ -167,6 +167,14 @@ TEST(KotORPazaakGame, PlayerOpensWithADraw) {
 	const std::vector<Common::UString> sounds = game.takeSounds();
 	EXPECT_EQ(sounds, (std::vector<Common::UString>{ "mgs_startturn", "mgs_drawmain" }));
 	EXPECT_TRUE(game.takeSounds().empty());
+	EXPECT_EQ(game.getPlayerDraws(), 1);
+
+	// Each of the player's turns opens with a draw; a new match starts over.
+	game.endTurn();
+	EXPECT_EQ(game.getPlayerDraws(), 2);
+
+	game.start({}, {});
+	EXPECT_EQ(game.getPlayerDraws(), 1);
 }
 
 TEST(KotORPazaakGame, MainDeckReshufflesWhenEmpty) {

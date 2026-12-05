@@ -73,6 +73,27 @@ static Common::UString cardLabel(int value, bool signedValue) {
 	return Common::composeString(value);
 }
 
+KotORBase::PazaakTutorial::Action showPazaakHelp(KotORBase::PazaakTutorial &tutorial,
+		uint32_t strRef, Console *console) {
+
+	KotORBase::PazaakTutorial::Action result = KotORBase::PazaakTutorial::kActionNone;
+
+	while ((strRef != 0) && !EventMan.quitRequested()) {
+		ConfirmDialog dialog(console);
+		dialog.setText(TalkMan.getString(strRef));
+		dialog.setCancelShown(false);
+		dialog.show();
+		dialog.run();
+		dialog.hide();
+
+		const KotORBase::PazaakTutorial::Action action = tutorial.helpClosed(strRef, strRef);
+		if (action != KotORBase::PazaakTutorial::kActionNone)
+			result = action;
+	}
+
+	return result;
+}
+
 static Common::UString indexed(const char *prefix, int index) {
 	return Common::UString(prefix) + Common::composeString(index);
 }
@@ -89,6 +110,50 @@ PazaakGUI::PazaakGUI(PazaakGame &game, const Common::UString &playerName,
 	setWidgetText("LBL_NPCNAME", opponentName);
 
 	refresh();
+}
+
+void PazaakGUI::setTutorial(KotORBase::PazaakTutorial *tutorial) {
+	_tutorial = tutorial;
+}
+
+KotORBase::PazaakTutorial::Action PazaakGUI::showHelp(uint32_t strRef) {
+	if (!_tutorial || (strRef == 0))
+		return KotORBase::PazaakTutorial::kActionNone;
+
+	const KotORBase::PazaakTutorial::Action action = showPazaakHelp(*_tutorial, strRef, _console);
+
+	// The opponent doesn't play on while the player reads.
+	_lastTime = EventMan.getTimestamp();
+
+	return action;
+}
+
+bool PazaakGUI::warn(uint32_t (KotORBase::PazaakTutorial::*begin)(), KotORBase::PazaakTutorial::Action &action) {
+	if (!_tutorial || !_tutorial->isEnabled())
+		return false;
+
+	action = showHelp((_tutorial->*begin)());
+	return true;
+}
+
+void PazaakGUI::checkTutorial() {
+	if (!_tutorial || !_tutorial->isEnabled())
+		return;
+
+	showHelp(_tutorial->beginGame());
+
+	if (_game.getState() == PazaakGame::kStateOpponentTurn)
+		showHelp(_tutorial->beginEnemyTurn());
+
+	const int draws = _game.getPlayerDraws();
+	if (draws > _drawsSeen) {
+		_drawsSeen = draws;
+
+		if (draws == 1)
+			showHelp(_tutorial->beginDrawnCard());
+		else
+			showHelp(_tutorial->beginTotal(_game.getTable(PazaakGame::kSidePlayer).points));
+	}
 }
 
 void PazaakGUI::show() {
@@ -215,6 +280,8 @@ void PazaakGUI::callbackRun() {
 	const float dt = (_lastTime == 0) ? 0.0f : ((now - _lastTime) / 1000.0f);
 	_lastTime = now;
 
+	checkTutorial();
+
 	if (_game.getState() != PazaakGame::kStateOpponentTurn)
 		return;
 
@@ -230,9 +297,20 @@ void PazaakGUI::callbackActive(Widget &widget) {
 	if ((_game.getState() != PazaakGame::kStatePlayerTurn) || (_game.getTurn() != PazaakGame::kSidePlayer))
 		return;
 
+	const int points = _game.getTable(PazaakGame::kSidePlayer).points;
+	KotORBase::PazaakTutorial::Action action = KotORBase::PazaakTutorial::kActionNone;
+
 	if (tag == "BTN_XTEXT") {
-		_game.endTurn();
+		// The tutorial stands for the player who'd draw on a high total.
+		if ((points > KotORBase::kPazaakTutorialContinueAbove) &&
+		    warn(&KotORBase::PazaakTutorial::beginContinueHigh, action) && (action == KotORBase::PazaakTutorial::kActionStand))
+			_game.stand();
+		else
+			_game.endTurn();
 	} else if (tag == "BTN_YTEXT") {
+		// Standing on a low total: the warning has the last word, and stands.
+		if (points < KotORBase::kPazaakTutorialStandBelow)
+			warn(&KotORBase::PazaakTutorial::beginStandLow, action);
 		_game.stand();
 	} else if (tag.beginsWith("BTN_FLIP")) {
 		const int index = atoi(tag.c_str() + 8);
@@ -240,12 +318,22 @@ void PazaakGUI::callbackActive(Widget &widget) {
 			_negative[index] = !_negative[index];
 	} else if (tag.beginsWith("BTN_PLRSIDE")) {
 		const int index = atoi(tag.c_str() + 11);
-		if ((index >= 0) && (index < PazaakGame::kHandSize) && _game.playHandCard(index, _negative[index]))
+		if ((index < 0) || (index >= PazaakGame::kHandSize))
+			return;
+
+		// Wasting a side card on a low total: warned, but it's played.
+		if ((points < KotORBase::kPazaakTutorialPlaySideBelow) &&
+		    !_game.getTable(PazaakGame::kSidePlayer).handCardPlayed &&
+		    (_game.getTable(PazaakGame::kSidePlayer).hand[index] != KotORBase::kPazaakCardInvalid))
+			warn(&KotORBase::PazaakTutorial::beginPlaySideLow, action);
+
+		if (_game.playHandCard(index, _negative[index]))
 			_negative[index] = false;
 	} else
 		return;
 
 	update();
+	checkTutorial();
 	checkSetOver();
 }
 

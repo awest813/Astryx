@@ -311,7 +311,7 @@ void Module::showCredits(bool transparentBackground) {
 		getCurrentArea()->playAmbientMusic();
 }
 
-bool Module::playPazaak(int opponentDeck, int maxWager, KotORBase::Object *opponent) {
+bool Module::playPazaak(int opponentDeck, int maxWager, bool showTutorial, KotORBase::Object *opponent) {
 	KotORBase::Creature *pc = getPC();
 	KotORBase::Inventory *inventory = pc ? &getInventoryOf(*pc) : nullptr;
 
@@ -336,9 +336,13 @@ bool Module::playPazaak(int opponentDeck, int maxWager, KotORBase::Object *oppon
 		wager = wagerMenu.getWager();
 	}
 
+	KotORBase::PazaakTutorial tutorial;
+	tutorial.setEnabled(showTutorial);
+
 	{
 		PazaakSetupMenu setup(getPazaakCollection(), _console);
 		setup.show();
+		showPazaakHelp(tutorial, tutorial.beginSetup(), _console);
 		const uint32_t code = setup.run();
 		setup.hide();
 
@@ -359,6 +363,7 @@ bool Module::playPazaak(int opponentDeck, int maxWager, KotORBase::Object *oppon
 	           KotORBase::pazaakOpponentDeck(decks, opponentDeck, KotORBase::PazaakRandom()));
 
 	PazaakGUI gui(game, pc ? pc->getName() : "", opponent ? opponent->getName() : "", _console);
+	gui.setTutorial(&tutorial);
 	gui.show();
 
 	bool forfeit = false;
@@ -375,8 +380,12 @@ bool Module::playPazaak(int opponentDeck, int maxWager, KotORBase::Object *oppon
 		dialog.run();
 		dialog.hide();
 
-		if (game.getState() != KotORBase::PazaakGame::kStateSetOver)
+		if (game.getState() != KotORBase::PazaakGame::kStateSetOver) {
+			showPazaakHelp(tutorial, tutorial.beginMatchOver(), _console);
 			break;
+		}
+
+		showPazaakHelp(tutorial, tutorial.beginNextSet(), _console);
 
 		game.nextSet();
 		gui.update();

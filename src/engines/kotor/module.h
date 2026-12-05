@@ -58,7 +58,7 @@ public:
 	void showCredits(bool transparentBackground) override;
 	void showStatusSummary() override;
 
-	bool playPazaak(int opponentDeck, int maxWager, KotORBase::Object *opponent) override;
+	bool playPazaak(int opponentDeck, int maxWager, bool showTutorial, KotORBase::Object *opponent) override;
 
 	void showMenu() override;
 	void showGUIPanel(int panel) override;

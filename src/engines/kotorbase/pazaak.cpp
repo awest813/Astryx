@@ -201,6 +201,8 @@ void PazaakGame::start(const std::vector<int> &playerSideDeck, const std::vector
 	for (Table &table : _tables)
 		table = Table();
 
+	_playerDraws = 0;
+
 	dealHand(_tables[kSidePlayer], playerSideDeck);
 	dealHand(_tables[kSideOpponent], opponentSideDeck);
 
@@ -339,6 +341,7 @@ void PazaakGame::beginTurn(Side side) {
 	BoardCard card;
 	card.value = drawMainCard();
 	addCard(table, card);
+	_playerDraws++;
 
 	_sounds.push_back(kSoundDrawMain);
 	if (table.points > kTargetPoints)

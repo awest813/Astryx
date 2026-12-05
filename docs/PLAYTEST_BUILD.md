@@ -127,7 +127,13 @@ new way:
   (`baseitems.2da` row 86) join the collection, their `ModelVariation` as
   the card number (as KotOR.js; check that +1 is variation 0 in retail).
   The cards are saved in the party table as `PT_PAZAAKCARDS` /
-  `PT_PAZSIDELIST`. The tutorial is not shown. The opponent takes its
+  `PT_PAZSIDELIST`. With `bShowTutorial`, KotOR.js' help (TLK 0x96E3 to
+  0x96F9) shows in message boxes: the setup and the table, after the
+  first draw (the hand, then standing), the opponent's first turn, the
+  first 20, every bust, between sets and at the end. Its warnings come
+  before ending the turn above 15 (the player stands instead, as
+  KotOR.js), standing below 14 and playing a side card below 13; the
+  string numbers are KotOR.js', unchecked against retail. The opponent takes its
   time as in KotOR.js: 0.5 s after its turn begins, 0.4 s before each card
   and 1 s after it. Escape gives up the match
   as a loss, after asking (42424). The widget names and card textures are
