@@ -212,3 +212,8 @@ check_PROGRAMS                                           += tests/engines/kotorb
 tests_engines_kotorbase_test_k1_script_natives_SOURCES    = tests/engines/kotorbase/k1_script_natives.cpp
 tests_engines_kotorbase_test_k1_script_natives_LDADD      = $(kotorbase_LIBS)
 tests_engines_kotorbase_test_k1_script_natives_CXXFLAGS   = $(test_CXXFLAGS)
+
+check_PROGRAMS                                       += tests/engines/kotorbase/test_pazaak
+tests_engines_kotorbase_test_pazaak_SOURCES           = tests/engines/kotorbase/pazaak.cpp
+tests_engines_kotorbase_test_pazaak_LDADD             = $(kotorbase_LIBS)
+tests_engines_kotorbase_test_pazaak_CXXFLAGS          = $(test_CXXFLAGS)

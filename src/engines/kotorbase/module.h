@@ -188,6 +188,11 @@ public:
 	/** Show the journal menu. */
 	virtual void showJournal();
 
+	/** Play a match of Pazaak against @p opponent, whose side deck is row
+	 *  @p opponentDeck of pazaakdecks.2da, for up to @p maxWager credits.
+	 *  Return whether the player won. */
+	virtual bool playPazaak(int UNUSED(opponentDeck), int UNUSED(maxWager), Object *UNUSED(opponent)) { return false; }
+
 	// Scripting
 
 	int getRunScriptVar() const;

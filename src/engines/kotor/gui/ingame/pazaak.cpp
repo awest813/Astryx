@@ -19,131 +19,216 @@
  */
 
 /** @file
- *  Pazaak minigame GUI for Star Wars: Knights of the Old Republic.
+ *  The Pazaak game table of Star Wars: Knights of the Old Republic.
+ *
+ *  Widget names and card textures as in KotOR.js (MenuPazaakGame.ts).
  */
 
 #include "src/common/strutil.h"
 
-#include "src/engines/odyssey/button.h"
-#include "src/engines/odyssey/label.h"
+#include "src/sound/sound.h"
 
-#include "src/engines/kotor/pazaak.h"
+#include "src/engines/aurora/util.h"
+
+#include "src/engines/odyssey/widget.h"
+
 #include "src/engines/kotor/gui/ingame/pazaak.h"
 
 namespace Engines {
+
 namespace KotOR {
 
-static Common::UString formatCardValue(int val) {
-	if (val == kPazaakCardFlip)
-		return "FLIP";
-	if (val == kPazaakCardDouble)
-		return "x2";
-	if (val > 0)
-		return "+" + Common::composeString(val);
-	return Common::composeString(val);
+using KotORBase::PazaakGame;
+
+static const char * const kTextureCardBack     = "lbl_cardback";
+static const char * const kTextureCardMain     = "lbl_cardstand";
+static const char * const kTextureCardPlus     = "lbl_cardmpos";
+static const char * const kTextureCardMinus    = "lbl_cardmneg";
+static const char * const kTextureCardPMPlus   = "lbl_cardrarem";
+static const char * const kTextureCardPMMinus  = "lbl_cardraref";
+static const char * const kTextureWinMarkEmpty = "lbl_winmark01";
+static const char * const kTextureWinMarkWon   = "lbl_winmark02";
+
+static Common::UString cardTexture(int card, bool negative) {
+	if (card == KotORBase::kPazaakCardInvalid)
+		return kTextureCardMain;
+	if (KotORBase::isPazaakPlusMinusCard(card))
+		return negative ? kTextureCardPMMinus : kTextureCardPMPlus;
+
+	return (KotORBase::pazaakCardValue(card) < 0) ? kTextureCardMinus : kTextureCardPlus;
 }
 
-PazaakGUI::PazaakGUI(PazaakEngine &engine, Console *console) :
-		KotORBase::GUI(console),
-		_engine(engine) {
+static Common::UString cardLabel(int value, bool signedValue) {
+	if (signedValue && (value >= 0))
+		return "+" + Common::composeString(value);
 
-	load("pazaakpnl");
+	return Common::composeString(value);
+}
+
+static Common::UString indexed(const char *prefix, int index) {
+	return Common::UString(prefix) + Common::composeString(index);
+}
+
+PazaakGUI::PazaakGUI(PazaakGame &game, const Common::UString &playerName,
+                     const Common::UString &opponentName, Console *console) :
+		KotORBase::GUI(console), _game(game) {
+
+	load("pazaakgame");
 	addBackground(KotORBase::kBackgroundTypePazaak);
 
-	updateUI();
+	if (!playerName.empty())
+		setWidgetText("LBL_PLRNAME", playerName);
+	setWidgetText("LBL_NPCNAME", opponentName);
+
+	refresh();
 }
 
-PazaakGUI::~PazaakGUI() {}
+void PazaakGUI::show() {
+	KotORBase::GUI::show();
 
-void PazaakGUI::updateUI() {
-	const bool matchOver = _engine.getState() == PazaakEngine::kStateMatchEnd;
-	const bool playerTurn = _engine.getState() == PazaakEngine::kStatePlayerTurn;
+	// Widgets hidden while the GUI was hidden stay so.
+	update();
+}
 
-	setWidgetText("LBL_PLAYER_SCORE", Common::composeString(_engine.getPlayer().score));
-	setWidgetText("LBL_OPPONENT_SCORE", Common::composeString(_engine.getOpponent().score));
-	setWidgetText("LBL_PLAYER_SETS", Common::composeString(_engine.getPlayer().setsWon));
-	setWidgetText("LBL_OPPONENT_SETS", Common::composeString(_engine.getOpponent().setsWon));
+void PazaakGUI::update() {
+	refresh();
+	playSounds();
+}
 
-	for (int i = 0; i < 4; ++i) {
-		const Common::UString btnTag = Common::UString("BTN_HAND_") + Common::composeString(i);
-		Odyssey::WidgetButton *btn = getButton(btnTag);
-		if (!btn)
-			continue;
+void PazaakGUI::setShown(const Common::UString &tag, bool shown) {
+	Odyssey::Widget *widget = dynamic_cast<Odyssey::Widget *>(getWidget(tag));
+	if (!widget)
+		return;
 
-		if (!matchOver && playerTurn && i < (int)_engine.getPlayer().hand.size()) {
-			btn->setInvisible(false);
-			setWidgetText(btnTag, formatCardValue(_engine.getPlayer().hand[i]));
-			btn->show();
-		} else {
-			btn->hide();
+	widget->setInvisible(!shown);
+
+	if (!shown)
+		widget->hide();
+	else if (isVisible())
+		widget->show();
+}
+
+void PazaakGUI::setFill(const Common::UString &tag, const Common::UString &fill) {
+	Odyssey::Widget *widget = dynamic_cast<Odyssey::Widget *>(getWidget(tag));
+	if (widget)
+		widget->setFill(fill);
+}
+
+void PazaakGUI::refresh() {
+	const bool playerTurn = (_game.getState() == PazaakGame::kStatePlayerTurn) &&
+	                        (_game.getTurn() == PazaakGame::kSidePlayer);
+
+	setShown("LBL_PLRTURN", _game.getTurn() == PazaakGame::kSidePlayer);
+	setShown("LBL_NPCTURN", _game.getTurn() == PazaakGame::kSideOpponent);
+
+	bool hasPlusMinus = false;
+
+	for (int side = 0; side < 2; side++) {
+		const PazaakGame::Table &table = _game.getTable(static_cast<PazaakGame::Side>(side));
+		const char *prefix = (side == PazaakGame::kSidePlayer) ? "PLR" : "NPC";
+
+		setWidgetText(Common::UString("LBL_") + prefix + "TOTAL", Common::composeString(table.points));
+
+		for (int i = 0; i < PazaakGame::kTargetWins; i++)
+			setFill(indexed((Common::UString("LBL_") + prefix + "SCORE").c_str(), i),
+			        (i < table.wins) ? kTextureWinMarkWon : kTextureWinMarkEmpty);
+
+		// The cards on the board
+		for (int i = 0; i < PazaakGame::kBoardSlots; i++) {
+			const Common::UString button = indexed((Common::UString("BTN_") + prefix).c_str(), i);
+			const Common::UString label  = indexed((Common::UString("LBL_") + prefix).c_str(), i);
+
+			const bool used = i < static_cast<int>(table.board.size());
+
+			setShown(button, used);
+			setShown(label, used);
+			if (!used)
+				continue;
+
+			const PazaakGame::BoardCard &card = table.board[i];
+
+			setFill(button, cardTexture(card.card, card.negative));
+			setWidgetText(label, cardLabel(card.value, card.card != KotORBase::kPazaakCardInvalid));
+		}
+
+		// The hand: the player's face up, the opponent's face down
+		for (int i = 0; i < PazaakGame::kHandSize; i++) {
+			const Common::UString button = indexed((Common::UString("BTN_") + prefix + "SIDE").c_str(), i);
+			const Common::UString label  = indexed((Common::UString("LBL_") + prefix + "SIDE").c_str(), i);
+
+			const int card = (i < static_cast<int>(table.hand.size())) ? table.hand[i] : KotORBase::kPazaakCardInvalid;
+			const bool held = card != KotORBase::kPazaakCardInvalid;
+			const bool own  = side == PazaakGame::kSidePlayer;
+
+			const bool plusMinus = held && KotORBase::isPazaakPlusMinusCard(card);
+			if (!plusMinus && own)
+				_negative[i] = false;
+
+			setShown(button, held);
+			setShown(label, held && own);
+			if (own)
+				setShown(indexed("BTN_FLIP", i), plusMinus && playerTurn && !table.handCardPlayed);
+
+			if (!held)
+				continue;
+
+			if (own) {
+				hasPlusMinus = hasPlusMinus || plusMinus;
+
+				setFill(button, cardTexture(card, _negative[i]));
+				setWidgetText(label, cardLabel(KotORBase::pazaakCardValue(card, _negative[i]), true));
+			} else {
+				setFill(button, kTextureCardBack);
+			}
 		}
 	}
 
-	const bool canAct = playerTurn && !_engine.getPlayer().standing && !_engine.getPlayer().bust;
+	setShown("LBL_FLIPICON", hasPlusMinus);
+	setShown("LBL_FLIPLEGEND", hasPlusMinus);
 
-	if (Odyssey::WidgetButton *standBtn = getButton("BTN_STAND")) {
-		standBtn->setDisabled(!canAct);
-		standBtn->setInvisible(!canAct);
-		if (canAct)
-			standBtn->show();
-		else
-			standBtn->hide();
-	}
+	setShown("BTN_XTEXT", playerTurn);
+	setShown("BTN_YTEXT", playerTurn);
+}
 
-	if (Odyssey::WidgetButton *drawBtn = getButton("BTN_END_TURN")) {
-		drawBtn->setDisabled(!canAct);
-		drawBtn->setInvisible(!canAct);
-		if (canAct)
-			drawBtn->show();
-		else
-			drawBtn->hide();
-	}
-
-	if (matchOver) {
-		setWidgetText("LBL_STATUS", _engine.getWinner() == 1 ? "YOU WIN!" : "YOU LOSE!");
-	} else if (_engine.getPlayer().standing) {
-		setWidgetText("LBL_STATUS", "STANDING");
-	} else if (_engine.getState() == PazaakEngine::kStateOpponentTurn) {
-		setWidgetText("LBL_STATUS", "OPPONENT TURN");
-	} else {
-		setWidgetText("LBL_STATUS", "YOUR TURN");
-	}
+void PazaakGUI::playSounds() {
+	for (const Common::UString &sound : _game.takeSounds())
+		::Engines::playSound(sound, Sound::kSoundTypeSFX);
 }
 
 void PazaakGUI::callbackActive(Widget &widget) {
 	const Common::UString &tag = widget.getTag();
 
-	// Leaving must always be possible, whoever's turn it is.
-	if (tag == "BTN_EXIT") {
-		_returnCode = 1;
-		return;
-	}
-
-	if (_engine.getState() == PazaakEngine::kStateMatchEnd)
+	if ((_game.getState() != PazaakGame::kStatePlayerTurn) || (_game.getTurn() != PazaakGame::kSidePlayer))
 		return;
 
-	if (_engine.getState() != PazaakEngine::kStatePlayerTurn ||
-	    _engine.getPlayer().standing || _engine.getPlayer().bust)
+	if (tag == "BTN_XTEXT") {
+		_game.endTurn();
+	} else if (tag == "BTN_YTEXT") {
+		_game.stand();
+	} else if (tag.beginsWith("BTN_FLIP")) {
+		const int index = atoi(tag.c_str() + 8);
+		if ((index >= 0) && (index < PazaakGame::kHandSize))
+			_negative[index] = !_negative[index];
+	} else if (tag.beginsWith("BTN_PLRSIDE")) {
+		const int index = atoi(tag.c_str() + 11);
+		if ((index >= 0) && (index < PazaakGame::kHandSize) && _game.playHandCard(index, _negative[index]))
+			_negative[index] = false;
+	} else
 		return;
 
-	if (tag == "BTN_STAND") {
-		_engine.playerStand();
-		updateUI();
-	} else if (tag == "BTN_END_TURN") {
-		_engine.playerDraw();
-		updateUI();
-	} else if (tag.beginsWith("BTN_HAND_")) {
-		const int index = atoi(tag.c_str() + 9);
-		_engine.playerPlayCard(index);
-		updateUI();
-	} else if (tag == "BTN_EXIT") {
-		_returnCode = 1;
-	}
+	update();
+
+	if ((_game.getState() == PazaakGame::kStateSetOver) || (_game.getState() == PazaakGame::kStateMatchOver))
+		_returnCode = kReturnCodeSetOver;
 }
 
-void PazaakGUI::callbackRun() {
-	// Turn logic is handled synchronously by PazaakEngine.
+void PazaakGUI::callbackKeyInput(const Events::Key &key, const Events::EventType &type) {
+	// KotOR I has no forfeit button; Escape gives up the match, so that a
+	// broken table can't trap the player.
+	if ((type == Events::kEventKeyDown) && (key == Events::kKeyEscape))
+		_returnCode = kReturnCodeForfeit;
 }
 
 } // End of namespace KotOR
+
 } // End of namespace Engines

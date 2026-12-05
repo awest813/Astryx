@@ -52,12 +52,14 @@
 #include "src/engines/kotor/gui/ingame/galaxymap.h"
 #include "src/engines/kotor/gui/ingame/workbench.h"
 #include "src/engines/kotor/encounters_end.h"
-#include "src/engines/kotor/pazaak.h"
+#include "src/engines/kotorbase/pazaak.h"
 #include "src/engines/kotor/gui/ingame/pazaak.h"
 #include "src/engines/kotorbase/area.h"
 #include "src/engines/kotor/gui/ingame/menu.h"
 
 #include "src/graphics/graphics.h"
+
+#include "src/events/events.h"
 
 namespace Engines {
 
@@ -232,33 +234,65 @@ void Module::showWorkbench() {
 void Module::signalEncounter(const Common::UString &id) {
 	if (id == "end_opening") {
 		KotOR::performEndarSpireOpening(*this);
-	} else if (id == "pazaak_start") {
-		const int sideIndex = getGlobalNumber("__pazaak_side");
-		const std::vector<int> playerDeck = PazaakEngine::sideDeckForIndex(sideIndex);
-		const std::vector<int> opponentDeck = {1, 2, 3, 4, 5, 6, kPazaakCardFlip};
-
-		PazaakEngine engine;
-		engine.startMatch(playerDeck, opponentDeck);
-
-		PazaakGUI gui(engine, _console);
-		gui.show();
-		gui.run();
-		gui.hide();
-
-		const bool playerWon = engine.getWinner() == 1;
-		setGlobalNumber("__pazaak_result", playerWon ? 1 : 0);
-
-		const int wager = getGlobalNumber("__pazaak_wager");
-		if (wager > 0 && getPC()) {
-			KotORBase::Inventory &inv = getPC()->getInventory();
-			if (playerWon) {
-				inv.addGold(static_cast<uint32_t>(wager));
-			} else {
-				const uint32_t paid = std::min(static_cast<uint32_t>(wager), inv.getGold());
-				inv.removeGold(paid);
-			}
-		}
 	}
+}
+
+bool Module::playPazaak(int opponentDeck, int maxWager, KotORBase::Object *opponent) {
+	KotORBase::Creature *pc = getPC();
+	KotORBase::Inventory *inventory = pc ? &getInventoryOf(*pc) : nullptr;
+
+	// Never more than the player has; without credits, there's no wager.
+	const uint32_t wager = KotORBase::clampPazaakMaxWager(maxWager, inventory ? inventory->getGold() : 0);
+
+	const Aurora::TwoDAFile *decks = nullptr;
+	try {
+		decks = &TwoDAReg.get2DA("pazaakdecks");
+	} catch (...) {
+		Common::exceptionDispatcherWarning("No pazaakdecks.2da");
+	}
+
+	// Without the side deck setup screen, the player plays the starting cards.
+	KotORBase::PazaakGame game;
+	game.start(KotORBase::pazaakDefaultSideDeck(),
+	           KotORBase::pazaakOpponentDeck(decks, opponentDeck, KotORBase::PazaakRandom()));
+
+	PazaakGUI gui(game, pc ? pc->getName() : "", opponent ? opponent->getName() : "", _console);
+	gui.show();
+
+	bool forfeit = false;
+	while (!EventMan.quitRequested()) {
+		const uint32_t code = gui.run();
+		if (code != PazaakGUI::kReturnCodeSetOver) {
+			forfeit = code == PazaakGUI::kReturnCodeForfeit;
+			break;
+		}
+
+		ConfirmDialog dialog(_console);
+		dialog.setText(TalkMan.getString(game.getSetMessage()));
+		dialog.show();
+		dialog.run();
+		dialog.hide();
+
+		if (game.getState() != KotORBase::PazaakGame::kStateSetOver)
+			break;
+
+		game.nextSet();
+		gui.update();
+	}
+
+	gui.hide();
+
+	const bool won = !forfeit && game.playerWon();
+
+	if (inventory) {
+		const int winnings = KotORBase::pazaakWinnings(won, wager, inventory->getGold());
+		if (winnings > 0)
+			inventory->addGold(static_cast<uint32_t>(winnings));
+		else if (winnings < 0)
+			inventory->removeGold(static_cast<uint32_t>(-winnings));
+	}
+
+	return won;
 }
 
 void Module::showJournal() {

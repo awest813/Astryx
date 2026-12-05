@@ -33,7 +33,6 @@ src_engines_kotor_libkotor_la_SOURCES += \
     src/engines/kotor/creature.h \
     src/engines/kotor/savedgame.h \
     src/engines/kotor/encounters_end.h \
-    src/engines/kotor/pazaak.h \
     $(EMPTY)
 
 src_engines_kotor_libkotor_la_SOURCES += \
@@ -47,7 +46,6 @@ src_engines_kotor_libkotor_la_SOURCES += \
     src/engines/kotor/creature.cpp \
     src/engines/kotor/savedgame.cpp \
     src/engines/kotor/encounters_end.cpp \
-    src/engines/kotor/pazaak.cpp \
     $(EMPTY)
 
 include src/engines/kotor/script/rules.mk

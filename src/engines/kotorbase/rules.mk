@@ -61,6 +61,7 @@ src_engines_kotorbase_libkotorbase_la_SOURCES += \
     src/engines/kotorbase/itemactions.h \
     src/engines/kotorbase/itemupgrades.h \
     src/engines/kotorbase/swoopminigame.h \
+    src/engines/kotorbase/pazaak.h \
     src/engines/kotorbase/minigamedesc.h \
     src/engines/kotorbase/minigameruntime.h \
     src/engines/kotorbase/creatureinfo.h \
@@ -116,6 +117,7 @@ src_engines_kotorbase_libkotorbase_la_SOURCES += \
     src/engines/kotorbase/itemactions.cpp \
     src/engines/kotorbase/itemupgrades.cpp \
     src/engines/kotorbase/swoopminigame.cpp \
+    src/engines/kotorbase/pazaak.cpp \
     src/engines/kotorbase/minigamedesc.cpp \
     src/engines/kotorbase/minigameruntime.cpp \
     src/engines/kotorbase/creatureinfo.cpp \

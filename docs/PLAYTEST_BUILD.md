@@ -113,7 +113,18 @@ new way:
   `Start_Offset`/`Target_Offset`, `UseInertia`, `MovementPerSec`, gun
   spread/inaccuracy, jumping, model animation events (`OnAnimEvent`,
   `SWMG_GetLastEvent`) and the swoop HUD aren't used. The race ends only
-  when its scripts leave the module. Pazaak uses a simplified turn model.
+  when its scripts leave the module.
+- **Pazaak** follows KotOR.js' rules (a 40-card main deck that lasts the
+  match, four side cards dealt from a ten-card side deck, bust checked at
+  the end of the turn, auto-stand on 20 or nine cards, first to three sets,
+  the opponent's stepped AI, side decks from `pazaakdecks.2da`, TLK
+  32334–32338 after each set). Not done yet: the side deck setup and wager
+  screens, so the player always plays the starting cards (two each of +1
+  to +5) and wagers the script's maximum, capped at their credits. Cards
+  won or bought are not tracked, and the tutorial is not shown. The
+  opponent's turn plays out at once, without the original's pauses.
+  Escape gives up the match as a loss. The `pazaakgame` widget names and
+  card textures are from KotOR.js, unchecked against retail.
 - **Galaxy map:** destinations use the retail `planetary.2da` rows; the
   arrival modules (e.g. `tat_m17aa`, `danm13`) and the planet button tags
   are unverified against the retail GUI. Leviathan is script-driven only.
