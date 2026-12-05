@@ -54,6 +54,7 @@
 #include "src/engines/kotor/encounters_end.h"
 #include "src/engines/kotorbase/pazaak.h"
 #include "src/engines/kotor/gui/ingame/pazaak.h"
+#include "src/engines/kotor/gui/ingame/pazaaksetup.h"
 #include "src/engines/kotor/gui/ingame/credits.h"
 #include "src/engines/kotor/gui/ingame/statussummary.h"
 #include "src/engines/kotorbase/area.h"
@@ -310,7 +311,35 @@ bool Module::playPazaak(int opponentDeck, int maxWager, KotORBase::Object *oppon
 	KotORBase::Inventory *inventory = pc ? &getInventoryOf(*pc) : nullptr;
 
 	// Never more than the player has; without credits, there's no wager.
-	const uint32_t wager = KotORBase::clampPazaakMaxWager(maxWager, inventory ? inventory->getGold() : 0);
+	const uint32_t gold     = inventory ? inventory->getGold() : 0;
+	const uint32_t maxStake = KotORBase::clampPazaakMaxWager(maxWager, gold);
+
+	// Cards picked up this frame aren't in the collection yet.
+	collectPazaakCards();
+
+	// Quitting before the match counts as a loss, with nothing wagered (KotOR.js).
+	uint32_t wager = 0;
+	if (maxStake > 0) {
+		PazaakWagerMenu wagerMenu(maxStake, gold, _console);
+		wagerMenu.show();
+		const uint32_t code = wagerMenu.run();
+		wagerMenu.hide();
+
+		if (code != PazaakWagerMenu::kReturnCodeWager)
+			return false;
+
+		wager = wagerMenu.getWager();
+	}
+
+	{
+		PazaakSetupMenu setup(getPazaakCollection(), _console);
+		setup.show();
+		const uint32_t code = setup.run();
+		setup.hide();
+
+		if ((code != PazaakSetupMenu::kReturnCodeStart) || !getPazaakCollection().isSideDeckComplete())
+			return false;
+	}
 
 	const Aurora::TwoDAFile *decks = nullptr;
 	try {
@@ -319,9 +348,8 @@ bool Module::playPazaak(int opponentDeck, int maxWager, KotORBase::Object *oppon
 		Common::exceptionDispatcherWarning("No pazaakdecks.2da");
 	}
 
-	// Without the side deck setup screen, the player plays the starting cards.
 	KotORBase::PazaakGame game;
-	game.start(KotORBase::pazaakDefaultSideDeck(),
+	game.start(getPazaakCollection().getSideDeck(),
 	           KotORBase::pazaakOpponentDeck(decks, opponentDeck, KotORBase::PazaakRandom()));
 
 	PazaakGUI gui(game, pc ? pc->getName() : "", opponent ? opponent->getName() : "", _console);

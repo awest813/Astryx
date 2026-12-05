@@ -242,3 +242,8 @@ check_PROGRAMS                                       += tests/engines/kotorbase/
 tests_engines_kotorbase_test_deathsequence_SOURCES    = tests/engines/kotorbase/deathsequence.cpp
 tests_engines_kotorbase_test_deathsequence_LDADD      = $(kotorbase_LIBS)
 tests_engines_kotorbase_test_deathsequence_CXXFLAGS   = $(test_CXXFLAGS)
+
+check_PROGRAMS                                       += tests/engines/kotorbase/test_pazaakcollection
+tests_engines_kotorbase_test_pazaakcollection_SOURCES = tests/engines/kotorbase/pazaakcollection.cpp
+tests_engines_kotorbase_test_pazaakcollection_LDADD   = $(kotorbase_LIBS)
+tests_engines_kotorbase_test_pazaakcollection_CXXFLAGS = $(test_CXXFLAGS)

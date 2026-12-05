@@ -59,6 +59,7 @@ class GFF3WriterStruct;
 #include "src/engines/kotorbase/partyleader.h"
 #include "src/engines/kotorbase/partyrevival.h"
 #include "src/engines/kotorbase/deathsequence.h"
+#include "src/engines/kotorbase/pazaakcollection.h"
 #include "src/engines/kotorbase/statussummary.h"
 #include "src/engines/kotorbase/partycontroller.h"
 #include "src/engines/kotorbase/cameracontroller.h"
@@ -203,6 +204,10 @@ public:
 	void processCreditSequence();
 	/** What conversations and scripts gave or took, for the status summary. */
 	StatusSummary &getStatusSummary() { return _statusSummary; }
+	/** The pazaak cards the player owns and their side deck. */
+	PazaakCollection &getPazaakCollection() { return _pazaakCollection; }
+	/** Pazaak card items the party picked up join the card collection. */
+	void collectPazaakCards();
 	/** Show the status summary (its rows, sounds); it is reset afterwards. */
 	virtual void showStatusSummary();
 
@@ -724,6 +729,7 @@ protected:
 	bool _workbenchRequested { false }; ///< ShowUpgradeScreen/ActionWorkbench, handled next frame.
 
 	StatusSummary _statusSummary;
+	PazaakCollection _pazaakCollection;
 	float _statusSummaryWait { 0.0f }; ///< Seconds play has been free with a summary waiting.
 
 	bool _creditsRequested { false }; ///< StartCreditSequence, handled next frame.

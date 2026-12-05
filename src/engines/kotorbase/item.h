@@ -69,6 +69,7 @@ public:
 	int getDamageBonus() const;
 	int getAttackBonus() const;
 	int getBaseItem() const;
+	int getModelVariation() const { return _modelVariation; }
 	/** Credits lying around as an item: taken into the party, they become gold. */
 	bool isCredits() const;
 	int getCost() const;

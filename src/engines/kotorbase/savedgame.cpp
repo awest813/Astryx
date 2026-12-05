@@ -98,6 +98,7 @@ void SavedGame::fillFromSAV(const Aurora::ERFFile &erf, const Common::UString &m
 			Aurora::GFF3File partyGff(erf.getResource(res.index));
 			const Aurora::GFF3Struct &partyRoot = partyGff.getTopLevel();
 			_partyGold = partyRoot.getUint("PT_GOLD", 0);
+			_pazaakCollection.load(partyRoot);
 			_hasPartyGold = true;
 			if (partyRoot.hasField("PT_PC_STATE")) {
 				_savedPCInfo.read(partyRoot.getStruct("PT_PC_STATE"));
@@ -253,6 +254,8 @@ void SavedGame::applyPersistedState(Module &module) const {
 
 	if (!_savedNPCStates.empty())
 		module.setSavedNPCStates(_savedNPCStates);
+
+	module.getPazaakCollection() = _pazaakCollection;
 
 	if (_hasSavedPartyState)
 		module.setSavedPartyState(_savedAvailableNPCs, _savedPartyMembers, _savedPartyLeaderIndex);

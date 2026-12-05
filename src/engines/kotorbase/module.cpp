@@ -176,6 +176,7 @@ void Module::resetSessionState() {
 	_areaObjectSaves.clear();
 	_exploredMaps.clear();
 	_messages.clear();
+	_pazaakCollection.reset();
 	_journal.clear();
 	_journalQuestXP.clear();
 	_journalWorld.clear();
@@ -759,6 +760,7 @@ void Module::replaceModule() {
 		const auto savedNumbers         = _globalNumbers;
 		const auto savedStrings         = _globalStrings;
 		const auto savedJournal         = _journal;
+		const auto savedPazaakCards     = _pazaakCollection;
 		const auto savedJournalQuestXP  = _journalQuestXP;
 		const auto savedJournalWorld    = _journalWorld;
 		const auto savedQuestPictures   = _journalQuestPictures;
@@ -780,6 +782,7 @@ void Module::replaceModule() {
 			_globalNumbers        = savedNumbers;
 			_globalStrings        = savedStrings;
 			_journal              = savedJournal;
+			_pazaakCollection     = savedPazaakCards;
 			_journalQuestXP       = savedJournalQuestXP;
 			_journalWorld         = savedJournalWorld;
 			_journalQuestPictures = savedQuestPictures;
@@ -1411,6 +1414,7 @@ void Module::processEventQueue() {
 	}
 
 	processCreditSequence();
+	collectPazaakCards();
 	updateStatusSummary();
 
 	if (!worldFrozen) {
@@ -1606,6 +1610,7 @@ void Module::saveGame(const Common::UString &slot, const Common::UString &name) 
 			}
 		}
 		partyRoot->addUint32("PT_LEADER_INDEX", 0);
+		_pazaakCollection.save(*partyRoot);
 		partyWriter.write(partyMem);
 	}
 
@@ -2405,6 +2410,47 @@ void Module::updatePartyRevival() {
 	const uint32_t elapsed = static_cast<uint32_t>(MAX(_frameTime, 0.0f) * 1000.0f);
 	if (_revivalTimer.update(elapsed, anyFallen, [this]() { return isPartySeenByHostile(); }))
 		reviveParty();
+}
+
+/** The card a template is, kPazaakCardInvalid if it isn't a pazaak card. */
+static int getPazaakCardOfTemplate(const Common::UString &tag) {
+	static std::map<Common::UString, int> cards;
+
+	const auto known = cards.find(tag);
+	if (known != cards.end())
+		return known->second;
+
+	int card = kPazaakCardInvalid;
+	try {
+		Item item(tag);
+		// As KotOR.js has it: the model variation is the card's number.
+		if ((item.getBaseItem() == kBaseItemPazaakCard) &&
+		    (item.getModelVariation() >= 0) && (item.getModelVariation() < kPazaakCardCount))
+			card = item.getModelVariation();
+	} catch (...) {
+	}
+
+	cards[tag] = card;
+	return card;
+}
+
+void Module::collectPazaakCards() {
+	if (!_pc)
+		return;
+
+	Inventory &inventory = getInventoryOf(*_pc);
+
+	std::vector<std::pair<Common::UString, int>> found;
+	for (const auto &item : inventory.getItems()) {
+		const int card = getPazaakCardOfTemplate(item.second.tag);
+		if (card != kPazaakCardInvalid) {
+			found.emplace_back(item.first, item.second.count);
+			_pazaakCollection.addCards(card, MAX(item.second.count, 1));
+		}
+	}
+
+	for (const auto &item : found)
+		inventory.removeItem(item.first, MAX(item.second, 1));
 }
 
 void Module::startDeathSequence() {

@@ -36,6 +36,7 @@
 
 #include "src/engines/kotorbase/creatureinfo.h"
 #include "src/engines/kotorbase/partystate.h"
+#include "src/engines/kotorbase/pazaakcollection.h"
 
 namespace Engines {
 
@@ -82,6 +83,7 @@ protected:
 	int _savedPartyLeaderIndex { 0 };
 	bool _hasSavedPartyState { false };
 	std::map<int, CreatureInfo> _savedNPCStates;
+	PazaakCollection _pazaakCollection; ///< A new game's cards if the save has none.
 
 	/** The PC's character-creation identity, if the save has it. */
 	bool _hasPCIdentity { false };

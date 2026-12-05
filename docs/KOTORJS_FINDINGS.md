@@ -18,7 +18,8 @@ Compared against KotOR.js `master` as of 2026-12-05. Paths below are in
 | Container credits | `engine/actions/item-transfer.ts` | Credits items (baseitems `itemtype` 23 / row 57) taken from a container become party gold instead of an inventory item. |
 | Kill experience | `engine/module/creature/death-experience.ts` | xptable.2da read by position (row = level − 1, CR n → column n + 1), CR truncated, level from experience, npc.2da rows 9/10 `PercentXP`, rounded up, any hostile death counts. |
 | Corpse loot | `engine/module/creature/CreatureDeathCorpseService.ts`, `Placeable` transfer code | A destroyable dead creature outside the party offers only droppable items (entry `Dropable`, else the UTI's, else not), carried and equipped, plus its UTC `Gold`. No body bag model is spawned; the corpse is used instead. What creatures carry is saved with the area. |
-| Pazaak | `engine/managers/PazaakManager.ts`, `engine/minigames/`, `MenuPazaakGame.ts` | Shuffled 40-card main deck across sets, four side cards dealt from the side deck, the player always opens, one side card a turn, bust checked at the end of the turn, auto-stand on 20 or nine cards, no full-board win (KotOR II only), the stepped opponent AI, `pazaakdecks.2da` decks, set/match messages and sounds, the wager capped at the player's credits. KotOR II's Flip/Double cards are gone. No setup or wager screen yet. |
+| Pazaak | `engine/managers/PazaakManager.ts`, `engine/minigames/`, `MenuPazaakGame.ts` | Shuffled 40-card main deck across sets, four side cards dealt from the side deck, the player always opens, one side card a turn, bust checked at the end of the turn, auto-stand on 20 or nine cards, no full-board win (KotOR II only), the stepped opponent AI, `pazaakdecks.2da` decks, set/match messages and sounds, the wager capped at the player's credits. KotOR II's Flip/Double cards are gone. |
+| Pazaak cards | `MenuPazaakSetup.ts`, `MenuPazaakWager.ts`, `PartyManager.ts`, `InventoryManager.ts` | The wager screen (1 to the maximum, quit is a loss with nothing wagered); the side deck setup from the cards owned (18 card kinds in rows of six, ten slots, confirmed with 32322); a new game's two each of +1 to +5; card items (base item 86, model variation = card) join the collection; `PT_PAZAAKCARDS` (19 entries, the last a byte 0) and `PT_PAZSIDELIST` in the party table. |
 | Credits | `engine/games/kotor/menu/MenuCredits.ts` | `StartCreditSequence` rolls the `credits` GUI: each `credits.2da` `Name` section fades in 1 s, holds until 3 s, fades out, the next follows at 2 s; the last scrolls all sections (305 / list height seconds a line) over the `credits` music; a click ends it. `IsCreditSequenceInProgress` reports it. |
 | Revival | `engine/managers/GameOverManager.ts` | Fallen party members get up after 5 s without a living hostile (reputation ≤ 10) seeing the party, checked once a second; members over 40 m from the leader rejoin it in formation 0; the K1 death message 42351 when all fall. |
 | Death fade | `engine/managers/GameOverManager.ts` | When the whole party falls the world slows down on KotOR.js' log curve (to 0.2 after 4 s) while the screen waits 12 s and fades to black in 1 s; input hurries the fade to 0.5 s unless it is over 85 % done. The message and load menu come after the fade here. |
@@ -28,14 +29,11 @@ Compared against KotOR.js `master` as of 2026-12-05. Paths below are in
 
 ## Worth doing next
 
-All four items found on 2026-12-05 are applied. What they left out
-(journal quest XP and the death fade are now done too):
+All four items found on 2026-12-05 are applied, and so are three of the
+four things they left out (journal quest XP, the death fade, the Pazaak
+cards). Still open:
 
-1. **Pazaak setup and wager screens** (`MenuPazaakSetup.ts`,
-   `MenuPazaakWager.ts`), and the card collection in the party table
-   (`PT_PAZAAKCARDS`, `PT_PAZSIDELIST`), so the player can build a side
-   deck from cards they own.
-2. **HUD notification icons** (`UINotificationManager.ts`) for credits,
+1. **HUD notification icons** (`UINotificationManager.ts`) for credits,
    items, XP, journal and alignment.
 
 ## Checked and not taken
