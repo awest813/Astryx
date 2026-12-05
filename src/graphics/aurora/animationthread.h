@@ -48,6 +48,8 @@ public:
 
 	/** Stop (or restart) animation time: frozen models keep their pose. */
 	void setTimeFrozen(bool frozen);
+	/** Run animation time at this rate (1: normal; KotOR's death slow-motion). */
+	void setTimeScale(float scale);
 
 	// Processing pool
 
@@ -89,6 +91,7 @@ private:
 	std::atomic<PauseStatus> _pause { kPauseResumed };
 	std::atomic<FlushStatus> _flush { kFlushReady };
 	std::atomic<bool> _timeFrozen { false };
+	std::atomic<float> _timeScale { 1.0f };
 
 	std::recursive_mutex _modelsMutex;   ///< Mutex protecting access to the model map.
 	std::recursive_mutex _registerMutex; ///< Mutex protecting access to the registration queue.

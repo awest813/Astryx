@@ -600,6 +600,8 @@ void Module::unload(bool completeUnload) {
 	_workbenchRequested = false;
 	_creditsRequested = false;
 	_revivalTimer.reset();
+	_deathSequence.stop();
+	GfxMan.setAnimationTimeScale(1.0f);
 	if (_area) // The party (used to re-target the camera) dies with the area.
 		_cameraController.resetToOrbit();
 	_delayedConversation.reset();
@@ -1320,6 +1322,9 @@ void Module::processEventQueue() {
 	_frameTime = (now - _prevTimestamp) / 1000.f;
 	_prevTimestamp = now;
 
+	// The party has fallen: the world slows down as the screen fades.
+	_frameTime *= updateDeathSequence();
+
 	// Keep the timer pending while a dialog or cutscene runs, so input is
 	// restored once it ends instead of staying disabled for good.
 	if (_noClicksUntil != 0 && EventMan.getTimestamp() >= _noClicksUntil &&
@@ -1356,6 +1361,12 @@ void Module::processEventQueue() {
 
 		_roundController.update();
 		_area->handleCreaturesDeath();
+
+		if (_deathSequence.isFadedOut() && !_inDialog) {
+			finishDeathSequence();
+			if (!isRunning() || (_loadingSavedGame && !_newModule.empty()))
+				return;
+		}
 
 		// Run NPC and party combat AI before executing movement/actions.
 		updateCombatAI();
@@ -1693,6 +1704,14 @@ void Module::handleEvents() {
 		// Conversation/cutscene
 		if (_inDialog) {
 			getConversationGUI().addEvent(*event);
+			continue;
+		}
+
+		// The party has fallen: any key or click hurries the fade.
+		if (_deathSequence.isActive()) {
+			if ((event->type == Events::kEventKeyDown) || (event->type == Events::kEventMouseDown))
+				if (_deathSequence.hurry())
+					applyDeathFade();
 			continue;
 		}
 
@@ -2386,6 +2405,56 @@ void Module::updatePartyRevival() {
 	const uint32_t elapsed = static_cast<uint32_t>(MAX(_frameTime, 0.0f) * 1000.0f);
 	if (_revivalTimer.update(elapsed, anyFallen, [this]() { return isPartySeenByHostile(); }))
 		reviveParty();
+}
+
+void Module::startDeathSequence() {
+	if (_deathSequence.isActive() || _inDialog || !_running)
+		return;
+
+	_deathSequence.start();
+
+	_cameraController.stopMovement();
+	_partyLeaderController.clearUserInput();
+	_partyLeaderController.stopMovement();
+
+	applyDeathFade();
+}
+
+void Module::applyDeathFade() {
+	_fade->setHoldFadeIn(false);
+	_fade->setColor(0.0f, 0.0f, 0.0f);
+	_fade->setWaitTime(_deathSequence.getFadeWait());
+	_fade->setRunTime(_deathSequence.getFadeLength());
+	_fade->fadeOut();
+}
+
+float Module::updateDeathSequence() {
+	if (!_deathSequence.isActive())
+		return 1.0f;
+
+	// A script brought the party back (or a save is loading): no game over.
+	Creature *leader = getPartyLeader();
+	if (leader && !leader->isDead()) {
+		_deathSequence.stop();
+		GfxMan.setAnimationTimeScale(1.0f);
+
+		_fade->setWaitTime(0.0f);
+		_fade->setRunTime(kModuleFadeInTime);
+		_fade->fadeIn();
+		return 1.0f;
+	}
+
+	const float scale = _deathSequence.update(_frameTime);
+	GfxMan.setAnimationTimeScale(scale);
+
+	return scale;
+}
+
+void Module::finishDeathSequence() {
+	_deathSequence.stop();
+	GfxMan.setAnimationTimeScale(1.0f);
+
+	showDeathGUI();
 }
 
 void Module::reviveParty() {

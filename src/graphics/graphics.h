@@ -178,6 +178,8 @@ public:
 	void resumeAnimations();
 	/** Stop (or restart) the time of all model animations, e.g. while the game is paused. */
 	void setAnimationTimeFrozen(bool frozen);
+	/** Run animation time at this rate (1: normal). */
+	void setAnimationTimeScale(float scale);
 
 	/** Register a model with the animation thread. */
 	void registerAnimatedModel(Aurora::Model *model);

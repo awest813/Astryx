@@ -282,8 +282,13 @@ new way:
   used to be two heartbeats without anyone in combat. Members more than
   40 m from the leader are then placed beside it (KotOR.js' formation 0,
   else on the leader if the walkmesh doesn't allow it). When the whole
-  party falls, TLK 42351 is shown before the load menu. Not done: the
-  original's slow-motion fade before that message.
+  party falls, the world slows down (KotOR.js' curve: full speed to a
+  fifth within 4 s; movement, actions and animations, not combat round
+  timers) while the screen waits 12 s and fades to black in 1 s; any key
+  or click shortens the fade to 0.5 s. Then TLK 42351 is shown, then the
+  load menu. KotOR.js shows the message during the fade and goes to the
+  main menu; check which the original does. A script that raises the
+  party during the fade cancels it.
 - **Force powers, talents, effects and items** follow the rules but are
   untested with game data; confirm in play:
   - AI talents (`GetCreatureTalentBest/Random`) pick from known powers the

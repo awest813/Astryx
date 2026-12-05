@@ -64,6 +64,7 @@ src_engines_kotorbase_libkotorbase_la_SOURCES += \
     src/engines/kotorbase/pazaak.h \
     src/engines/kotorbase/creditssequence.h \
     src/engines/kotorbase/partyrevival.h \
+    src/engines/kotorbase/deathsequence.h \
     src/engines/kotorbase/statussummary.h \
     src/engines/kotorbase/minigamedesc.h \
     src/engines/kotorbase/minigameruntime.h \
@@ -123,6 +124,7 @@ src_engines_kotorbase_libkotorbase_la_SOURCES += \
     src/engines/kotorbase/pazaak.cpp \
     src/engines/kotorbase/creditssequence.cpp \
     src/engines/kotorbase/partyrevival.cpp \
+    src/engines/kotorbase/deathsequence.cpp \
     src/engines/kotorbase/statussummary.cpp \
     src/engines/kotorbase/minigamedesc.cpp \
     src/engines/kotorbase/minigameruntime.cpp \

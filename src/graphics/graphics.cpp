@@ -1401,6 +1401,10 @@ void GraphicsManager::setAnimationTimeFrozen(bool frozen) {
 	_animationThread.setTimeFrozen(frozen);
 }
 
+void GraphicsManager::setAnimationTimeScale(float scale) {
+	_animationThread.setTimeScale(scale);
+}
+
 void GraphicsManager::registerAnimatedModel(Aurora::Model *model) {
 	_animationThread.registerModel(model);
 }

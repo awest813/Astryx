@@ -53,6 +53,10 @@ void AnimationThread::resume() {
 	_pause.store(kPauseResumed, std::memory_order_seq_cst);
 }
 
+void AnimationThread::setTimeScale(float scale) {
+	_timeScale.store(scale, std::memory_order_relaxed);
+}
+
 void AnimationThread::setTimeFrozen(bool frozen) {
 	_timeFrozen.store(frozen, std::memory_order_seq_cst);
 }
@@ -128,7 +132,7 @@ void AnimationThread::threadMethod() {
 			uint32_t now = EventMan.getTimestamp();
 			float dt = 0;
 			if ((m.second.lastChanged > 0) && !_timeFrozen.load(std::memory_order_relaxed)) {
-				dt = (now - m.second.lastChanged) / 1000.0f;
+				dt = (now - m.second.lastChanged) / 1000.0f * _timeScale.load(std::memory_order_relaxed);
 			}
 			m.second.lastChanged = now;
 

@@ -58,6 +58,7 @@ class GFF3WriterStruct;
 #include "src/engines/kotorbase/savedgame.h"
 #include "src/engines/kotorbase/partyleader.h"
 #include "src/engines/kotorbase/partyrevival.h"
+#include "src/engines/kotorbase/deathsequence.h"
 #include "src/engines/kotorbase/statussummary.h"
 #include "src/engines/kotorbase/partycontroller.h"
 #include "src/engines/kotorbase/cameracontroller.h"
@@ -172,6 +173,10 @@ public:
 	virtual void showMenu();
 	virtual void showGUIPanel(int panel);
 	virtual void showDeathGUI();
+	/** The whole party has fallen: slow the world and fade to black, then
+	 *  show the death GUI (as KotOR.js does). */
+	void startDeathSequence();
+	bool isDeathSequenceInProgress() const { return _deathSequence.isActive(); }
 	/** Show a tutorial.2da pop-up (blocks until dismissed). */
 	virtual void showTutorialWindow(int UNUSED(index)) { }
 
@@ -776,6 +781,7 @@ protected:
 	std::map<Common::UString, std::vector<bool>> _exploredMaps;
 	bool _inBattleMusic { false };  ///< Is the battle music track currently playing?
 	PartyRevivalTimer _revivalTimer;       ///< Fallen party members getting back up.
+	DeathSequence _deathSequence;          ///< The slow fade when the whole party has fallen.
 	Object *_lastAcquiredItem { nullptr }; ///< Last item acquired via script events.
 	int _spellScriptId { -1 };
 	Object *_spellScriptCaster { nullptr };
@@ -918,6 +924,12 @@ private:
 	/** Each frame: fallen party members get up once no hostile has seen the
 	 *  party for a while, and the far-off rejoin the leader. */
 	void updatePartyRevival();
+	/** Slow the world down during the death sequence; returns the time scale. */
+	float updateDeathSequence();
+	/** The death fade is over: show the death GUI. */
+	void finishDeathSequence();
+	/** Restart the fade quad on the death sequence's current fade. */
+	void applyDeathFade();
 	/** Does a living hostile creature see a member of the party? */
 	bool isPartySeenByHostile() const;
 	/** Revive the fallen party members; bring those far away to the leader. */

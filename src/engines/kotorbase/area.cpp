@@ -1923,7 +1923,7 @@ void Area::handleCreaturesDeath() {
 		if (living > 0)
 			_module->setPartyLeaderByIndex(living);
 		else
-			_module->showDeathGUI();
+			_module->startDeathSequence();
 	}
 }
 
