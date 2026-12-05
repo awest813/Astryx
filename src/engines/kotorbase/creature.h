@@ -196,7 +196,6 @@ public:
 	void setAIArchetype(AIArchetype archetype);
 	void think(Area *area);
 	void updateCombatAI();
-	Object *findCombatTarget(Area *area);
 	/** True if an ally of @p attacker threatens this creature from the opposite side. */
 	bool isFlankedBy(Creature *attacker, Area *area = nullptr);
 	/** Geometry helper used by flanking (dot product of defender→attacker and defender→ally < -0.5). */

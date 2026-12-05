@@ -1767,8 +1767,7 @@ Creature *Area::findNearestEnemy(Creature *origin) {
 		if (c == origin || c->isDead())
 			continue;
 
-		// Simple hostile check: PC is enemy to NPC if faction differs (simplified for now)
-		if (c->isPC() == origin->isPC())
+		if (!ReputationMan.isHostile(static_cast<int>(origin->getFaction()), static_cast<int>(c->getFaction())))
 			continue;
 
 		float cx, cy, cz;
