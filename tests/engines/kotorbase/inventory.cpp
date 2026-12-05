@@ -243,3 +243,32 @@ GTEST_TEST(KotORInventory, assignmentIsIndependent) {
 
 	EXPECT_TRUE(src.hasItem("medpac"));
 }
+
+GTEST_TEST(KotORInventory, takeItemsMovesItems) {
+	Inventory container, party;
+	container.addItem("medpac", 3);
+
+	EXPECT_EQ(takeInventoryItems(container, party, "medpac", 3), 3);
+	EXPECT_FALSE(container.hasItem("medpac"));
+	EXPECT_EQ(party.getItems().at("medpac").count, 3);
+	EXPECT_EQ(party.getGold(), 0u);
+}
+
+GTEST_TEST(KotORInventory, takeCreditsGivesGold) {
+	// Credits in a container become party gold, not an inventory item.
+	Inventory container, party;
+	party.setGold(10);
+	container.addItem("g_i_credits002", 2);
+
+	EXPECT_EQ(takeInventoryItems(container, party, "g_i_credits002", 2, 25), 2);
+	EXPECT_FALSE(container.hasItem("g_i_credits002"));
+	EXPECT_FALSE(party.hasItem("g_i_credits002"));
+	EXPECT_EQ(party.getGold(), 60u);
+}
+
+GTEST_TEST(KotORInventory, takeAbsentCreditsGivesNothing) {
+	Inventory container, party;
+
+	EXPECT_EQ(takeInventoryItems(container, party, "g_i_credits002", 1, 25), 0);
+	EXPECT_EQ(party.getGold(), 0u);
+}

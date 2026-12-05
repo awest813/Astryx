@@ -69,6 +69,8 @@ public:
 	int getDamageBonus() const;
 	int getAttackBonus() const;
 	int getBaseItem() const;
+	/** Credits lying around as an item: taken into the party, they become gold. */
+	bool isCredits() const;
 	int getCost() const;
 	const Common::UString &getItemClass() const;
 
@@ -120,6 +122,7 @@ private:
 	};
 
 	int _baseItem;
+	int _itemType { -1 }; ///< baseitems.2da itemtype.
 	Common::UString _itemClass;
 	int32_t _equipableSlotsMask;
 	WeaponWield _weaponWield;

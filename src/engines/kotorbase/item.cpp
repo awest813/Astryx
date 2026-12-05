@@ -120,6 +120,7 @@ void Item::load(const Aurora::GFF3Struct &gff) {
 	const Aurora::TwoDARow &twoDA = TwoDAReg.get2DA("baseitems").getRow(_baseItem);
 	_equipableSlotsMask = twoDA.getInt("equipableslots");
 	_itemClass = twoDA.getString("itemclass");
+	_itemType = twoDA.empty("itemtype") ? -1 : twoDA.getInt("itemtype");
 	_weaponWield = static_cast<WeaponWield>(twoDA.getInt("weaponwield"));
 	_rangedWeapon = twoDA.getInt("rangedweapon");
 	_maxAttackRange = twoDA.getFloat("maxattackrange");
@@ -186,6 +187,14 @@ int Item::getACBonus() const {
 
 int Item::getBaseItem() const {
 	return _baseItem;
+}
+
+// baseitems.2da: the credits row and its itemtype (as KotOR.js identifies them).
+static const int kBaseItemCredits = 57;
+static const int kItemTypeCredits = 23;
+
+bool Item::isCredits() const {
+	return (_itemType == kItemTypeCredits) || (_baseItem == kBaseItemCredits);
 }
 
 const Common::UString &Item::getItemClass() const {

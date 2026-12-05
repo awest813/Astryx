@@ -94,6 +94,12 @@ struct InventoryDisturbance {
  *  Return how many were moved. */
 int moveInventoryItems(Inventory &from, Inventory &to, const Common::UString &item, int count);
 
+/** Move up to count items of this template from a container into the party's
+ *  inventory. Credits (@p creditsPerItem > 0, the template's stack size) become
+ *  gold instead of items, as in the original. Return how many were moved. */
+int takeInventoryItems(Inventory &from, Inventory &party, const Common::UString &item, int count,
+                       int creditsPerItem = 0);
+
 } // End of namespace KotORBase
 
 } // End of namespace Engines

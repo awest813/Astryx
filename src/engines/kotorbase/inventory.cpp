@@ -172,6 +172,25 @@ int moveInventoryItems(Inventory &from, Inventory &to, const Common::UString &it
 	return moved;
 }
 
+int takeInventoryItems(Inventory &from, Inventory &party, const Common::UString &item, int count,
+                       int creditsPerItem) {
+
+	if (creditsPerItem <= 0)
+		return moveInventoryItems(from, party, item, count);
+
+	const auto it = from.getItems().find(item);
+	if ((it == from.getItems().end()) || (count <= 0))
+		return 0;
+
+	const Common::UString tag = item;
+	const int moved = MIN(count, MAX(it->second.count, 1));
+
+	from.removeItem(tag, moved);
+	party.addGold(static_cast<uint32_t>(moved) * static_cast<uint32_t>(creditsPerItem));
+
+	return moved;
+}
+
 } // End of namespace KotORBase
 
 } // End of namespace Engines

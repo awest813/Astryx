@@ -60,6 +60,18 @@ static const uint32_t kStrSwitchTo           = 47884;
 static const uint32_t kStrGetItems           = 38542;
 static const uint32_t kStrGiveItems          = 38543;
 
+/** The credits one item of this template is worth, 0 if it isn't credits. */
+static int getCreditsPerItem(const Common::UString &tag) {
+	try {
+		KotORBase::Item item(tag);
+		if (item.isCredits())
+			return MAX(item.getStackSize(), 1);
+	} catch (...) {
+	}
+
+	return 0;
+}
+
 void ContainerMenu::bindInventories(KotORBase::Inventory &container, KotORBase::Inventory &party) {
 	_container = &container;
 	_party = &party;
@@ -131,7 +143,8 @@ void ContainerMenu::takeSelectedItem() {
 		return;
 
 	const Common::UString item = tag;
-	const int moved = KotORBase::moveInventoryItems(*_container, *_party, item, MAX(it->second.count, 1));
+	const int moved = KotORBase::takeInventoryItems(*_container, *_party, item, MAX(it->second.count, 1),
+	                                                getCreditsPerItem(item));
 	if (moved > 0)
 		_disturbances.push_back({ item, moved, KotORBase::kInventoryDisturbTypeRemoved });
 
@@ -147,8 +160,9 @@ void ContainerMenu::takeAllItems() {
 
 	const std::map<Common::UString, KotORBase::Inventory::ItemGroup> items = _container->getItems();
 	for (const auto &entry : items) {
-		const int moved = KotORBase::moveInventoryItems(*_container, *_party, entry.first,
-		                                                MAX(entry.second.count, 1));
+		const int moved = KotORBase::takeInventoryItems(*_container, *_party, entry.first,
+		                                                MAX(entry.second.count, 1),
+		                                                getCreditsPerItem(entry.first));
 		if (moved > 0)
 			_disturbances.push_back({ entry.first, moved, KotORBase::kInventoryDisturbTypeRemoved });
 	}
