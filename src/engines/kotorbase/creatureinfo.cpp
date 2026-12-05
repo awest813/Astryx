@@ -32,6 +32,7 @@
 #include "src/common/error.h"
 
 #include "src/engines/kotorbase/creatureinfo.h"
+#include "src/engines/kotorbase/item.h"
 
 #include "src/engines/kotorbase/gui/chargeninfo.h"
 
@@ -99,8 +100,12 @@ CreatureInfo::CreatureInfo(const Aurora::GFF3Struct &gff) {
 	_alignment = gff.getSint("GoodEvil", 50);
 
 	// What the creature carries (scripts look for it, and it's left as loot).
-	if (gff.hasField("ItemList"))
+	if (gff.hasField("ItemList")) {
 		_inventory.read(gff.getList("ItemList"));
+		readDroppableFlags(gff.getList("ItemList"), "InventoryRes");
+	}
+
+	_inventory.setGold(gff.getUint("Gold", 0));
 
 	// UTC Force points: "ForcePoints" is the maximum, "CurrentForce" the current value.
 	const int maxFP = static_cast<int>(gff.getSint("ForcePoints", 0));
@@ -142,6 +147,7 @@ CreatureInfo &CreatureInfo::operator=(const CreatureInfo &other) {
 	_abilities = other._abilities;
 	_inventory = other._inventory;
 	_equipment = other._equipment;
+	_droppableItems = other._droppableItems;
 	_feats = other._feats;
 	_forcePowers = other._forcePowers;
 	_forcePointsCurrent = other._forcePointsCurrent;
@@ -187,19 +193,7 @@ void CreatureInfo::save(Aurora::GFF3WriterStruct &gff) const {
 	gff.addUint32("MaxFP", _forcePointsMax);
 	gff.addSint32("Experience", _experience);
 
-	if (_inventory.getGold() > 0)
-		gff.addUint32("Gold", _inventory.getGold());
-
-	Aurora::GFF3WriterListPtr itemList = gff.addList("ItemList");
-	_inventory.save(*itemList);
-
-	if (!_equipment.empty()) {
-		Aurora::GFF3WriterListPtr equipList = gff.addList("Equip_ItemList");
-		for (const auto &equipped : _equipment) {
-			Aurora::GFF3WriterStructPtr entry = equipList->addStruct("", 1U << equipped.first, true);
-			entry->addResRef("EquippedRes", equipped.second);
-		}
-	}
+	saveCarried(gff);
 
 	if (_hasHitPoints) {
 		gff.addSint32("CurrentHitPoints", _currentHitPoints);
@@ -219,24 +213,7 @@ void CreatureInfo::read(const Aurora::GFF3Struct &gff) {
 	_forcePointsMax = gff.getUint("MaxFP");
 	_experience = gff.getSint("Experience", 0);
 
-	if (gff.hasField("ItemList")) {
-		_inventory.read(gff.getList("ItemList"));
-	}
-
-	_inventory.setGold(gff.getUint("Gold", 0));
-
-	if (gff.hasField("Equip_ItemList")) {
-		_equipment.clear();
-		for (const auto &entry : gff.getList("Equip_ItemList")) {
-			if (!entry)
-				continue;
-
-			const InventorySlot slot = InventorySlot(static_cast<int>(std::log2f(entry->getID())));
-			const Common::UString tag = entry->getString("EquippedRes");
-			if (!tag.empty())
-				_equipment.insert(std::make_pair(slot, tag));
-		}
-	}
+	readCarried(gff);
 
 	if (gff.hasField("CurrentHitPoints") || gff.hasField("MaxHitPoints")) {
 		_currentHitPoints = gff.getSint("CurrentHitPoints", 0);
@@ -719,6 +696,78 @@ void CreatureInfo::equipItem(const Common::UString &tag, InventorySlot slot) {
 
 void CreatureInfo::unequipInventorySlot(InventorySlot slot) {
 	_equipment.erase(slot);
+}
+
+const std::map<InventorySlot, Common::UString> &CreatureInfo::getEquipment() const {
+	return _equipment;
+}
+
+bool CreatureInfo::isItemDroppable(const Common::UString &tag) const {
+	std::map<Common::UString, bool>::const_iterator it = _droppableItems.find(tag);
+	if (it != _droppableItems.end())
+		return it->second;
+
+	return Item::isTemplateDroppable(tag);
+}
+
+void CreatureInfo::setItemDroppable(const Common::UString &tag, bool droppable) {
+	if (!tag.empty())
+		_droppableItems[tag] = droppable;
+}
+
+void CreatureInfo::readDroppableFlags(const Aurora::GFF3List &list, const char *tagField) {
+	for (const Aurora::GFF3Struct *entry : list) {
+		if (entry && entry->hasField("Dropable"))
+			setItemDroppable(entry->getString(tagField), entry->getBool("Dropable"));
+	}
+}
+
+void CreatureInfo::saveCarried(Aurora::GFF3WriterStruct &gff) const {
+	if (_inventory.getGold() > 0)
+		gff.addUint32("Gold", _inventory.getGold());
+
+	Aurora::GFF3WriterListPtr itemList = gff.addList("ItemList");
+	_inventory.save(*itemList);
+
+	if (!_equipment.empty()) {
+		Aurora::GFF3WriterListPtr equipList = gff.addList("Equip_ItemList");
+		for (const auto &equipped : _equipment) {
+			Aurora::GFF3WriterStructPtr entry = equipList->addStruct("", 1U << equipped.first, true);
+			entry->addResRef("EquippedRes", equipped.second);
+		}
+	}
+
+	if (!_droppableItems.empty()) {
+		Aurora::GFF3WriterListPtr flagList = gff.addList("ItemDropable");
+		for (const auto &flag : _droppableItems) {
+			Aurora::GFF3WriterStructPtr entry = flagList->addStruct();
+			entry->addExoString("Tag", flag.first);
+			entry->addByte("Dropable", flag.second ? 1 : 0);
+		}
+	}
+}
+
+void CreatureInfo::readCarried(const Aurora::GFF3Struct &gff) {
+	if (gff.hasField("ItemList"))
+		_inventory.read(gff.getList("ItemList"));
+
+	_inventory.setGold(gff.getUint("Gold", 0));
+
+	if (gff.hasField("Equip_ItemList")) {
+		_equipment.clear();
+		for (const auto &entry : gff.getList("Equip_ItemList")) {
+			if (!entry)
+				continue;
+
+			const InventorySlot slot = InventorySlot(static_cast<int>(std::log2f(entry->getID())));
+			const Common::UString tag = entry->getString("EquippedRes");
+			if (!tag.empty())
+				_equipment.insert(std::make_pair(slot, tag));
+		}
+	}
+
+	if (gff.hasField("ItemDropable"))
+		readDroppableFlags(gff.getList("ItemDropable"), "Tag");
 }
 
 int CreatureInfo::getAlignment() const {

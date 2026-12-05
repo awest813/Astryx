@@ -133,6 +133,7 @@ void Item::load(const Aurora::GFF3Struct &gff) {
 	_bodyVariation = gff.getSint("BodyVariation");
 	_textureVariation = gff.getSint("TextureVar");
 	_stackSize = gff.getSint("StackSize", 1);
+	_droppable = gff.getBool("Dropable", false);
 	_cost = gff.getSint("Cost");
 
 	const Aurora::GFF3List &properties = gff.getList("PropertiesList");
@@ -290,6 +291,26 @@ const std::vector<int> &Item::getConsumableSpells(const Common::UString &resRef)
 	}
 
 	return cache.emplace(resRef, spells).first->second;
+}
+
+bool Item::isDroppable() const {
+	return _droppable;
+}
+
+bool Item::isTemplateDroppable(const Common::UString &resRef) {
+	static std::map<Common::UString, bool> cache;
+
+	std::map<Common::UString, bool>::const_iterator it = cache.find(resRef);
+	if (it != cache.end())
+		return it->second;
+
+	bool droppable = false;
+	try {
+		droppable = Item(resRef).isDroppable();
+	} catch (...) {
+	}
+
+	return cache.emplace(resRef, droppable).first->second;
 }
 
 int Item::getStackSize() const {

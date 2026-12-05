@@ -272,3 +272,125 @@ GTEST_TEST(KotORInventory, takeAbsentCreditsGivesNothing) {
 	EXPECT_EQ(takeInventoryItems(container, party, "g_i_credits002", 1, 25), 0);
 	EXPECT_EQ(party.getGold(), 0u);
 }
+
+// ---------------------------------------------------------------------------
+// Corpse loot (droppable items and gold, as KotOR.js' body bags)
+// ---------------------------------------------------------------------------
+
+namespace {
+
+using Engines::KotORBase::InventorySlot;
+using Engines::KotORBase::kInventorySlotBody;
+using Engines::KotORBase::kInventorySlotRightWeapon;
+
+/** A dead creature carrying a medpac (droppable), a creature hide (not),
+ *  wearing droppable armour and a non-droppable blaster, with 40 credits. */
+void makeCorpse(TestCreature &corpse) {
+	auto &info = corpse.getCreatureInfo();
+	info.addInventoryItem("g_i_medpac01", 2);
+	info.addInventoryItem("g_i_crhide001");
+	info.equipItem("g_a_class4001", kInventorySlotBody);
+	info.equipItem("g_w_sithblstr", kInventorySlotRightWeapon);
+	info.getInventory().setGold(40);
+
+	info.setItemDroppable("g_i_medpac01", true);
+	info.setItemDroppable("g_i_crhide001", false);
+	info.setItemDroppable("g_a_class4001", true);
+	info.setItemDroppable("g_w_sithblstr", false);
+
+	corpse.setCurrentHitPoints(0);
+	corpse.handleDeath();
+}
+
+} // End of anonymous namespace
+
+GTEST_TEST(KotORCorpseLoot, collectsDroppableItemsAndGold) {
+	TestCreature corpse;
+	makeCorpse(corpse);
+
+	const Inventory loot = corpse.buildLoot();
+	EXPECT_EQ(loot.getItems().size(), 2u);
+	EXPECT_EQ(loot.getItems().at("g_i_medpac01").count, 2);
+	EXPECT_EQ(loot.getItems().at("g_a_class4001").count, 1); // Equipped
+	EXPECT_FALSE(loot.hasItem("g_i_crhide001"));
+	EXPECT_FALSE(loot.hasItem("g_w_sithblstr"));
+	EXPECT_EQ(loot.getGold(), 40u);
+	EXPECT_TRUE(corpse.hasLoot());
+}
+
+GTEST_TEST(KotORCorpseLoot, onlyDestroyableCorpsesHaveLoot) {
+	TestCreature living;
+	living.getCreatureInfo().addInventoryItem("g_i_medpac01");
+	living.getCreatureInfo().setItemDroppable("g_i_medpac01", true);
+	living.setMaxHitPoints(10);
+	living.setCurrentHitPoints(10);
+	EXPECT_FALSE(living.hasLoot());
+
+	TestCreature kept;
+	makeCorpse(kept);
+	kept.setDestroyable(false, true, true);
+	EXPECT_FALSE(kept.hasLoot());
+
+	TestCreature nothing;
+	nothing.getCreatureInfo().addInventoryItem("g_i_crhide001");
+	nothing.getCreatureInfo().setItemDroppable("g_i_crhide001", false);
+	nothing.setCurrentHitPoints(0);
+	nothing.handleDeath();
+	EXPECT_FALSE(nothing.hasLoot());
+}
+
+GTEST_TEST(KotORCorpseLoot, takingEverythingLeavesTheRest) {
+	TestCreature corpse;
+	makeCorpse(corpse);
+
+	const Inventory before = corpse.buildLoot();
+	Inventory after = before;
+	after.removeAllItems(); // Take all, gold included
+
+	corpse.applyLootChanges(before, after);
+
+	const auto &info = corpse.getCreatureInfo();
+	EXPECT_FALSE(info.getInventory().hasItem("g_i_medpac01"));
+	EXPECT_TRUE(info.getInventory().hasItem("g_i_crhide001"));      // Scripts still see it
+	EXPECT_FALSE(info.isInventorySlotEquipped(kInventorySlotBody));
+	EXPECT_TRUE(info.isInventorySlotEquipped(kInventorySlotRightWeapon));
+	EXPECT_EQ(info.getInventory().getGold(), 0u);
+	EXPECT_FALSE(corpse.hasLoot());
+}
+
+GTEST_TEST(KotORCorpseLoot, partialTakeAndGive) {
+	TestCreature corpse;
+	makeCorpse(corpse);
+
+	const Inventory before = corpse.buildLoot();
+	Inventory after = before;
+	after.removeItem("g_i_medpac01", 1);
+	after.addItem("g_i_adrnaline001"); // Given in "Give Items" mode
+
+	corpse.applyLootChanges(before, after);
+
+	const auto &info = corpse.getCreatureInfo();
+	EXPECT_EQ(info.getInventory().getItems().at("g_i_medpac01").count, 1);
+	EXPECT_TRUE(info.isInventorySlotEquipped(kInventorySlotBody));
+	EXPECT_EQ(info.getInventory().getGold(), 40u);
+
+	// What was given can be taken back.
+	const Inventory again = corpse.buildLoot();
+	EXPECT_TRUE(again.hasItem("g_i_adrnaline001"));
+	EXPECT_EQ(again.getItems().at("g_i_medpac01").count, 1);
+}
+
+GTEST_TEST(KotORCorpseLoot, inventoryChanges) {
+	Inventory before, after;
+	before.addItem("a", 3);
+	before.addItem("b", 1);
+	after.addItem("a", 1);
+	after.addItem("c", 2);
+
+	const auto changes = Engines::KotORBase::inventoryChanges(before, after);
+	EXPECT_EQ(changes.size(), 3u);
+	EXPECT_EQ(changes.at("a"), -2);
+	EXPECT_EQ(changes.at("b"), -1);
+	EXPECT_EQ(changes.at("c"), 2);
+	EXPECT_TRUE(Engines::KotORBase::inventoryChanges(before, before).empty());
+}

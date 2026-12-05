@@ -580,3 +580,46 @@ GTEST_TEST(KotORSaveSerialization, blueprintForcePointsAndKnownPowers) {
 	EXPECT_TRUE(info.hasForcePower(14));
 	EXPECT_EQ(info.getForcePowers().size(), 2u);
 }
+
+GTEST_TEST(KotORSaveSerialization, carriedRoundTrip) {
+	// What a creature carries, with its loot flags, for corpses kept in area state.
+	CreatureInfo info;
+	info.addInventoryItem("g_i_medpac01", 2);
+	info.getInventory().setGold(40);
+	info.equipItem("g_a_class4001", kInventorySlotBody);
+	info.setItemDroppable("g_i_medpac01", true);
+	info.setItemDroppable("g_a_class4001", false);
+
+	Aurora::GFF3Writer writer(MKTAG('G', 'F', 'F', ' '));
+	info.saveCarried(*writer.getTopLevel());
+
+	Aurora::GFF3File gff = roundTrip(writer);
+	CreatureInfo loaded;
+	loaded.readCarried(gff.getTopLevel());
+
+	EXPECT_EQ(loaded.getInventory().getItems().at("g_i_medpac01").count, 2);
+	EXPECT_EQ(loaded.getInventory().getGold(), 40u);
+	EXPECT_EQ(loaded.getEquippedItem(kInventorySlotBody), "g_a_class4001");
+	EXPECT_TRUE(loaded.isItemDroppable("g_i_medpac01"));
+	EXPECT_FALSE(loaded.isItemDroppable("g_a_class4001"));
+}
+
+GTEST_TEST(KotORSaveSerialization, blueprintDropableFlagsAndGold) {
+	// UTC ItemList entries carry "Dropable"; the blueprint's "Gold" is carried.
+	Aurora::GFF3Writer writer(MKTAG('U', 'T', 'C', ' '));
+	writer.getTopLevel()->addUint32("Gold", 15);
+	Aurora::GFF3WriterListPtr list = writer.getTopLevel()->addList("ItemList");
+	Aurora::GFF3WriterStructPtr loot = list->addStruct();
+	loot->addResRef("InventoryRes", "g_i_medpac01");
+	loot->addByte("Dropable", 1);
+	Aurora::GFF3WriterStructPtr hide = list->addStruct();
+	hide->addResRef("InventoryRes", "g_i_crhide001");
+	hide->addByte("Dropable", 0);
+
+	Aurora::GFF3File gff = roundTrip(writer);
+	CreatureInfo info(gff.getTopLevel());
+
+	EXPECT_EQ(info.getInventory().getGold(), 15u);
+	EXPECT_TRUE(info.isItemDroppable("g_i_medpac01"));
+	EXPECT_FALSE(info.isItemDroppable("g_i_crhide001"));
+}

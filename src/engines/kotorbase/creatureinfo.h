@@ -168,9 +168,25 @@ public:
 	const Common::UString &getEquippedItem(InventorySlot slot) const;
 
 	bool isInventorySlotEquipped(InventorySlot slot) const;
+	const std::map<InventorySlot, Common::UString> &getEquipment() const;
 
 	void equipItem(const Common::UString &tag, InventorySlot slot);
 	void unequipInventorySlot(InventorySlot slot);
+
+	// Loot
+
+	/** Whether items of template @p tag are left as loot when the creature dies:
+	 *  the "Dropable" its item lists gave them, else the item template's. */
+	bool isItemDroppable(const Common::UString &tag) const;
+	void setItemDroppable(const Common::UString &tag, bool droppable);
+	/** Take the "Dropable" flags of an ItemList / Equip_ItemList (@p tagField
+	 *  names the template field); entries without one keep the template's. */
+	void readDroppableFlags(const Aurora::GFF3List &list, const char *tagField);
+
+	/** Save / restore what the creature carries: gold, items, equipment and
+	 *  their loot flags (corpses keep what was taken from them). */
+	void saveCarried(Aurora::GFF3WriterStruct &gff) const;
+	void readCarried(const Aurora::GFF3Struct &gff);
 
 	// Alignment
 	int getAlignment() const;
@@ -193,6 +209,7 @@ private:
 	Skills _skills;
 	Inventory _inventory;
 	std::map<InventorySlot, Common::UString> _equipment;
+	std::map<Common::UString, bool> _droppableItems; ///< Loot flags the item lists gave.
 	std::vector<uint32_t> _feats;
 	std::vector<uint32_t> _forcePowers;
 

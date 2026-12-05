@@ -25,6 +25,7 @@
 #ifndef ENGINES_KOTORBASE_INVENTORY_H
 #define ENGINES_KOTORBASE_INVENTORY_H
 
+#include <functional>
 #include <map>
 
 #include "src/common/ustring.h"
@@ -99,6 +100,15 @@ int moveInventoryItems(Inventory &from, Inventory &to, const Common::UString &it
  *  gold instead of items, as in the original. Return how many were moved. */
 int takeInventoryItems(Inventory &from, Inventory &party, const Common::UString &item, int count,
                        int creditsPerItem = 0);
+
+/** What a dead creature leaves for the taking (its body bag, as KotOR.js has it):
+ *  the droppable items it carries and has equipped, and its gold. */
+Inventory collectLoot(const Inventory &carried, const std::map<InventorySlot, Common::UString> &equipment,
+                      const std::function<bool(const Common::UString &)> &isDroppable);
+
+/** Per item template, how many more (positive) or fewer (negative) items
+ *  @p after holds than @p before. Unchanged templates are left out. */
+std::map<Common::UString, int> inventoryChanges(const Inventory &before, const Inventory &after);
 
 } // End of namespace KotORBase
 

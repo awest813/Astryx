@@ -485,6 +485,8 @@ void Creature::loadProperties(const Aurora::GFF3Struct &gff, bool clearScripts) 
 	_destroyable = gff.getBool("IsDestroyable", _destroyable);
 	_raiseable = gff.getBool("IsRaiseable", _raiseable);
 	_deadSelectable = gff.getBool("DeadSelectable", _deadSelectable);
+	if (gff.hasField("Carried"))
+		loadCarried(gff.getStruct("Carried"));
 
 	// Faction
 	_faction = Faction(gff.getUint("FactionID", _faction));
@@ -519,6 +521,8 @@ void Creature::loadEquipment(const Aurora::GFF3Struct &gff) {
 		Common::UString tag = i->getString("EquippedRes");
 		equipItem(tag, slot, false);
 	}
+
+	_info.readDroppableFlags(gff.getList("Equip_ItemList"), "EquippedRes");
 }
 
 void Creature::loadAbilities(const Aurora::GFF3Struct &gff) {
@@ -828,6 +832,82 @@ void Creature::equipItem(Common::UString tag, InventorySlot slot, CreatureInfo &
 
 Inventory &Creature::getInventory() {
 	return _info.getInventory();
+}
+
+void Creature::loadCarried(const Aurora::GFF3Struct &gff) {
+	// Equipment taken since the blueprint was loaded leaves the model too.
+	CreatureInfo saved;
+	saved.readCarried(gff);
+	const std::map<InventorySlot, Common::UString> equipment = _info.getEquipment();
+	for (const auto &equipped : equipment) {
+		const auto kept = saved.getEquipment().find(equipped.first);
+		if ((kept == saved.getEquipment().end()) || (kept->second != equipped.second))
+			removeEquippedItem(equipped.first);
+	}
+
+	for (const auto &equipped : saved.getEquipment())
+		if (!_info.isInventorySlotEquipped(equipped.first))
+			equipItem(equipped.second, equipped.first, _model != nullptr);
+
+	_info.readCarried(gff);
+}
+
+void Creature::removeEquippedItem(InventorySlot slot) {
+	if (!_info.isInventorySlotEquipped(slot))
+		return;
+
+	_info.unequipInventorySlot(slot);
+	_equipment.erase(slot);
+
+	// Only the weapons leave the model; a corpse keeps the armour it fell in
+	// (reloading the body would also undo the death pose).
+	if (_model && ((slot == kInventorySlotLeftWeapon) || (slot == kInventorySlotRightWeapon)))
+		attachWeaponModel(slot);
+}
+
+bool Creature::hasLoot() const {
+	if (!_dead || _isPC || !_destroyable)
+		return false;
+
+	const Inventory loot = buildLoot();
+	return !loot.getItems().empty() || (loot.getGold() > 0);
+}
+
+Inventory Creature::buildLoot() const {
+	const CreatureInfo &info = _info;
+	return collectLoot(info.getInventory(), info.getEquipment(),
+	                   [&info](const Common::UString &tag) { return info.isItemDroppable(tag); });
+}
+
+void Creature::applyLootChanges(const Inventory &before, const Inventory &after) {
+	for (const auto &change : inventoryChanges(before, after)) {
+		const Common::UString &tag = change.first;
+
+		if (change.second > 0) {
+			_info.addInventoryItem(tag, change.second);
+			_info.setItemDroppable(tag, true);
+			continue;
+		}
+
+		int taken = -change.second;
+
+		const auto carried = _info.getInventory().getItems().find(tag);
+		if (carried != _info.getInventory().getItems().end()) {
+			const int fromInventory = MIN(taken, carried->second.count);
+			_info.removeInventoryItem(tag, fromInventory);
+			taken -= fromInventory;
+		}
+
+		for (int slot = 0; (slot < kInventorySlotMAX) && (taken > 0); ++slot) {
+			const InventorySlot inventorySlot = static_cast<InventorySlot>(slot);
+			if (_info.isInventorySlotEquipped(inventorySlot) && (_info.getEquippedItem(inventorySlot) == tag)) {
+				removeEquippedItem(inventorySlot);
+				taken--;
+			}
+		}
+	}
+
+	_info.getInventory().setGold(after.getGold());
 }
 
 Item *Creature::getEquipedItem(InventorySlot slot) const {
@@ -2378,6 +2458,8 @@ void Creature::saveState(Aurora::GFF3WriterStruct &gff) const {
 	gff.addByte("IsDestroyable", _destroyable ? 1 : 0);
 	gff.addByte("IsRaiseable", _raiseable ? 1 : 0);
 	gff.addByte("DeadSelectable", _deadSelectable ? 1 : 0);
+	// What's carried, so a looted corpse stays looted.
+	_info.saveCarried(*gff.addStruct("Carried"));
 }
 
 void Creature::loadState(const Aurora::GFF3Struct &gff) {

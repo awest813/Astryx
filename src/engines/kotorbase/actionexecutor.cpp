@@ -655,9 +655,9 @@ void ActionExecutor::executeUseObject(Action &action, const ExecutionContext &ct
 	// The dead don't talk, but what they carried is left for the taking.
 	Creature *corpse = ObjectContainer::toCreature(target);
 	if (corpse && corpse->isDead()) {
-		// SetIsDestroyable(FALSE, ..., bSelectableWhenDead = FALSE): not lootable.
-		if (corpse->isClickable() && !corpse->isPC() && !module->isObjectPartyMember(corpse) &&
-		    !corpse->getInventory().getItems().empty())
+		// Only droppable items and gold, and only from a destroyable corpse
+		// (KotOR.js' body bag rules).
+		if (corpse->isClickable() && !module->isObjectPartyMember(corpse) && corpse->hasLoot())
 			module->delayContainer(corpse);
 
 		return;

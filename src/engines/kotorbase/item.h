@@ -88,6 +88,11 @@ public:
 	 *  when used, cached. Empty for equipment and when the template can't be loaded. */
 	static const std::vector<int> &getConsumableSpells(const Common::UString &resRef);
 
+	/** Whether the item is left as loot when its carrier dies (UTI "Dropable"). */
+	bool isDroppable() const;
+	/** isDroppable() of the item template @p resRef, cached; false when it can't be loaded. */
+	static bool isTemplateDroppable(const Common::UString &resRef);
+
 	int  getStackSize() const;
 	void setStackSize(int size);
 
@@ -136,6 +141,7 @@ private:
 	int _textureVariation;
 	int _acBonus;
 	int _stackSize; ///< Stack count (grenades, medpacs, etc. — default 1).
+	bool _droppable { false }; ///< UTI "Dropable": left as loot by a dead carrier.
 	int _cost;
 	int _upgradeAttackBonus { 0 };
 	int _upgradeDamageBonus { 0 };

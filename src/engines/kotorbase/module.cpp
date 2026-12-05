@@ -1831,8 +1831,16 @@ void Module::openContainer(Object *container) {
 	_partyLeaderController.stopMovement();
 
 	_ingame->hideSelection();
+
+	// A corpse shows only its loot; what changed there is applied to it after.
+	const Inventory lootBefore = corpse ? corpse->buildLoot() : Inventory();
+	Inventory loot = lootBefore;
+
 	const std::vector<InventoryDisturbance> moved =
-		_ingame->showContainer(placeable ? placeable->getInventory() : corpse->getInventory());
+		_ingame->showContainer(placeable ? placeable->getInventory() : loot);
+
+	if (corpse)
+		corpse->applyLootChanges(lootBefore, loot);
 
 	// OnInventoryDisturbed for each item taken or given, then OnClosed.
 	Object *owner = placeable ? static_cast<Object *>(placeable) : static_cast<Object *>(corpse);

@@ -166,10 +166,21 @@ new way:
   (unverified what the original does there).
 - **Corpses and `SetIsDestroyable`:** a creature a script made
   non-destroyable can't be removed by `DestroyObject` and, once dead, can
-  only be clicked or looted if it's "selectable when dead"; it can be
-  raised only if "raiseable". Corpses don't fade (neither in KotOR.js);
-  check the Korriban torture victim and that the Dantooine bodies scripts
-  remove still disappear.
+  only be clicked if it's "selectable when dead", and is never looted; it
+  can be raised only if "raiseable". Corpses don't fade (neither in
+  KotOR.js); check the Korriban torture victim and that the Dantooine
+  bodies scripts remove still disappear.
+- **Corpse loot** follows KotOR.js' body bags, without the bag model: a
+  dead, destroyable creature outside the party offers only its
+  **droppable** items, carried and equipped, and its credits (UTC `Gold`).
+  An item is droppable if its `ItemList`/`Equip_ItemList` entry says
+  `Dropable`, else if its UTI does; no flag means not droppable. So
+  creature hides and special weapons such as the Endar Spire Sith's
+  one-damage blasters stay on the body (scripts still see them). Taken
+  weapons leave the corpse's hands; taken armour stays drawn on it. What
+  a creature carries is now saved with the area, so a looted corpse stays
+  looted after loading a save or coming back. If enemies that should drop
+  loot leave none, check their items' `Dropable` flags.
 - **Containers:** the container screen has the original "Give Items" mode.
   A container's OnInventoryDisturbed script runs once per item moved in or
   out (not just for opening it), with `GetInventoryDisturbItem/Type` set —

@@ -23,6 +23,7 @@
  */
 
 #include <cassert>
+#include <iterator>
 
 #include "src/common/util.h"
 
@@ -189,6 +190,38 @@ int takeInventoryItems(Inventory &from, Inventory &party, const Common::UString 
 	party.addGold(static_cast<uint32_t>(moved) * static_cast<uint32_t>(creditsPerItem));
 
 	return moved;
+}
+
+Inventory collectLoot(const Inventory &carried, const std::map<InventorySlot, Common::UString> &equipment,
+                      const std::function<bool(const Common::UString &)> &isDroppable) {
+
+	Inventory loot;
+
+	for (const auto &entry : carried.getItems())
+		if ((entry.second.count > 0) && isDroppable(entry.first))
+			loot.addItem(entry.first, entry.second.count);
+
+	for (const auto &equipped : equipment)
+		if (!equipped.second.empty() && isDroppable(equipped.second))
+			loot.addItem(equipped.second, 1);
+
+	loot.setGold(carried.getGold());
+
+	return loot;
+}
+
+std::map<Common::UString, int> inventoryChanges(const Inventory &before, const Inventory &after) {
+	std::map<Common::UString, int> changes;
+
+	for (const auto &entry : before.getItems())
+		changes[entry.first] -= entry.second.count;
+	for (const auto &entry : after.getItems())
+		changes[entry.first] += entry.second.count;
+
+	for (auto it = changes.begin(); it != changes.end(); )
+		it = (it->second == 0) ? changes.erase(it) : std::next(it);
+
+	return changes;
 }
 
 } // End of namespace KotORBase

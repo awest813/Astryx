@@ -96,14 +96,33 @@ void ContainerMenu::refreshList() {
 		fillFromInventory(*inv);
 }
 
+// The credits item a container's gold (a corpse's) is shown as.
+static const char * const kCreditsTemplate = "g_i_credits001";
+
 void ContainerMenu::fillFromInventory(const KotORBase::Inventory &inv) {
 	_itemTags.clear();
 
-	if (inv.getItems().empty())
+	// The party's gold isn't given away; a corpse's is listed as credits.
+	const uint32_t gold = (&inv == _container) ? inv.getGold() : 0;
+
+	if (inv.getItems().empty() && (gold == 0))
 		setWidgetText("LBL_MESSAGE", TalkMan.getString(kStrNoItems));
 
 	Odyssey::WidgetListBox *lbItems = getListBox("LB_ITEMS");
 	lbItems->removeAllItems();
+
+	if (gold > 0) {
+		Common::UString name = "Credits", icon;
+		try {
+			KotORBase::Item credits(kCreditsTemplate);
+			name = credits.getName();
+			icon = credits.getIcon();
+		} catch (...) {
+		}
+
+		_itemTags.push_back(""); // The gold, not an item
+		lbItems->addItem(Common::String::format("%s|%s|%u", name.c_str(), icon.c_str(), gold));
+	}
 
 	const std::map<Common::UString, KotORBase::Inventory::ItemGroup> &invItems = inv.getItems();
 	for (std::map<Common::UString, KotORBase::Inventory::ItemGroup>::const_iterator i = invItems.begin();
@@ -137,6 +156,14 @@ void ContainerMenu::takeSelectedItem() {
 		return;
 
 	const Common::UString &tag = _itemTags[index];
+	if (tag.empty()) {
+		takeGold();
+		fillFromInventory(*_container);
+		if (!lbItems->isEmpty())
+			lbItems->selectItem(MIN(index, (int)_itemTags.size() - 1));
+		return;
+	}
+
 	const auto &items = _container->getItems();
 	const auto it = items.find(tag);
 	if (it == items.end())
@@ -154,9 +181,19 @@ void ContainerMenu::takeSelectedItem() {
 		lbItems->selectItem(index < (int)_itemTags.size() ? index : (int)_itemTags.size() - 1);
 }
 
+void ContainerMenu::takeGold() {
+	if (!_container || !_party || (_container->getGold() == 0))
+		return;
+
+	_party->addGold(_container->getGold());
+	_container->setGold(0);
+}
+
 void ContainerMenu::takeAllItems() {
 	if (!_container || !_party)
 		return;
+
+	takeGold();
 
 	const std::map<Common::UString, KotORBase::Inventory::ItemGroup> items = _container->getItems();
 	for (const auto &entry : items) {

@@ -235,6 +235,23 @@ public:
 	void equipMostDamagingMelee();
 	void equipMostDamagingRanged();
 
+	/** Restore saveState()'s "Carried": gold, items, equipment and loot flags. */
+	void loadCarried(const Aurora::GFF3Struct &gff);
+	/** Take the item out of a slot without putting it back into the inventory. */
+	void removeEquippedItem(InventorySlot slot);
+
+	// Loot
+
+	/** Whether the dead creature leaves loot: as KotOR.js' body bag, only a
+	 *  destroyable corpse outside the party, carrying droppable items or gold. */
+	bool hasLoot() const;
+	/** The loot: droppable items, carried and equipped, and the gold. */
+	Inventory buildLoot() const;
+	/** Apply what the container screen changed in buildLoot()'s @p before,
+	 *  now @p after: items taken leave the inventory, then the equipment;
+	 *  items given are added as droppable; the gold is what's left. */
+	void applyLootChanges(const Inventory &before, const Inventory &after);
+
 	/** Create a live Item object for an inventory tag, store it and return it. */
 	Item *addScriptItem(const Common::UString &tag);
 	/** Find a live Item by tag in script items or equipment. Returns nullptr if not found. */

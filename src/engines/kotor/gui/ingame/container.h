@@ -55,6 +55,8 @@ protected:
 private:
 	void takeSelectedItem();
 	void takeAllItems();
+	/** Move the container's gold (a corpse's) to the party. */
+	void takeGold();
 	/** Give one of the selected party items to the container. */
 	void giveSelectedItem();
 	/** Switch between taking items and giving the party's items (BTN_GIVEITEMS). */
