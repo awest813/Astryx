@@ -528,7 +528,8 @@ void Functions::cancelPostDialogCharacterSwitch(Aurora::NWScript::FunctionContex
 }
 
 void Functions::suppressStatusSummaryEntry(Aurora::NWScript::FunctionContext &ctx) {
-	_game->getModule().setGlobalNumber("__suppress_status", ctx.getParams()[0].getInt());
+	// SuppressStatusSummaryEntry(int nNumEntries=1)
+	_game->getModule().getStatusSummary().suppress(ctx.getParams()[0].getInt());
 }
 
 void Functions::getCheatCode(Aurora::NWScript::FunctionContext &ctx) {

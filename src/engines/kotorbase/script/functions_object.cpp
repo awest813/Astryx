@@ -273,6 +273,9 @@ void Functions::createItemOnObject(Aurora::NWScript::FunctionContext &ctx) {
 		Item *item = creature->addScriptItem(itemTag);
 		if (item)
 			ctx.getReturn() = item;
+
+		if (_game->getModule().isObjectPartyMember(creature))
+			_game->getModule().getStatusSummary().addItemReceived(item ? item->getName() : Common::UString());
 		return;
 	}
 

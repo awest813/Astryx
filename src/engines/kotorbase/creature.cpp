@@ -199,8 +199,8 @@ int Creature::getAlignment() const {
 	return _info.getAlignment();
 }
 
-void Creature::adjustAlignment(int shift) {
-	_info.adjustAlignment(shift);
+void Creature::adjustAlignment(int alignment, int shift) {
+	_info.adjustAlignment(alignment, shift);
 }
 
 bool Creature::rollSavingThrow(SavingThrow type,

@@ -285,9 +285,16 @@ std::vector<KotORBase::InventoryDisturbance> HUD::showContainer(KotORBase::Inven
 	if (!pc)
 		return {};
 
+	const uint32_t goldBefore = pc->getInventory().getGold();
+
 	_container = std::make_unique<ContainerMenu>();
 	_container->bindInventories(inv, pc->getInventory());
 	sub(*_container, kStartCodeNone, true, false);
+
+	// Credits taken show in the status summary, as in KotOR.js
+	const int64_t gained = static_cast<int64_t>(pc->getInventory().getGold()) - goldBefore;
+	if (gained != 0)
+		_module.getStatusSummary().addCredits(static_cast<int>(gained));
 
 	return _container->getDisturbances();
 }

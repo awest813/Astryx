@@ -635,6 +635,9 @@ void Module::unload(bool completeUnload) {
 	if (completeUnload) {
 		unloadTexturePack();
 
+		_statusSummary.reset();
+		_statusSummary.suppress(0);
+
 		// No minigame script objects may outlive the game (and ObjectMan).
 		SwoopMinigame::get().reset();
 
@@ -1150,6 +1153,32 @@ bool Module::isCreditSequenceInProgress() const {
 	return _creditsRequested || _creditsRunning;
 }
 
+void Module::updateStatusSummary() {
+	// Once play has been free for a moment: no conversation, cutscene or minigame
+	const bool free = !_inDialog && !_cutsceneMode && _playerInputEnabled && !_minigame &&
+	                  _running && !_exit;
+
+	if (!_statusSummary.isPending() || !free) {
+		_statusSummaryWait = 0.0f;
+		return;
+	}
+
+	_statusSummaryWait += _frameTime;
+	if (_statusSummaryWait < StatusSummary::kShowDelay)
+		return;
+
+	_statusSummaryWait = 0.0f;
+
+	showStatusSummary();
+	_statusSummary.reset();
+}
+
+void Module::showStatusSummary() {
+	for (const StatusSummaryRow &row : _statusSummary.getRows(
+			[](uint32_t strRef) { return TalkMan.getString(strRef); }))
+		debugC(Common::kDebugEngineLogic, 1, "Status summary: row %d \"%s\"", (int)row.row, row.text.c_str());
+}
+
 void Module::processCreditSequence() {
 	if (!_creditsRequested || _creditsRunning)
 		return;
@@ -1367,6 +1396,7 @@ void Module::processEventQueue() {
 	}
 
 	processCreditSequence();
+	updateStatusSummary();
 
 	if (!worldFrozen) {
 		onFrameUpdate(_frameTime);
@@ -3162,6 +3192,8 @@ void Module::addJournalQuestEntry(const Common::UString &quest, uint32_t state) 
 
 	if (_ingame)
 		_ingame->getHUD().notifyJournalUpdated();
+
+	_statusSummary.addJournalEntry();
 }
 
 void Module::removeJournalQuestEntry(const Common::UString &quest) {

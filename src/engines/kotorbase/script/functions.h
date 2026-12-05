@@ -615,6 +615,9 @@ protected:
 	void getAlignmentGoodEvil(Aurora::NWScript::FunctionContext &ctx);
 	void adjustAlignment(Aurora::NWScript::FunctionContext &ctx);
 
+	/** Items given to or taken from the party, for the status summary. */
+	void noteItemTransfer(const Common::UString &name, Creature *from, Creature *to);
+
 	void getLevelByPosition(Aurora::NWScript::FunctionContext &ctx);
 	void getClassByPosition(Aurora::NWScript::FunctionContext &ctx);
 

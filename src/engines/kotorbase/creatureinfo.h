@@ -191,7 +191,10 @@ public:
 	// Alignment
 	int getAlignment() const;
 	void setAlignment(int alignment);
-	void adjustAlignment(int shift);
+	/** AdjustAlignment: shift by @p shift points towards @p alignment
+	 *  (ALIGNMENT_LIGHT_SIDE, ALIGNMENT_DARK_SIDE, or ALIGNMENT_NEUTRAL:
+	 *  towards 50, but not beyond). */
+	void adjustAlignment(int alignment, int shift);
 
 	// Hit Points (persisted in saves; optional for new characters)
 	int getCurrentHitPoints() const;
@@ -233,6 +236,17 @@ private:
 	/** Known Force powers from a blueprint's ClassList[].KnownList0[].Spell. */
 	void loadKnownPowers(const Aurora::GFF3Struct &gff);
 };
+
+/** The nAlignment of AdjustAlignment (ALIGNMENT_* in nwscript.nss). */
+enum AlignmentDirection {
+	kAlignmentAll       = 0,
+	kAlignmentNeutral   = 1,
+	kAlignmentLightSide = 2,
+	kAlignmentDarkSide  = 3
+};
+
+/** An alignment value (0 dark to 100 light) after AdjustAlignment's shift. */
+int shiftAlignment(int value, int alignment, int shift);
 
 } // End of namespace KotORBase
 

@@ -135,11 +135,16 @@ void Functions::getAlignmentGoodEvil(Aurora::NWScript::FunctionContext &ctx) {
 }
 
 void Functions::adjustAlignment(Aurora::NWScript::FunctionContext &ctx) {
+	// AdjustAlignment(object oSubject, int nAlignment, int nShift)
 	Creature *creature = ObjectContainer::toCreature(getParamObject(ctx, 0));
-	int shift = ctx.getParams()[1].getInt();
-	
-	if (creature)
-		creature->adjustAlignment(shift);
+	if (!creature)
+		return;
+
+	const int before = creature->getAlignment();
+	creature->adjustAlignment(ctx.getParams()[1].getInt(), ctx.getParams()[2].getInt());
+
+	if (creature == _game->getModule().getPC())
+		_game->getModule().getStatusSummary().addAlignmentShift(creature->getAlignment() - before);
 }
 
 void Functions::getLevelByPosition(Aurora::NWScript::FunctionContext &ctx) {
@@ -695,6 +700,9 @@ void Functions::giveXPToCreature(Aurora::NWScript::FunctionContext &ctx) {
 		return;
 
 	creature->addPlotXP(amount);
+
+	if (_game->getModule().isObjectPartyMember(creature))
+		_game->getModule().getStatusSummary().addXP(amount);
 }
 
 void Functions::setXP(Aurora::NWScript::FunctionContext &ctx) {
@@ -749,6 +757,7 @@ void Functions::awardStealthXP(Aurora::NWScript::FunctionContext &ctx) {
 	int xp = _game->getModule().getGlobalNumber("__stealth_xp_pool");
 	if (xp > 0) {
 		creature->addPlotXP(xp);
+		_game->getModule().getStatusSummary().addStealthXP(xp);
 		debugC(Common::kDebugEngineLogic, 1, "Stealth XP awarded: %d", xp);
 		
 		// Auto-decrement if enabled

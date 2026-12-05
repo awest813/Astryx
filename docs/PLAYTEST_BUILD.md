@@ -252,6 +252,20 @@ new way:
   the way KotOR.js reads them — check against retail saves). NPCs now use
   the stats and Force powers of their `.utc` blueprint, so fights may be
   harder than in earlier builds.
+- **Status summary** (as KotOR.js): once no conversation, cutscene or
+  minigame has run for a quarter second, the `statussummary` panel lists
+  what scripts gave or took since it last showed: journal entries,
+  credits (`GiveGoldToCreature`, `TakeGoldFromCreature`, containers,
+  Pazaak), experience (`GiveXPToCreature`; plot XP doesn't show, as in
+  KotOR.js), stealth XP, the player's alignment shifts, items received (by
+  name) and lost. `SuppressStatusSummaryEntry` works. Alignment shifts play
+  `guisounds.2da` rows 17/18. Not done: the HUD notification icons, the
+  alignment visual effect, the level-up and quest sounds, the Feedback
+  option that turns the panel off, journal entries' own XP. Row widgets
+  are moved up into the slots of the hidden ones; the panel keeps its size.
+- **`AdjustAlignment`** used its alignment constant as the shift, so a dark
+  side shift made the player 3 points *lighter*. It now shifts by `nShift`
+  towards `nAlignment` (towards 50 for neutral), as documented.
 - **Fallen companions** get up (at 1 HP) once no living hostile has seen
   the party for five seconds, checked once a second, as in KotOR.js; it
   used to be two heartbeats without anyone in combat. Members more than

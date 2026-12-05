@@ -21,14 +21,22 @@ Compared against KotOR.js `master` as of 2026-12-05. Paths below are in
 | Pazaak | `engine/managers/PazaakManager.ts`, `engine/minigames/`, `MenuPazaakGame.ts` | Shuffled 40-card main deck across sets, four side cards dealt from the side deck, the player always opens, one side card a turn, bust checked at the end of the turn, auto-stand on 20 or nine cards, no full-board win (KotOR II only), the stepped opponent AI, `pazaakdecks.2da` decks, set/match messages and sounds, the wager capped at the player's credits. KotOR II's Flip/Double cards are gone. No setup or wager screen yet. |
 | Credits | `engine/games/kotor/menu/MenuCredits.ts` | `StartCreditSequence` rolls the `credits` GUI: each `credits.2da` `Name` section fades in 1 s, holds until 3 s, fades out, the next follows at 2 s; the last scrolls all sections (305 / list height seconds a line) over the `credits` music; a click ends it. `IsCreditSequenceInProgress` reports it. |
 | Revival | `engine/managers/GameOverManager.ts` | Fallen party members get up after 5 s without a living hostile (reputation ≤ 10) seeing the party, checked once a second; members over 40 m from the leader rejoin it in formation 0; the K1 death message 42351 when all fall. Not the slow-motion death fade. |
+| Status summary | `engine/rules/statusSummary.ts`, `StatusSummaryManager.ts`, `MenuStatusSummary.ts` | The K1 rows (journal, credits with net change, XP, stealth XP, dark/light/net shift, items received by name, items lost), their TLK strings, suppression, the alignment sounds, shown 0.25 s after play is free. Also fixed `AdjustAlignment`, which read its direction as the shift. Not the HUD icons. |
 | Script natives | `engine/nwscript/NWScriptDefK1.ts` | Confirms `VectorToAngle` 0–360, decimal `StringToInt`, zero `VectorNormalize`. |
 
 ## Worth doing next
 
-1. **Status summary** (`MenuStatusSummary`, `StatusSummaryManager`,
-   `UINotificationManager`). This covers feedback for credits, items and XP
-   gained, and the HUD notification icons. We have floating text and the
-   message log only.
+All four items found on 2026-12-05 are applied. What they left out:
+
+1. **Pazaak setup and wager screens** (`MenuPazaakSetup.ts`,
+   `MenuPazaakWager.ts`), and the card collection in the party table
+   (`PT_PAZAAKCARDS`, `PT_PAZSIDELIST`), so the player can build a side
+   deck from cards they own.
+2. **HUD notification icons** (`UINotificationManager.ts`) for credits,
+   items, XP, journal and alignment.
+3. **The slow-motion death fade** before the game-over message.
+4. **Journal quest XP** (`JournalManager.ts`): entries that award XP, and
+   the summary's XP row for them.
 
 ## Checked and not taken
 

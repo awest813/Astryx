@@ -155,6 +155,9 @@ void Functions::giveGoldToCreature(Aurora::NWScript::FunctionContext &ctx) {
 	if (creature && amount > 0) {
 		_game->getModule().getInventoryOf(*creature).addGold(amount);
 		info("Gave %d gold to creature", amount);
+
+		if (_game->getModule().isObjectPartyMember(creature))
+			_game->getModule().getStatusSummary().addCredits(amount);
 	}
 }
 
@@ -163,8 +166,14 @@ void Functions::takeGoldFromCreature(Aurora::NWScript::FunctionContext &ctx) {
 	int amount = ctx.getParams()[0].getInt();
 
 	if (creature && amount > 0) {
-		_game->getModule().getInventoryOf(*creature).removeGold(amount);
+		Inventory &inventory = _game->getModule().getInventoryOf(*creature);
+		const uint32_t taken = MIN<uint32_t>(static_cast<uint32_t>(amount), inventory.getGold());
+
+		inventory.removeGold(amount);
 		info("Took %d gold from creature", amount);
+
+		if (_game->getModule().isObjectPartyMember(creature))
+			_game->getModule().getStatusSummary().addCredits(-static_cast<int>(taken));
 	}
 }
 

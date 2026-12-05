@@ -227,3 +227,8 @@ check_PROGRAMS                                       += tests/engines/kotorbase/
 tests_engines_kotorbase_test_partyrevival_SOURCES     = tests/engines/kotorbase/partyrevival.cpp
 tests_engines_kotorbase_test_partyrevival_LDADD       = $(kotorbase_LIBS)
 tests_engines_kotorbase_test_partyrevival_CXXFLAGS    = $(test_CXXFLAGS)
+
+check_PROGRAMS                                       += tests/engines/kotorbase/test_statussummary
+tests_engines_kotorbase_test_statussummary_SOURCES    = tests/engines/kotorbase/statussummary.cpp
+tests_engines_kotorbase_test_statussummary_LDADD      = $(kotorbase_LIBS)
+tests_engines_kotorbase_test_statussummary_CXXFLAGS   = $(test_CXXFLAGS)

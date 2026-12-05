@@ -58,6 +58,7 @@ class GFF3WriterStruct;
 #include "src/engines/kotorbase/savedgame.h"
 #include "src/engines/kotorbase/partyleader.h"
 #include "src/engines/kotorbase/partyrevival.h"
+#include "src/engines/kotorbase/statussummary.h"
 #include "src/engines/kotorbase/partycontroller.h"
 #include "src/engines/kotorbase/cameracontroller.h"
 #include "src/engines/kotorbase/creatureinfo.h"
@@ -195,6 +196,11 @@ public:
 	bool isCreditSequenceInProgress() const;
 	/** Roll requested credits now; also when the module ends (EndGame). */
 	void processCreditSequence();
+	/** What conversations and scripts gave or took, for the status summary. */
+	StatusSummary &getStatusSummary() { return _statusSummary; }
+	/** Show the status summary (its rows, sounds); it is reset afterwards. */
+	virtual void showStatusSummary();
+
 	/** Roll the end credits, until they end or the player clicks them away. */
 	virtual void showCredits(bool UNUSED(transparentBackground)) { }
 
@@ -703,6 +709,9 @@ protected:
 	std::vector<int> _pendingTutorialWindows;
 	bool _workbenchRequested { false }; ///< ShowUpgradeScreen/ActionWorkbench, handled next frame.
 
+	StatusSummary _statusSummary;
+	float _statusSummaryWait { 0.0f }; ///< Seconds play has been free with a summary waiting.
+
 	bool _creditsRequested { false }; ///< StartCreditSequence, handled next frame.
 	bool _creditsRunning { false };
 	bool _creditsTransparent { false };
@@ -893,6 +902,9 @@ private:
 
 	/** Heartbeat: out-of-combat Force regeneration. */
 	void updateOutOfCombatRecovery();
+
+	/** Each frame: show the status summary once play has been free for a moment. */
+	void updateStatusSummary();
 
 	/** Each frame: fallen party members get up once no hostile has seen the
 	 *  party for a while, and the far-off rejoin the leader. */

@@ -24,6 +24,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 
 #include "src/common/debug.h"
 #include "src/aurora/gff3file.h"
@@ -778,8 +779,35 @@ void CreatureInfo::setAlignment(int alignment) {
 	_alignment = std::clamp(alignment, 0, 100);
 }
 
-void CreatureInfo::adjustAlignment(int shift) {
-	setAlignment(_alignment + shift);
+void CreatureInfo::adjustAlignment(int alignment, int shift) {
+	setAlignment(shiftAlignment(_alignment, alignment, shift));
+}
+
+int shiftAlignment(int value, int alignment, int shift) {
+	// As KotOR.js has it: the size of the shift counts, its sign doesn't.
+	shift = std::abs(shift);
+
+	switch (alignment) {
+		case kAlignmentLightSide:
+			value += shift;
+			break;
+
+		case kAlignmentDarkSide:
+			value -= shift;
+			break;
+
+		case kAlignmentNeutral:
+			if (value > 50)
+				value = MAX(value - shift, 50);
+			else
+				value = MIN(value + shift, 50);
+			break;
+
+		default:
+			break;
+	}
+
+	return std::clamp(value, 0, 100);
 }
 
 int CreatureInfo::getCurrentHitPoints() const {

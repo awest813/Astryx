@@ -777,6 +777,21 @@ void Functions::actionGiveItem(Aurora::NWScript::FunctionContext &ctx) {
 	// Remove from caller's inventory if they own it.
 	if (caller)
 		_game->getModule().getInventoryOf(*caller).removeItem(resRef);
+
+	noteItemTransfer(itemObj->getName(), caller, target);
+}
+
+void Functions::noteItemTransfer(const Common::UString &name, Creature *from, Creature *to) {
+	// Only what enters or leaves the party shows in the status summary
+	Module &module = _game->getModule();
+
+	const bool fromParty = from && module.isObjectPartyMember(from);
+	const bool toParty   = to   && module.isObjectPartyMember(to);
+
+	if (toParty && !fromParty)
+		module.getStatusSummary().addItemReceived(name);
+	else if (fromParty && !toParty)
+		module.getStatusSummary().addItemLost();
 }
 
 void Functions::actionTakeItem(Aurora::NWScript::FunctionContext &ctx) {
@@ -796,6 +811,8 @@ void Functions::actionTakeItem(Aurora::NWScript::FunctionContext &ctx) {
 	_game->getModule().getInventoryOf(*source).removeItem(resRef);
 	if (caller)
 		_game->getModule().getInventoryOf(*caller).addItem(resRef);
+
+	noteItemTransfer(itemObj->getName(), source, caller);
 }
 
 void Functions::giveItem(Aurora::NWScript::FunctionContext &ctx) {

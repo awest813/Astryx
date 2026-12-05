@@ -175,8 +175,9 @@ public:
 
 	/** Get the alignment of this creature. */
 	int getAlignment() const;
-	/** Adjust the alignment of this creature. */
-	void adjustAlignment(int shift);
+	/** AdjustAlignment: shift the alignment by @p shift points towards
+	 *  @p alignment (an AlignmentDirection). */
+	void adjustAlignment(int alignment, int shift);
 
 	/** Roll a d20 vs the specified DC. Return true if successful. */
 	bool rollSavingThrow(SavingThrow type, int dc);

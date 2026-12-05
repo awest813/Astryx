@@ -55,12 +55,17 @@
 #include "src/engines/kotorbase/pazaak.h"
 #include "src/engines/kotor/gui/ingame/pazaak.h"
 #include "src/engines/kotor/gui/ingame/credits.h"
+#include "src/engines/kotor/gui/ingame/statussummary.h"
 #include "src/engines/kotorbase/area.h"
 #include "src/engines/kotor/gui/ingame/menu.h"
 
 #include "src/graphics/graphics.h"
 
 #include "src/events/events.h"
+
+#include "src/sound/sound.h"
+
+#include "src/engines/aurora/util.h"
 
 namespace Engines {
 
@@ -251,6 +256,41 @@ void Module::signalEncounter(const Common::UString &id) {
 	}
 }
 
+void Module::showStatusSummary() {
+	KotORBase::StatusSummary &summary = getStatusSummary();
+
+	// The alignment sound, from guisounds.2da
+	for (int row : summary.getPendingSounds()) {
+		try {
+			const Common::UString &sound = TwoDAReg.get2DA("guisounds").getRow(row).getString("soundresref");
+			if (!sound.empty())
+				::Engines::playSound(sound, Sound::kSoundTypeSFX);
+		} catch (...) {
+			Common::exceptionDispatcherWarning("No guisounds.2da row %d", row);
+		}
+	}
+
+	const std::vector<KotORBase::StatusSummaryRow> rows =
+		summary.getRows([](uint32_t strRef) { return TalkMan.getString(strRef); });
+	if (rows.empty() || !_ingame)
+		return;
+
+	_partyLeaderController.clearUserInput();
+	_partyLeaderController.stopMovement();
+
+	try {
+		StatusSummaryMenu menu(rows, _console);
+		menu.show();
+
+		updateFrameTimestamp();
+		menu.run();
+		menu.hide();
+		updateFrameTimestamp();
+	} catch (...) {
+		Common::exceptionDispatcherWarning("Failed to show the status summary");
+	}
+}
+
 void Module::showCredits(bool transparentBackground) {
 	// The credits music replaces the area's while they roll.
 	if (getCurrentArea())
@@ -318,6 +358,8 @@ bool Module::playPazaak(int opponentDeck, int maxWager, KotORBase::Object *oppon
 			inventory->addGold(static_cast<uint32_t>(winnings));
 		else if (winnings < 0)
 			inventory->removeGold(static_cast<uint32_t>(-winnings));
+
+		getStatusSummary().addCredits(winnings);
 	}
 
 	return won;
