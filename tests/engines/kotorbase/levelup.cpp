@@ -72,6 +72,8 @@ using Engines::KotORBase::gainFromTable;
 using Engines::KotORBase::levelUpThresholdFromTable;
 using Engines::KotORBase::killXPFromTable;
 using Engines::KotORBase::killExperience;
+using Engines::KotORBase::killExperienceAward;
+using Engines::KotORBase::levelForExperience;
 using Engines::KotORBase::grantedFeatsFromTable;
 using Engines::KotORBase::classGrantedFeats;
 using Engines::KotORBase::classFeatTableCode;
@@ -347,44 +349,43 @@ TEST(LevelUpHelpers, ThresholdFallbackWithoutGameData) {
 	EXPECT_EQ(levelUpThreshold(0), 1000);
 }
 
-TEST(LevelUpHelpers, KillXPTableByPartyLevelAndChallengeRating) {
-	// xptable.2da: one row per party level (the row index, as KotOR.js reads
-	// it), one "cr<N>" column per challenge rating.
+TEST(LevelUpHelpers, KillXPTableByPlayerLevelAndChallengeRating) {
+	// xptable.2da as KotOR.js reads it: row = player level - 1; the level
+	// column first, then one column per challenge rating, by position.
 	std::unique_ptr<Aurora::TwoDAFile> twoda(makeTwoDA(
 		"2DA V2.0\n"
 		"\n"
-		"   cr0  cr1 cr2\n"
-		"0  10   20  30\n"
-		"1  5    15  25\n"
-		"2  **** 10  20\n"));
+		"   level c0   c1  c2  c3\n"
+		"0  1     50   100 200 300\n"
+		"1  2     25   75  150 250\n"
+		"2  3     **** 50  100 200\n"));
 
-	EXPECT_EQ(killXPFromTable(*twoda, 1, 0), 5);
-	EXPECT_EQ(killXPFromTable(*twoda, 1, 2), 25);
-	EXPECT_EQ(killXPFromTable(*twoda, 2, 1), 10);
-	EXPECT_EQ(killXPFromTable(*twoda, 1, 9), 25);   // Past the last CR column.
-	EXPECT_EQ(killXPFromTable(*twoda, 7, 1), 10);   // Past the last level row.
-	EXPECT_EQ(killXPFromTable(*twoda, 2, 0), 0);    // "****" gives nothing.
-	EXPECT_EQ(killXPFromTable(*twoda, 1, -3), 5);
+	EXPECT_EQ(killXPFromTable(*twoda, 2, 3), 250); // KotOR.js' own example
+	EXPECT_EQ(killXPFromTable(*twoda, 2, 1), 75);
+	EXPECT_EQ(killXPFromTable(*twoda, 1, 0), 50);
+	EXPECT_EQ(killXPFromTable(*twoda, 1, -3), 50);  // Negative ratings count as 0.
+	EXPECT_EQ(killXPFromTable(*twoda, 3, 0), 0);    // "****" gives nothing.
+	EXPECT_EQ(killXPFromTable(*twoda, 1, 9), 0);    // Past the last CR column.
+	EXPECT_EQ(killXPFromTable(*twoda, 7, 1), 0);    // Past the last level row.
 	EXPECT_EQ(killXPFromTable(*twoda, 0, 1), -1);
 }
 
-TEST(LevelUpHelpers, KillXPTablePrefersLevelColumn) {
-	std::unique_ptr<Aurora::TwoDAFile> twoda(makeTwoDA(
-		"2DA V2.0\n"
-		"\n"
-		"   level cr0 cr1\n"
-		"0  1     100 200\n"
-		"1  2     50  150\n"));
+TEST(LevelUpHelpers, KillExperienceAward) {
+	// KotOR.js' examples: npc.2da percentages, rounded up.
+	EXPECT_EQ(killExperienceAward(250, 100, 0, 2), 250);
+	EXPECT_EQ(killExperienceAward(75, 50, 0, 2), 38);   // 37.5
+	EXPECT_EQ(killExperienceAward(100, 100, 10, 2), 120);
+	EXPECT_EQ(killExperienceAward(100, 100, 10, 0), 100);
+	EXPECT_EQ(killExperienceAward(0, 100, 10, 2), 0);
+}
 
-	EXPECT_EQ(killXPFromTable(*twoda, 1, 1), 200);
-	EXPECT_EQ(killXPFromTable(*twoda, 2, 0), 50);
-
-	std::unique_ptr<Aurora::TwoDAFile> noCR(makeTwoDA(
-		"2DA V2.0\n"
-		"\n"
-		"   level xp\n"
-		"0  1     0\n"));
-	EXPECT_EQ(killXPFromTable(*noCR, 1, 1), -1);
+TEST(LevelUpHelpers, LevelForExperienceWithoutGameData) {
+	// The d20 progression: 1000 for level 2, 3000 for 3, 6000 for 4.
+	EXPECT_EQ(levelForExperience(0), 1);
+	EXPECT_EQ(levelForExperience(999), 1);
+	EXPECT_EQ(levelForExperience(2725), 2);
+	EXPECT_EQ(levelForExperience(3000), 3);
+	EXPECT_EQ(levelForExperience(10000000), 20);
 }
 
 TEST(LevelUpHelpers, KillExperienceFallbackWithoutGameData) {

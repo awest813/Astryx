@@ -202,9 +202,13 @@ new way:
   and Leviathan cutscenes).
 - **Level-up and XP** come from the game tables, read the way KotOR.js
   reads them; confirm in play:
-  - next-level XP from `exptable.2da`; kill XP from `xptable.2da` (column
-    `cr<UTC ChallengeRating, rounded>`, row = PC level — the least certain part; if kills give
-    0 or absurd XP, this is why);
+  - next-level XP from `exptable.2da`; kill XP as KotOR.js awards it:
+    `xptable.2da` row = player level by experience - 1, columns by
+    position (the level column, then challenge rating 0, 1, ...; the UTC
+    `ChallengeRating` truncated), scaled by `npc.2da` row 9 `PercentXP`
+    and raised by row 10's per companion, rounded up. Every hostile
+    creature that dies counts, whoever killed it (also as KotOR.js) —
+    check that scripted deaths in cutscenes don't hand out surprising XP;
   - feats/powers per level from `featgain.2da` / `classpowergain.2da`;
     automatic class feats from `feat.2da` `<featstable>_granted`;
   - selectable feats from `feat.2da` (`_list`, prerequisites, `_recom`

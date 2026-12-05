@@ -57,13 +57,23 @@ int levelUpThresholdFromTable(const Aurora::TwoDAFile &exptable, int currentLeve
 bool canLevelUp(const Creature &creature);
 
 /** XP for killing a creature of challenge rating @p challengeRating, from
- *  xptable.2da: column "cr<N>" (clamped to the highest one), row @p partyLevel
- *  (or the row whose "level"/"label" column names it; clamped to the last row).
- *  -1 when the table has no CR columns. */
-int killXPFromTable(const Aurora::TwoDAFile &xptable, int partyLevel, int challengeRating);
+ *  xptable.2da as KotOR.js reads it: row @p playerLevel - 1, and the columns by
+ *  position, the level column first, so challenge rating N is column N + 1.
+ *  0 past the table or for an empty cell, -1 without a table. */
+int killXPFromTable(const Aurora::TwoDAFile &xptable, int playerLevel, int challengeRating);
 
-/** XP the party earns for a kill: xptable.2da, else 25 x the challenge rating. */
-int killExperience(int partyLevel, int challengeRating);
+/** The player's level by experience: the highest exptable.2da level reached
+ *  (it decides kill experience, whether or not the level-up was taken). */
+int levelForExperience(int experience);
+
+/** Kill experience as KotOR.js awards it: the xptable.2da value, scaled by
+ *  @p generalPercent (npc.2da GAME_XP_General) and raised by @p npcBonusPercent
+ *  (npc.2da PER_NPC_Bonus) per companion in the party, rounded up. */
+int killExperienceAward(int tableXP, int generalPercent, int npcBonusPercent, int partyNPCs);
+
+/** XP the party earns for a kill: xptable.2da and npc.2da, else 25 x the
+ *  challenge rating. */
+int killExperience(int playerLevel, int challengeRating, int partyNPCs = 0);
 
 /** Hit die for a base class (d6 / d8 / d10). */
 int classHitDie(Class charClass);

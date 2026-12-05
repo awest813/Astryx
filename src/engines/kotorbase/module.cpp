@@ -2229,20 +2229,25 @@ void Module::updateXPOnKill() {
 
 		c->markXPAwarded();
 
-		// Only kills by the party, of creatures hostile to the party, give XP.
-		Creature *killer = ObjectContainer::toCreature(c->getLastKiller());
-		if (!killer || !(killer->isPC() || killer == _pc || isObjectPartyMember(killer)))
-			continue;
+		// As KotOR.js has it: every hostile creature that dies gives the party
+		// experience, however it died (mines, explosions and scripts included).
 		if (!isHostileToParty(c))
 			continue;
 
 		if (c->getHitDice() <= 0)
 			continue;
 
-		// xptable.2da by party level and the blueprint's challenge rating;
-		// 25 x the rating without game data.
-		const int challengeRating = static_cast<int>(std::lround(c->getChallengeRating()));
-		const int xp = killExperience(_pc->getHitDice(), challengeRating);
+		int partyNPCs = 0;
+		for (size_t i = 0; i < _partyController.getPartyMemberCount(); ++i) {
+			Creature *member = _partyController.getPartyMemberByIndex(static_cast<int>(i)).second;
+			if (member && (member != _pc))
+				partyNPCs++;
+		}
+
+		// xptable.2da by the player's level (from its experience) and the
+		// blueprint's challenge rating, truncated; 25 x the rating without game data.
+		const int challengeRating = static_cast<int>(c->getChallengeRating());
+		const int xp = killExperience(levelForExperience(_pc->getCurrentXP()), challengeRating, partyNPCs);
 		awardPartyXP(xp);
 
 		debugC(Common::kDebugEngineLogic, 1,

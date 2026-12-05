@@ -23,6 +23,7 @@
  */
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <limits>
 #include <utility>
@@ -142,54 +143,65 @@ int levelUpThreshold(int currentLevel) {
 	return currentLevel * (currentLevel + 1) / 2 * 1000;
 }
 
-int killXPFromTable(const Aurora::TwoDAFile &xptable, int partyLevel, int challengeRating) {
-	if (partyLevel < 1 || xptable.getRowCount() == 0)
+int killXPFromTable(const Aurora::TwoDAFile &xptable, int playerLevel, int challengeRating) {
+	if ((playerLevel < 1) || (xptable.getRowCount() == 0))
 		return -1;
 
-	// Columns "cr0".."crN"; a higher challenge rating uses the highest column.
-	Common::UString column;
-	for (int cr = MAX(challengeRating, 0); cr >= 0; --cr) {
-		const Common::UString name = "cr" + Common::composeString(cr);
-		if (xptable.headerToColumn(name) != Aurora::kFieldIDInvalid) {
-			column = name;
-			break;
-		}
-	}
-
-	if (column.empty())
-		return -1;
-
-	// KotOR.js reads the row index as the party level. Prefer a column naming it.
-	const Common::UString level = Common::composeString(partyLevel);
-	const Aurora::TwoDARow *row = nullptr;
-	for (const char *levelColumn : { "level", "label" }) {
-		if (xptable.headerToColumn(levelColumn) == Aurora::kFieldIDInvalid)
-			continue;
-
-		const Aurora::TwoDARow &named = xptable.getRow(levelColumn, level);
-		if (!named.empty(levelColumn)) {
-			row = &named;
-			break;
-		}
-	}
-
-	if (!row)
-		row = &xptable.getRow(MIN<size_t>(static_cast<size_t>(partyLevel), xptable.getRowCount() - 1));
-
-	if (row->empty(column))
+	const size_t row    = static_cast<size_t>(playerLevel - 1);
+	const size_t column = static_cast<size_t>(MAX(challengeRating, 0) + 1);
+	if ((row >= xptable.getRowCount()) || (column >= xptable.getColumnCount()))
 		return 0;
 
-	return MAX<int>(row->getInt(column), 0);
+	const Aurora::TwoDARow &cells = xptable.getRow(row);
+	if (cells.empty(column))
+		return 0;
+
+	return MAX<int>(cells.getInt(column), 0);
 }
 
-int killExperience(int partyLevel, int challengeRating) {
+int levelForExperience(int experience) {
+	static const int kMaxLevel = 20;
+
+	int level = 1;
+	while ((level < kMaxLevel) && (experience >= levelUpThreshold(level)))
+		level++;
+
+	return level;
+}
+
+int killExperienceAward(int tableXP, int generalPercent, int npcBonusPercent, int partyNPCs) {
+	double xp = generalPercent * 0.01 * tableXP;
+	if (npcBonusPercent > 0)
+		xp *= npcBonusPercent * 0.01 * MAX(partyNPCs, 0) + 1.0;
+
+	return MAX(static_cast<int>(std::ceil(xp - 1e-6)), 0);
+}
+
+/** npc.2da PercentXP of @p row, @p fallback without the table. */
+static int npcPercentXP(size_t row, int fallback) {
+	try {
+		const Aurora::TwoDAFile &npc = TwoDAReg.get2DA("npc");
+		if ((row < npc.getRowCount()) && !npc.getRow(row).empty("percentxp"))
+			return npc.getRow(row).getInt("percentxp");
+	} catch (...) {
+	}
+
+	return fallback;
+}
+
+int killExperience(int playerLevel, int challengeRating, int partyNPCs) {
 	if (challengeRating < 0)
 		challengeRating = 0;
 
+	// npc.2da rows of KotOR I (KotOR.js: TSL uses rows 13 and 14).
+	static const size_t kNPCRowGeneralXP = 9;
+	static const size_t kNPCRowPerNPCBonus = 10;
+
 	try {
-		const int xp = killXPFromTable(TwoDAReg.get2DA("xptable"), MAX(partyLevel, 1), challengeRating);
+		const int xp = killXPFromTable(TwoDAReg.get2DA("xptable"), MAX(playerLevel, 1), challengeRating);
 		if (xp >= 0)
-			return xp;
+			return killExperienceAward(xp, npcPercentXP(kNPCRowGeneralXP, 100),
+			                           npcPercentXP(kNPCRowPerNPCBonus, 0), partyNPCs);
 	} catch (...) {
 	}
 
