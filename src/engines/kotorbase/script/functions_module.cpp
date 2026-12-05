@@ -621,12 +621,16 @@ void Functions::showTutorialWindow(Aurora::NWScript::FunctionContext &ctx) {
 	_game->getModule().requestTutorialWindow(windowId);
 }
 
-void Functions::startCreditSequence(Aurora::NWScript::FunctionContext &UNUSED(ctx)) {
-	debugC(Common::kDebugEngineLogic, 1, "StartCreditSequence");
+void Functions::startCreditSequence(Aurora::NWScript::FunctionContext &ctx) {
+	// StartCreditSequence(int bTransparentBackground)
+	const bool transparent = ctx.getParams()[0].getInt() != 0;
+	debugC(Common::kDebugEngineLogic, 1, "StartCreditSequence: transparent %d", transparent ? 1 : 0);
+
+	_game->getModule().requestCreditSequence(transparent);
 }
 
 void Functions::isCreditSequenceInProgress(Aurora::NWScript::FunctionContext &ctx) {
-	ctx.getReturn() = 0; // Not implemented
+	ctx.getReturn() = _game->getModule().isCreditSequenceInProgress() ? 1 : 0;
 }
 
 void Functions::saveNPCState(Aurora::NWScript::FunctionContext &ctx) {

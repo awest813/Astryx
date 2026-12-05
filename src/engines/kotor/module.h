@@ -55,6 +55,8 @@ public:
 	void showWorkbench() override;
 	void showJournal() override;
 
+	void showCredits(bool transparentBackground) override;
+
 	bool playPazaak(int opponentDeck, int maxWager, KotORBase::Object *opponent) override;
 
 	void showMenu() override;

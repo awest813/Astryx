@@ -188,6 +188,15 @@ public:
 	/** Show the journal menu. */
 	virtual void showJournal();
 
+	/** StartCreditSequence: roll the credits at the start of the next frame. */
+	void requestCreditSequence(bool transparentBackground);
+	/** IsCreditSequenceInProgress: are the credits requested or rolling? */
+	bool isCreditSequenceInProgress() const;
+	/** Roll requested credits now; also when the module ends (EndGame). */
+	void processCreditSequence();
+	/** Roll the end credits, until they end or the player clicks them away. */
+	virtual void showCredits(bool UNUSED(transparentBackground)) { }
+
 	/** Play a match of Pazaak against @p opponent, whose side deck is row
 	 *  @p opponentDeck of pazaakdecks.2da, for up to @p maxWager credits.
 	 *  Return whether the player won. */
@@ -692,6 +701,10 @@ protected:
 	bool _tutorialWindowsEnabled { true };
 	std::vector<int> _pendingTutorialWindows;
 	bool _workbenchRequested { false }; ///< ShowUpgradeScreen/ActionWorkbench, handled next frame.
+
+	bool _creditsRequested { false }; ///< StartCreditSequence, handled next frame.
+	bool _creditsRunning { false };
+	bool _creditsTransparent { false };
 	bool _hasSavedPCPosition { false }; ///< Place the party at _savedPCPosition on enter().
 	glm::vec3 _savedPCPosition { 0.0f, 0.0f, 0.0f };
 

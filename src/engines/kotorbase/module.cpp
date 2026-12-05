@@ -596,6 +596,7 @@ void Module::unload(bool completeUnload) {
 	_autoPauseMonitor.reset();
 	_pendingTutorialWindows.clear();
 	_workbenchRequested = false;
+	_creditsRequested = false;
 	if (_area) // The party (used to re-target the camera) dies with the area.
 		_cameraController.resetToOrbit();
 	_delayedConversation.reset();
@@ -1139,6 +1140,29 @@ void Module::showJournal() {
 void Module::signalEncounter(const Common::UString &UNUSED(id)) {
 }
 
+void Module::requestCreditSequence(bool transparentBackground) {
+	_creditsRequested = true;
+	_creditsTransparent = transparentBackground;
+}
+
+bool Module::isCreditSequenceInProgress() const {
+	return _creditsRequested || _creditsRunning;
+}
+
+void Module::processCreditSequence() {
+	if (!_creditsRequested || _creditsRunning)
+		return;
+
+	_creditsRequested = false;
+
+	if (EventMan.quitRequested())
+		return;
+
+	_creditsRunning = true;
+	showCredits(_creditsTransparent);
+	_creditsRunning = false;
+}
+
 void Module::shakeCamera(float duration, float intensity) {
 	_cameraController.shake(duration, intensity);
 }
@@ -1338,6 +1362,8 @@ void Module::processEventQueue() {
 		_workbenchRequested = false;
 		showWorkbench();
 	}
+
+	processCreditSequence();
 
 	if (!worldFrozen) {
 		onFrameUpdate(_frameTime);

@@ -115,6 +115,9 @@ void Game::runModule() {
 		EventMan.delay(10);
 	}
 
+	// Credits started just before the game ended (EndGame) still roll.
+	_module->processCreditSequence();
+
 	EventMan.enableKeyRepeat(false);
 	_module->leave();
 

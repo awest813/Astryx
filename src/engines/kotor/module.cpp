@@ -54,6 +54,7 @@
 #include "src/engines/kotor/encounters_end.h"
 #include "src/engines/kotorbase/pazaak.h"
 #include "src/engines/kotor/gui/ingame/pazaak.h"
+#include "src/engines/kotor/gui/ingame/credits.h"
 #include "src/engines/kotorbase/area.h"
 #include "src/engines/kotor/gui/ingame/menu.h"
 
@@ -235,6 +236,20 @@ void Module::signalEncounter(const Common::UString &id) {
 	if (id == "end_opening") {
 		KotOR::performEndarSpireOpening(*this);
 	}
+}
+
+void Module::showCredits(bool transparentBackground) {
+	// The credits music replaces the area's while they roll.
+	if (getCurrentArea())
+		getCurrentArea()->stopAmbientMusic();
+
+	CreditsMenu credits(transparentBackground, _console);
+	credits.show();
+	credits.run();
+	credits.hide();
+
+	if (getCurrentArea() && isRunning())
+		getCurrentArea()->playAmbientMusic();
 }
 
 bool Module::playPazaak(int opponentDeck, int maxWager, KotORBase::Object *opponent) {

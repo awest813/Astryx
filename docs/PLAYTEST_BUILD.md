@@ -128,8 +128,17 @@ new way:
 - **Galaxy map:** destinations use the retail `planetary.2da` rows; the
   arrival modules (e.g. `tat_m17aa`, `danm13`) and the planet button tags
   are unverified against the retail GUI. Leviathan is script-driven only.
-- **Ending:** `StartCreditSequence` is a no-op; `EndGame` returns to the
-  main menu.
+- **Ending:** `StartCreditSequence` rolls the credits on the next frame
+  (or as the module ends, if `EndGame` follows at once), as KotOR.js does:
+  each `credits.2da` `Name` string fades in for a second, stays until three
+  seconds, fades out, and after two more seconds the next follows; the last
+  one is replaced by all sections scrolling a line each 305 / (list height)
+  seconds over the `credits` music. A click, Escape, Return or Space ends
+  them. The text uses `fnt_d16x16` over the `credits` GUI's `LB_CREDITS`
+  (or the middle of the screen), not the list itself; the font, the
+  position and the black background (unless transparent) are unchecked
+  against retail. `IsCreditSequenceInProgress` is TRUE from the request
+  until they end. `EndGame` returns to the main menu.
 - **Tutorial pop-ups:** KotOR I's `ShowTutorialWindow` numbers are not
   `tutorial.2da` rows. Only two mappings are known (from KotOR.js): 2 →
   row 42 (movement keys, Endar Spire) and 0 → row 9 (swoop race). Other
