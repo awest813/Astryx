@@ -73,6 +73,7 @@
 #include "src/engines/kotorbase/item.h"
 #include "src/engines/kotorbase/placeable.h"
 #include "src/engines/kotorbase/module.h"
+#include "src/engines/kotorbase/journal.h"
 #include "src/engines/kotorbase/reputation.h"
 #include "src/engines/kotorbase/itemupgrades.h"
 #include "src/engines/kotorbase/itemactions.h"
@@ -176,6 +177,7 @@ void Module::resetSessionState() {
 	_exploredMaps.clear();
 	_messages.clear();
 	_journal.clear();
+	_journalQuestXP.clear();
 	_journalWorld.clear();
 	_journalQuestPictures.clear();
 	_planetSelectable.clear();
@@ -755,6 +757,7 @@ void Module::replaceModule() {
 		const auto savedNumbers         = _globalNumbers;
 		const auto savedStrings         = _globalStrings;
 		const auto savedJournal         = _journal;
+		const auto savedJournalQuestXP  = _journalQuestXP;
 		const auto savedJournalWorld    = _journalWorld;
 		const auto savedQuestPictures   = _journalQuestPictures;
 		const auto savedPlanetSelect    = _planetSelectable;
@@ -775,6 +778,7 @@ void Module::replaceModule() {
 			_globalNumbers        = savedNumbers;
 			_globalStrings        = savedStrings;
 			_journal              = savedJournal;
+			_journalQuestXP       = savedJournalQuestXP;
 			_journalWorld         = savedJournalWorld;
 			_journalQuestPictures = savedQuestPictures;
 			_planetSelectable     = savedPlanetSelect;
@@ -3185,7 +3189,43 @@ void Module::processQueuedUserDefinedEvents() {
 	}
 }
 
-void Module::addJournalQuestEntry(const Common::UString &quest, uint32_t state) {
+/** The "xp" of a plot.2da row, 0 if there is none. */
+static int getPlotXP(int plotIndex) {
+	if (plotIndex < 0)
+		return 0;
+
+	try {
+		const Aurora::TwoDAFile &plot = TwoDAReg.get2DA("plot");
+		if (static_cast<size_t>(plotIndex) >= plot.getRowCount())
+			return 0;
+
+		return plot.getRow(static_cast<size_t>(plotIndex)).getInt("xp");
+	} catch (...) {
+	}
+
+	return 0;
+}
+
+/** The XP a quest's entry is worth; false if the entry has no XP_Percentage. */
+static bool getJournalEntryXP(const Common::UString &quest, uint32_t state, int &xp) {
+	const JournalCatalog &catalog = JournalCatalog::get();
+
+	float percentage = 0.0f;
+	if (!catalog.getQuestEntryXPPercentage(quest, state, percentage))
+		return false;
+
+	xp = getQuestEntryXP(getPlotXP(catalog.getQuestPlotIndex(quest)), percentage);
+	return true;
+}
+
+bool Module::addJournalQuestEntry(const Common::UString &quest, uint32_t state,
+                                  bool allowOverrideHigher, bool fromDialog) {
+
+	const auto known = _journal.find(quest);
+	if (!journalAcceptsState(known != _journal.end(), (known != _journal.end()) ? known->second : 0,
+	                         state, allowOverrideHigher))
+		return false;
+
 	_journal[quest] = state;
 	_globalNumbers["JRNL_" + quest] = static_cast<int>(state);
 	debugC(Common::kDebugEngineLogic, 1, "Journal updated: Quest \"%s\" to state %u", quest.c_str(), state);
@@ -3194,10 +3234,36 @@ void Module::addJournalQuestEntry(const Common::UString &quest, uint32_t state) 
 		_ingame->getHUD().notifyJournalUpdated();
 
 	_statusSummary.addJournalEntry();
+
+	// As in KotOR.js: an entry without an XP_Percentage keeps the quest's
+	// earlier XP value, and every accepted update awards it again.
+	int entryXP = 0;
+	if (getJournalEntryXP(quest, state, entryXP))
+		_journalQuestXP[quest] = entryXP;
+
+	const auto xp = _journalQuestXP.find(quest);
+	if ((xp != _journalQuestXP.end()) && (xp->second > 0)) {
+		awardPartyXP(xp->second);
+		if (fromDialog)
+			_statusSummary.addXP(xp->second);
+	}
+
+	return true;
+}
+
+void Module::applyDialogLineEffects(const Common::UString &quest, uint32_t questEntry,
+                                    int plotIndex, float plotXPPercentage) {
+
+	if (!quest.empty() && (questEntry != 0xFFFFFFFF))
+		addJournalQuestEntry(quest, questEntry, false, true);
+
+	// GiveDialogPlotXP. Not listed in the status summary, as in KotOR.js.
+	awardPartyXP(getDialogPlotXP(getPlotXP(plotIndex), plotXPPercentage));
 }
 
 void Module::removeJournalQuestEntry(const Common::UString &quest) {
 	_journal.erase(quest);
+	_journalQuestXP.erase(quest);
 	_globalNumbers["JRNL_" + quest] = -1;
 }
 
@@ -4023,6 +4089,13 @@ void Module::loadState(const Aurora::GFF3Struct &gff) {
 			_journal[quest] = state;
 			_globalNumbers["JRNL_" + quest] = static_cast<int>(state);
 		}
+	}
+
+	_journalQuestXP.clear();
+	for (const auto &quest : _journal) {
+		int xp = 0;
+		if (getJournalEntryXP(quest.first, quest.second, xp))
+			_journalQuestXP[quest.first] = xp;
 	}
 
 	_journalWorld.clear();

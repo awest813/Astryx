@@ -74,6 +74,9 @@ public:
 		Common::UString quest;      ///< Quest name to modify when speaking this entry.
 		uint32_t        questEntry; ///< Entry ID to set the quest to.
 
+		int32_t plotIndex { -1 };          ///< KotOR: plot.2da row whose XP speaking this gives, -1 if none.
+		float   plotXPPercentage { 1.0f }; ///< KotOR: The share of that XP (a fraction).
+
 
 		Common::UString listener;    ///< KotOR: Tag of the listener, empty if default.
 

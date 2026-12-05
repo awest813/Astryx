@@ -252,7 +252,14 @@ public:
 
 	// Journal
 
-	void addJournalQuestEntry(const Common::UString &quest, uint32_t state);
+	/** AddJournalQuestEntry: false when the journal keeps its higher state.
+	 *  An entry with an XP_Percentage awards its share of the quest's plot
+	 *  XP; from a conversation it is also listed in the status summary. */
+	bool addJournalQuestEntry(const Common::UString &quest, uint32_t state,
+	                          bool allowOverrideHigher = false, bool fromDialog = false);
+	/** A conversation line was spoken: apply its quest entry and plot XP. */
+	void applyDialogLineEffects(const Common::UString &quest, uint32_t questEntry,
+	                            int plotIndex, float plotXPPercentage);
 	void removeJournalQuestEntry(const Common::UString &quest);
 	uint32_t getJournalQuestState(const Common::UString &quest) const;
 	const std::map<Common::UString, uint32_t> &getJournal() const { return _journal; }
@@ -646,6 +653,8 @@ private:
 
 	// Journal: key = quest tag, value = entry ID
 	std::map<Common::UString, uint32_t> _journal;
+	/** The XP of each quest's current entry (recomputed on load). */
+	std::map<Common::UString, int> _journalQuestXP;
 	std::map<std::pair<Common::UString, uint32_t>, Common::UString> _journalQuestPictures;
 	std::vector<JournalWorldEntry> _journalWorld;
 	bool _holdWorldFadeInForDialog { false };

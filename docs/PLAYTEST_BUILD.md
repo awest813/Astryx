@@ -256,13 +256,24 @@ new way:
   minigame has run for a quarter second, the `statussummary` panel lists
   what scripts gave or took since it last showed: journal entries,
   credits (`GiveGoldToCreature`, `TakeGoldFromCreature`, containers,
-  Pazaak), experience (`GiveXPToCreature`; plot XP doesn't show, as in
-  KotOR.js), stealth XP, the player's alignment shifts, items received (by
+  Pazaak), experience (`GiveXPToCreature`, and journal entries' XP when a
+  conversation sets them; plot XP doesn't show, as in KotOR.js), stealth XP, the player's alignment shifts, items received (by
   name) and lost. `SuppressStatusSummaryEntry` works. Alignment shifts play
   `guisounds.2da` rows 17/18. Not done: the HUD notification icons, the
   alignment visual effect, the level-up and quest sounds, the Feedback
-  option that turns the panel off, journal entries' own XP. Row widgets
+  option that turns the panel off. Row widgets
   are moved up into the slots of the hidden ones; the panel keeps its size.
+- **Conversation quests and plot XP**: DLG lines' `Quest`/`QuestEntry`
+  were read but never applied, so conversations didn't update the
+  journal; spoken lines and picked replies now do. Lines with a
+  `PlotIndex` give that `plot.2da` row's XP times `PlotXPPercentage`
+  (rounded up to a whole percent, then down), as KotOR.js does.
+- **Journal quest XP** (as KotOR.js): `AddJournalQuestEntry` only moves a
+  quest forward unless `bAllowOverrideHigher` is set (it ignored both
+  before), takes the absolute state, and a `global.jrl` entry with an
+  `XP_Percentage` gives that share of the quest's `PlotIndex` XP (rounded).
+  Entries without one award the quest's last value again, as in KotOR.js;
+  check against the original whether it does that.
 - **`AdjustAlignment`** used its alignment constant as the shift, so a dark
   side shift made the player 3 points *lighter*. It now shifts by `nShift`
   towards `nAlignment` (towards 50 for neutral), as documented.

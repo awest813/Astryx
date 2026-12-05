@@ -22,6 +22,8 @@
  *  KotOR journal catalog backed by global.jrl when available.
  */
 
+#include <cmath>
+
 #include "src/common/endianness.h"
 #include "src/common/util.h"
 
@@ -70,6 +72,8 @@ void JournalCatalog::load() {
 			if (category->getLocString("Name", name))
 				quest.title = name.getString();
 
+			quest.plotIndex = static_cast<int>(category->getSint("PlotIndex", -1));
+
 			if (!category->hasField("EntryList"))
 				continue;
 
@@ -80,6 +84,9 @@ void JournalCatalog::load() {
 				const uint32_t id = entry->getUint("ID");
 				QuestEntry questEntry;
 				questEntry.end = entry->getBool("End");
+
+				questEntry.hasXPPercentage = entry->hasField("XP_Percentage");
+				questEntry.xpPercentage = static_cast<float>(entry->getDouble("XP_Percentage", 0.0));
 
 				Aurora::LocString text;
 				if (entry->getLocString("Text", text))
@@ -146,6 +153,48 @@ bool JournalCatalog::isQuestCompleted(const Common::UString &questTag, uint32_t 
 	}
 
 	return false;
+}
+
+int JournalCatalog::getQuestPlotIndex(const Common::UString &questTag) const {
+	const_cast<JournalCatalog *>(this)->load();
+
+	const auto it = _quests.find(questTag);
+	return (it != _quests.end()) ? it->second.plotIndex : -1;
+}
+
+bool JournalCatalog::getQuestEntryXPPercentage(const Common::UString &questTag, uint32_t state,
+                                               float &percentage) const {
+	const_cast<JournalCatalog *>(this)->load();
+
+	const auto it = _quests.find(questTag);
+	if (it == _quests.end())
+		return false;
+
+	const auto entry = it->second.entries.find(state);
+	if ((entry == it->second.entries.end()) || !entry->second.hasXPPercentage)
+		return false;
+
+	percentage = entry->second.xpPercentage;
+	return true;
+}
+
+bool journalAcceptsState(bool known, uint32_t current, uint32_t state, bool allowOverrideHigher) {
+	if (allowOverrideHigher)
+		return true;
+
+	return state > (known ? current : 0);
+}
+
+int getQuestEntryXP(int plotXP, float percentage) {
+	return static_cast<int>(std::trunc(plotXP * percentage + 0.5f));
+}
+
+int getDialogPlotXP(int plotXP, float percentage) {
+	if ((plotXP <= 0) || !(percentage > 0.0f))
+		return 0;
+
+	const int percent = static_cast<int>(std::ceil(percentage * 100.0f - 1e-4f));
+	return (plotXP * percent) / 100;
 }
 
 } // End of namespace KotORBase

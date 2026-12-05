@@ -403,8 +403,10 @@ void Functions::displayFeedBackText(Aurora::NWScript::FunctionContext &ctx) {
 
 void Functions::addJournalQuestEntry(Aurora::NWScript::FunctionContext &ctx) {
 	const Common::UString quest = ctx.getParams()[0].getString();
-	const uint32_t state = ctx.getParams()[1].getInt();
-	_game->getModule().addJournalQuestEntry(quest, state);
+	// AddJournalQuestEntry(string szPlotID, int nState, int bAllowOverrideHigher = FALSE)
+	const int state = ctx.getParams()[1].getInt();
+	const bool allowOverrideHigher = ctx.getParams()[2].getInt() != 0;
+	_game->getModule().addJournalQuestEntry(quest, static_cast<uint32_t>(ABS(state)), allowOverrideHigher);
 }
 
 void Functions::setMapPinEnabled(Aurora::NWScript::FunctionContext &ctx) {

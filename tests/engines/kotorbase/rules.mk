@@ -232,3 +232,8 @@ check_PROGRAMS                                       += tests/engines/kotorbase/
 tests_engines_kotorbase_test_statussummary_SOURCES    = tests/engines/kotorbase/statussummary.cpp
 tests_engines_kotorbase_test_statussummary_LDADD      = $(kotorbase_LIBS)
 tests_engines_kotorbase_test_statussummary_CXXFLAGS   = $(test_CXXFLAGS)
+
+check_PROGRAMS                                       += tests/engines/kotorbase/test_journal
+tests_engines_kotorbase_test_journal_SOURCES          = tests/engines/kotorbase/journal.cpp
+tests_engines_kotorbase_test_journal_LDADD            = $(kotorbase_LIBS)
+tests_engines_kotorbase_test_journal_CXXFLAGS         = $(test_CXXFLAGS)

@@ -347,6 +347,9 @@ void DLGFile::readEntry(const GFF3Struct &gff, Entry &entry) {
 	entry.line.quest      = getOptionalString(gff, "Quest");
 	entry.line.questEntry = gff.getUint("QuestEntry", 0xFFFFFFFF);
 
+	entry.line.plotIndex        = static_cast<int32_t>(gff.getSint("PlotIndex", -1));
+	entry.line.plotXPPercentage = static_cast<float>(gff.getDouble("PlotXPPercentage", 1.0));
+
 	entry.line.listener    = getOptionalString(gff, "Listener");
 
 	entry.line.cameraModel = getOptionalString(gff, "CameraModel");

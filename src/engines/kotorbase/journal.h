@@ -42,16 +42,24 @@ public:
 	Common::UString getQuestEntryText(const Common::UString &questTag, uint32_t state) const;
 	bool isQuestCompleted(const Common::UString &questTag, uint32_t state) const;
 
+	/** The quest's plot.2da row (its PlotIndex), -1 if none. */
+	int getQuestPlotIndex(const Common::UString &questTag) const;
+	/** Does the quest's entry for this state have an XP_Percentage? Get it. */
+	bool getQuestEntryXPPercentage(const Common::UString &questTag, uint32_t state, float &percentage) const;
+
 private:
 	JournalCatalog();
 
 	struct QuestEntry {
 		Common::UString text;
 		bool end { false };
+		bool hasXPPercentage { false };
+		float xpPercentage { 0.0f };
 	};
 
 	struct QuestInfo {
 		Common::UString title;
+		int plotIndex { -1 };
 		std::map<uint32_t, QuestEntry> entries;
 	};
 
@@ -60,6 +68,19 @@ private:
 	bool _loaded { false };
 	std::map<Common::UString, QuestInfo> _quests;
 };
+
+/** AddJournalQuestEntry, as KotOR.js has it: does the quest move to this
+ *  state? Without @p allowOverrideHigher, only forwards from the current
+ *  state (0 for a quest not in the journal). */
+bool journalAcceptsState(bool known, uint32_t current, uint32_t state, bool allowOverrideHigher);
+
+/** The XP a quest's journal entry is worth: its plot.2da XP times the
+ *  entry's XP_Percentage (a fraction), rounded. */
+int getQuestEntryXP(int plotXP, float percentage);
+
+/** GiveDialogPlotXP: a conversation line's PlotIndex XP times its
+ *  PlotXPPercentage (a fraction, rounded up to a whole percent), rounded down. */
+int getDialogPlotXP(int plotXP, float percentage);
 
 } // End of namespace KotORBase
 

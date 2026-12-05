@@ -282,6 +282,10 @@ void DialogGUI::refresh() {
 		return;
 	}
 
+	// Speaking the line updates its quest and gives its plot XP.
+	_module.applyDialogLineEffects(curEntry->quest, curEntry->questEntry,
+	                               curEntry->plotIndex, curEntry->plotXPPercentage);
+
 	stopSounds();
 	playSounds();
 
@@ -600,6 +604,15 @@ void DialogGUI::pickReply(int index) {
 	if (!_curSpeaker.empty()) {
 		playDefaultAnimations(_curSpeaker);
 		_curSpeaker.clear();
+	}
+
+	// The player's reply updates its quest and gives its plot XP too.
+	for (const Aurora::DLGFile::Line *reply : _dlg->getCurrentReplies()) {
+		if (reply && (reply->id == _replyIds[index])) {
+			_module.applyDialogLineEffects(reply->quest, reply->questEntry,
+			                               reply->plotIndex, reply->plotXPPercentage);
+			break;
+		}
 	}
 
 	_pickedReply = true;
