@@ -77,6 +77,16 @@ void HUDNotifications::update(float dt) {
 
 	for (int i = 0; i < kHUDIconCount; i++)
 		_timers[i] = (_timers[i] > dt) ? (_timers[i] - dt) : 0.0f;
+
+	_pulse -= dt;
+	while (_pulse < 0.0f) {
+		_pulseUp = !_pulseUp;
+		_pulse  += kPulseHalfCycle;
+	}
+
+	const float from = _pulseUp ? kPulseLow : 1.0f;
+	const float to   = _pulseUp ? 1.0f : kPulseLow;
+	_pulseAlpha = from + (to - from) * ((kPulseHalfCycle - _pulse) / kPulseHalfCycle);
 }
 
 void HUDNotifications::reset() {
@@ -84,6 +94,10 @@ void HUDNotifications::reset() {
 		_timers[i] = 0.0f;
 
 	_soundQueued = false;
+
+	_pulse      = kPulseHalfCycle;
+	_pulseUp    = false;
+	_pulseAlpha = 1.0f;
 }
 
 bool HUDNotifications::isShown(HUDIcon icon) const {

@@ -117,6 +117,8 @@ void Widget::load(const Aurora::GFF3Struct &gff) {
 	_quad->setTag(getTag());
 	_quad->setClickable(true);
 
+	_quadAlpha = border.fill.empty() ? 0.0f : 1.0f;
+
 	if (border.fill.empty())
 		_quad->setColor(0.0f, 0.0f, 0.0f, 0.0f);
 	else if (!border.hasColor)
@@ -183,11 +185,23 @@ void Widget::setFill(const Common::UString &fill) {
 
 	_quad->setTexture(fill);
 	_quad->setColor(1.0f, 1.0f, 1.0f, 1.0f);
+	_quadAlpha = 1.0f;
 }
 
 void Widget::setColor(float r, float g, float b, float a) {
 	if (_quad)
 		_quad->setColor(r, g, b, a);
+
+	_quadAlpha = a;
+}
+
+void Widget::setFillAlpha(float alpha) {
+	if (!_quad)
+		return;
+
+	float r, g, b, a;
+	_quad->getColor(r, g, b, a);
+	_quad->setColor(r, g, b, _quadAlpha * alpha);
 }
 
 void Widget::setBorderColor(float r, float g, float b, float a) {

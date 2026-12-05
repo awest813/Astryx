@@ -928,6 +928,9 @@ private:
 
 	/** Each frame: show the status summary once play has been free for a moment. */
 	void updateStatusSummary();
+	/** After the status summary: the alignment movie script, and once per
+	 *  game the level-up prompt (as KotOR.js). */
+	void runAfterStatusSummary();
 	/** Count down the HUD's notification icons and show the lit ones. */
 	void updateHUDNotifications(float dt);
 

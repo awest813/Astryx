@@ -831,9 +831,16 @@ void HUD::notifyJournalUpdated() {
 	}
 }
 
-void HUD::setNotificationIconShown(const Common::UString &tag, bool shown) {
+void HUD::setNotificationIconShown(const Common::UString &tag, bool shown, float alpha) {
 	Odyssey::Widget *widget = dynamic_cast<Odyssey::Widget *>(getWidget(tag));
-	if (!widget || (widget->isInvisible() == !shown))
+	if (!widget)
+		return;
+
+	// Only the fill pulses
+	if (shown)
+		widget->setFillAlpha(alpha);
+
+	if (widget->isInvisible() == !shown)
 		return;
 
 	widget->setInvisible(!shown);

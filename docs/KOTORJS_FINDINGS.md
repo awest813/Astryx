@@ -25,16 +25,17 @@ Compared against KotOR.js `master` as of 2026-12-05. Paths below are in
 | Death fade | `engine/managers/GameOverManager.ts` | When the whole party falls the world slows down on KotOR.js' log curve (to 0.2 after 4 s) while the screen waits 12 s and fades to black in 1 s; input hurries the fade to 0.5 s unless it is over 85 % done. The message and load menu come after the fade here. |
 | Status summary | `engine/rules/statusSummary.ts`, `StatusSummaryManager.ts`, `MenuStatusSummary.ts` | The K1 rows (journal, credits with net change, XP, stealth XP, dark/light/net shift, items received by name, items lost), their TLK strings, suppression, the alignment sounds, shown 0.25 s after play is free. Also fixed `AdjustAlignment`, which read its direction as the shift. |
 | Journal quest XP | `engine/managers/JournalManager.ts`, `engine/dialog/DLGNode.ts` | `AddJournalQuestEntry` only moves forward without `bAllowOverrideHigher`; `global.jrl` `XP_Percentage` × the quest's `PlotIndex` `plot.2da` XP, rounded, kept per quest and awarded on each update (listed in the summary from conversations). DLG lines apply their `Quest`/`QuestEntry` (they never did) and `PlotIndex` × `PlotXPPercentage` XP. |
-| HUD icons | `engine/managers/UINotificationManager.ts`, `StatusSummaryManager.ts`, `InGameOverlay.ts` | Each status summary row lights its HUD icon for 10 s when the summary shows, with one `gui_quest` sound. Not the pulsing alpha. |
+| HUD icons | `engine/managers/UINotificationManager.ts`, `StatusSummaryManager.ts`, `InGameOverlay.ts`, `MenuManager.ts` | Each status summary row lights its HUD icon for 10 s when the summary shows, with one `gui_quest` sound; the icons' fill pulses 1 ↔ 0.4 alpha, 0.75 s each way. |
+| After the summary | `StatusSummaryManager.ts`, `rules/statusSummary.ts`, `JournalManager.ts` | Quest sounds (`guisounds.2da` 13 new, 14 done), the alignment visual effect (9014 dark, 9015 light), `k_align_movie` after the panel and, once a game, `k_level_dlg` when the player can level up. |
 | Script natives | `engine/nwscript/NWScriptDefK1.ts` | Confirms `VectorToAngle` 0–360, decimal `StringToInt`, zero `VectorNormalize`. |
 
 ## Worth doing next
 
 All four items found on 2026-12-05 are applied, and so are the four
 things they left out (journal quest XP, the death fade, the Pazaak cards,
-the HUD icons). Smaller gaps they leave are listed in PLAYTEST_BUILD.md:
-the Pazaak tutorial and opponent pauses, the pulsing HUD icons, the
-alignment visual effect and the level-up sound.
+the HUD icons), and the summary's sounds, effect and scripts. Smaller gaps
+left are listed in PLAYTEST_BUILD.md: the Pazaak tutorial and opponent
+pauses, and the Feedback option for the summary panel.
 
 ## Checked and not taken
 

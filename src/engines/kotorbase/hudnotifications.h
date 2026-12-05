@@ -68,12 +68,23 @@ public:
 
 	bool isShown(HUDIcon icon) const;
 
+	/** The lit icons' alpha: from 1 to 0.4 and back, 0.75 s each way, as
+	 *  the original's pulsing GUI controls (KotOR.js). */
+	float getPulseAlpha() const { return _pulseAlpha; }
+
 	/** Is a sound due? Clears the request. */
 	bool takeSound();
 
 private:
 	float _timers[kHUDIconCount] {};
 	bool _soundQueued { false };
+
+	float _pulse { kPulseHalfCycle };
+	bool  _pulseUp { false };
+	float _pulseAlpha { 1.0f };
+
+	static constexpr float kPulseHalfCycle = 0.75f;
+	static constexpr float kPulseLow       = 0.4f;
 };
 
 } // End of namespace KotORBase

@@ -94,7 +94,7 @@ public:
 
 	virtual void notifyJournalUpdated();
 	/** Show or hide a notification icon (LBL_CASH, LBL_JOURNAL, ...). */
-	void setNotificationIconShown(const Common::UString &tag, bool shown);
+	void setNotificationIconShown(const Common::UString &tag, bool shown, float alpha = 1.0f);
 
 	void showFloatingText(Object *object, const Common::UString &text, float duration = 6.0f);
 

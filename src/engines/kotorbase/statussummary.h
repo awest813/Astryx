@@ -64,9 +64,15 @@ static const uint32_t kStrRefStatusNetDarkShift    = 47934;
 static const uint32_t kStrRefStatusNetLightShift   = 47935;
 static const uint32_t kStrRefStatusItemsReceived   = 42442;
 
-/** guisounds.2da rows played with an alignment shift. */
-static const int kGUISoundDarkSide  = 17;
-static const int kGUISoundLightSide = 18;
+/** guisounds.2da rows played with a journal update or an alignment shift. */
+static const int kGUISoundNewQuest      = 13;
+static const int kGUISoundQuestComplete = 14;
+static const int kGUISoundDarkSide      = 17;
+static const int kGUISoundLightSide     = 18;
+
+/** visualeffects.2da: what the player shows after an alignment shift. */
+static const int kVisualEffectDarkSide  = 9014;
+static const int kVisualEffectLightSide = 9015;
 
 struct StatusSummaryRow {
 	StatusRow row { kStatusRowJournal };
@@ -89,6 +95,9 @@ public:
 	void addAlignmentShift(int shift);
 	void addItemReceived(const Common::UString &name);
 	void addItemLost();
+	/** A journal update's sound: a new quest step, or the quest completed.
+	 *  Like any entry, it can be suppressed. */
+	void addQuestSound(bool completed);
 
 	/** SuppressStatusSummaryEntry: ignore the next @p count entries. */
 	void suppress(int count);
@@ -101,6 +110,9 @@ public:
 
 	/** The guisounds.2da rows to play. */
 	std::vector<int> getPendingSounds() const;
+	/** The visualeffects.2da row the player shows for the alignment shift,
+	 *  -1 if none. */
+	int getPendingAlignmentEffect() const;
 
 	/** All has been shown: start over. Suppression carries on. */
 	void reset();
@@ -114,6 +126,8 @@ private:
 	bool _itemLost { false };
 	bool _itemReceived { false }; ///< Also items without a name.
 	bool _creditsNet { false }; ///< Credits were both gained and lost.
+	bool _newQuestSound { false };
+	bool _questCompleteSound { false };
 
 	int _credits { 0 };
 	int _xp { 0 };

@@ -35,6 +35,8 @@
 #include "src/common/ustring.h"
 #include "src/common/readfile.h"
 #include "src/common/filepath.h"
+
+#include "src/aurora/resman.h"
 #include "src/common/filelist.h"
 #include "src/common/writefile.h"
 #include "src/common/memreadstream.h"
@@ -1184,6 +1186,31 @@ void Module::updateStatusSummary() {
 
 	showStatusSummary();
 	_statusSummary.reset();
+
+	runAfterStatusSummary();
+}
+
+/** Run a script of the game's, if it has it. */
+static void runGameScript(const Common::UString &script, Aurora::NWScript::Object *owner,
+                          Aurora::NWScript::Object *triggerer) {
+	if (ResMan.hasResource(script, Aurora::kFileTypeNCS))
+		ScriptContainer::runScript(script, owner, triggerer);
+}
+
+/** Set once the level-up prompt has run. */
+static const char * const kGlobalLevelDialogFired = "000_Level_Dlg_Fired";
+
+void Module::runAfterStatusSummary() {
+	if (!_area || !_pc)
+		return;
+
+	runGameScript("k_align_movie", _area.get(), _pc);
+
+	if (!_pc || !canLevelUp(*_pc) || (getGlobalNumber(kGlobalLevelDialogFired) != 0))
+		return;
+
+	setGlobalNumber(kGlobalLevelDialogFired, 1);
+	runGameScript("k_level_dlg", _area.get(), _pc);
 }
 
 void Module::updateHUDNotifications(float dt) {
@@ -1197,7 +1224,8 @@ void Module::updateHUDNotifications(float dt) {
 
 	for (int i = 0; i < kHUDIconCount; i++) {
 		const HUDIcon icon = static_cast<HUDIcon>(i);
-		_ingame->getHUD().setNotificationIconShown(getHUDIconTag(icon), _hudNotifications.isShown(icon));
+		_ingame->getHUD().setNotificationIconShown(getHUDIconTag(icon), _hudNotifications.isShown(icon),
+		                                           _hudNotifications.getPulseAlpha());
 	}
 }
 
@@ -3375,6 +3403,7 @@ bool Module::addJournalQuestEntry(const Common::UString &quest, uint32_t state,
 		_ingame->getHUD().notifyJournalUpdated();
 
 	_statusSummary.addJournalEntry();
+	_statusSummary.addQuestSound(JournalCatalog::get().isQuestCompleted(quest, state));
 
 	// As in KotOR.js: an entry without an XP_Percentage keeps the quest's
 	// earlier XP value, and every accepted update awards it again.

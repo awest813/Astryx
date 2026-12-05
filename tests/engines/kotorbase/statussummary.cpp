@@ -110,6 +110,42 @@ TEST(KotORStatusSummary, NamelessItemsStillShowTheRow) {
 	EXPECT_TRUE(summary.getRows(fakeString).empty());
 }
 
+TEST(KotORStatusSummary, QuestSounds) {
+	StatusSummary summary;
+	summary.addQuestSound(false);
+	EXPECT_TRUE(summary.isPending());
+	EXPECT_TRUE(summary.getRows(fakeString).empty()); // Only a sound
+	EXPECT_EQ(summary.getPendingSounds(), (std::vector<int>{ kGUISoundNewQuest }));
+
+	summary.addQuestSound(true);
+	summary.addAlignmentShift(-2);
+	EXPECT_EQ(summary.getPendingSounds(),
+	          (std::vector<int>{ kGUISoundNewQuest, kGUISoundQuestComplete, kGUISoundDarkSide }));
+
+	summary.reset();
+	EXPECT_TRUE(summary.getPendingSounds().empty());
+
+	// A suppressed entry: the sound counts as one, as in KotOR.js
+	summary.suppress(1);
+	summary.addQuestSound(true);
+	EXPECT_FALSE(summary.isPending());
+}
+
+TEST(KotORStatusSummary, AlignmentEffect) {
+	StatusSummary summary;
+	EXPECT_EQ(summary.getPendingAlignmentEffect(), -1);
+
+	summary.addAlignmentShift(3);
+	EXPECT_EQ(summary.getPendingAlignmentEffect(), kVisualEffectLightSide);
+	summary.addAlignmentShift(-5);
+	EXPECT_EQ(summary.getPendingAlignmentEffect(), kVisualEffectDarkSide);
+	summary.addAlignmentShift(2);
+	EXPECT_EQ(summary.getPendingAlignmentEffect(), -1); // Even
+
+	summary.reset();
+	EXPECT_EQ(summary.getPendingAlignmentEffect(), -1);
+}
+
 TEST(KotORStatusSummary, AlignmentShifts) {
 	StatusSummary light;
 	light.addAlignmentShift(3);

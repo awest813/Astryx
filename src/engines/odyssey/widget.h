@@ -64,6 +64,8 @@ public:
 	void setFill(const Common::UString &fill);
 	/** Set the widget color. */
 	void setColor(float r, float g, float b, float a);
+	/** Fade the fill: @p alpha times its own, keeping its color (pulsing). */
+	void setFillAlpha(float alpha);
 	/** Set if the widget should be wrapped. */
 	void setWrapped(bool wrapped);
 
@@ -199,6 +201,7 @@ protected:
 	float _unselectedR, _unselectedG, _unselectedB, _unselectedA;
 
 	bool _wrapped;
+	float _quadAlpha { 1.0f }; ///< The fill's own alpha, before setFillAlpha().
 
 	std::unique_ptr<Graphics::Aurora::GUIQuad>           _quad;
 	std::unique_ptr<Graphics::Aurora::GUIQuad>           _highlight;

@@ -265,15 +265,21 @@ new way:
   containers, Pazaak), experience (`GiveXPToCreature`, and journal
   entries' XP when a conversation sets them; plot XP doesn't show, as in
   KotOR.js), stealth XP, the player's alignment shifts, items received (by
-  name) and lost. `SuppressStatusSummaryEntry` works. Alignment shifts
-  play `guisounds.2da` rows 17/18. Row widgets are moved up into the slots
-  of the hidden ones; the panel keeps its size.
+  name) and lost. `SuppressStatusSummaryEntry` works (a journal update's
+  sound counts as an entry of its own, as in KotOR.js). Journal updates
+  play `guisounds.2da` row 13 (14 when the quest is done); alignment
+  shifts play rows 17/18 and show visual effect 9014/9015 on the player.
+  After the panel, `k_align_movie` runs, and the first time the player
+  can level up, `k_level_dlg` (once a game, `000_Level_Dlg_Fired`). Row
+  widgets are moved up into the slots of the hidden ones; the panel keeps
+  its size.
 - **HUD icons** (as KotOR.js): when the summary shows, each of its rows
   lights its HUD icon (`LBL_CASH`, `LBL_JOURNAL`, `LBL_PLOTXP`,
   `LBL_STEALTHXP`, `LBL_LIGHTSHIFT`, `LBL_DARKSHIFT`, `LBL_ITEMRCVD`,
-  `LBL_ITEMLOST`) for 10 s, with one `gui_quest` sound. Not done: the
-  icons' pulsing alpha, the alignment visual effect, the level-up sound,
-  and the Feedback option that turns the panel off.
+  `LBL_ITEMLOST`) for 10 s, with one `gui_quest` sound; their fill pulses
+  between full and 0.4 alpha, 0.75 s each way. Not done: the Feedback
+  option that turns the panel off. (KotOR.js has a level-up sound but
+  never plays it.)
 - **Conversation quests and plot XP**: DLG lines' `Quest`/`QuestEntry`
   were read but never applied, so conversations didn't update the
   journal; spoken lines and picked replies now do. Lines with a

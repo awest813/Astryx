@@ -80,3 +80,26 @@ TEST(KotORHUDNotifications, StatusRowsLightTheirIcons) {
 	EXPECT_TRUE(icons.isShown(kHUDIconItemLost));
 	EXPECT_FALSE(icons.isShown(kHUDIconJournal));
 }
+
+TEST(KotORHUDNotifications, IconsPulse) {
+	HUDNotifications icons;
+	EXPECT_FLOAT_EQ(icons.getPulseAlpha(), 1.0f);
+
+	// Down to 0.4 in 0.75 s, then back up
+	icons.update(0.375f);
+	EXPECT_NEAR(icons.getPulseAlpha(), 0.7f, 1e-4f);
+	icons.update(0.375f);
+	EXPECT_NEAR(icons.getPulseAlpha(), 0.4f, 1e-4f);
+	icons.update(0.375f);
+	EXPECT_NEAR(icons.getPulseAlpha(), 0.7f, 1e-4f);
+	icons.update(0.3749f);
+	EXPECT_NEAR(icons.getPulseAlpha(), 1.0f, 1e-3f);
+
+	// A long frame still lands inside the cycle
+	icons.update(10.0f);
+	EXPECT_GE(icons.getPulseAlpha(), 0.4f);
+	EXPECT_LE(icons.getPulseAlpha(), 1.0f);
+
+	icons.reset();
+	EXPECT_FLOAT_EQ(icons.getPulseAlpha(), 1.0f);
+}

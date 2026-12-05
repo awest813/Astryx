@@ -271,6 +271,11 @@ void Module::showStatusSummary() {
 		}
 	}
 
+	// The player glows with the side it moved towards
+	const int alignmentEffect = summary.getPendingAlignmentEffect();
+	if ((alignmentEffect >= 0) && getPC())
+		getPC()->playVisualEffect(alignmentEffect);
+
 	const std::vector<KotORBase::StatusSummaryRow> rows =
 		summary.getRows([](uint32_t strRef) { return TalkMan.getString(strRef); });
 	if (rows.empty() || !_ingame)

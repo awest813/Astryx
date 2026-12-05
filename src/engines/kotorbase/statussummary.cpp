@@ -114,6 +114,18 @@ void StatusSummary::addItemLost() {
 	_pending = true;
 }
 
+void StatusSummary::addQuestSound(bool completed) {
+	if (consumeSuppression())
+		return;
+
+	if (completed)
+		_questCompleteSound = true;
+	else
+		_newQuestSound = true;
+
+	_pending = true;
+}
+
 bool StatusSummary::isPending() const {
 	return _pending;
 }
@@ -186,13 +198,29 @@ std::vector<StatusSummaryRow> StatusSummary::getRows(const GetString &getString)
 }
 
 std::vector<int> StatusSummary::getPendingSounds() const {
-	// The larger total of the two picks the alignment sound; none if even
-	if (_lightShift > _darkShift)
-		return { kGUISoundLightSide };
-	if (_darkShift > _lightShift)
-		return { kGUISoundDarkSide };
+	std::vector<int> sounds;
 
-	return {};
+	if (_newQuestSound)
+		sounds.push_back(kGUISoundNewQuest);
+	if (_questCompleteSound)
+		sounds.push_back(kGUISoundQuestComplete);
+
+	// The larger total of the two picks the alignment sound; none if even
+	if (_darkShift > _lightShift)
+		sounds.push_back(kGUISoundDarkSide);
+	else if (_lightShift > _darkShift)
+		sounds.push_back(kGUISoundLightSide);
+
+	return sounds;
+}
+
+int StatusSummary::getPendingAlignmentEffect() const {
+	if (_darkShift > _lightShift)
+		return kVisualEffectDarkSide;
+	if (_lightShift > _darkShift)
+		return kVisualEffectLightSide;
+
+	return -1;
 }
 
 void StatusSummary::reset() {
@@ -201,6 +229,9 @@ void StatusSummary::reset() {
 	_itemLost     = false;
 	_itemReceived = false;
 	_creditsNet   = false;
+
+	_newQuestSound      = false;
+	_questCompleteSound = false;
 
 	_credits    = 0;
 	_xp         = 0;
