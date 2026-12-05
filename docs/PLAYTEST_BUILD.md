@@ -284,9 +284,11 @@ new way:
   lights its HUD icon (`LBL_CASH`, `LBL_JOURNAL`, `LBL_PLOTXP`,
   `LBL_STEALTHXP`, `LBL_LIGHTSHIFT`, `LBL_DARKSHIFT`, `LBL_ITEMRCVD`,
   `LBL_ITEMLOST`) for 10 s, with one `gui_quest` sound; their fill pulses
-  between full and 0.4 alpha, 0.75 s each way. Not done: the Feedback
-  option that turns the panel off. (KotOR.js has a level-up sound but
-  never plays it.)
+  between full and 0.4 alpha, 0.75 s each way. The config option
+  `statussummary=false` (Feedback's Status Summary in KotOR.js) turns the
+  panel off: the sounds, the effect, the icons and the scripts stay. The
+  Feedback menu itself (`optfeedback`'s check box list) isn't built yet.
+  (KotOR.js has a level-up sound but never plays it.)
 - **Conversation quests and plot XP**: DLG lines' `Quest`/`QuestEntry`
   were read but never applied, so conversations didn't update the
   journal; spoken lines and picked replies now do. Lines with a

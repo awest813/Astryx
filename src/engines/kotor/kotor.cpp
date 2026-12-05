@@ -457,6 +457,8 @@ void KotOREngine::initConfig() {
 
 	// Feedback
 
+	ConfigMan.setBool(Common::kConfigRealmDefault, "statussummary", true);
+
 	// Auto-pause
 
 	ConfigMan.setBool(Common::kConfigRealmDefault, "endofcombatround", false);

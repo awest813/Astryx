@@ -26,6 +26,7 @@
 
 #include "src/common/strutil.h"
 #include "src/common/error.h"
+#include "src/common/configman.h"
 
 #include "src/engines/kotor/module.h"
 #include "src/engines/kotor/game.h"
@@ -279,6 +280,11 @@ void Module::showStatusSummary() {
 	const std::vector<KotORBase::StatusSummaryRow> rows =
 		summary.getRows([](uint32_t strRef) { return TalkMan.getString(strRef); });
 	if (rows.empty() || !_ingame)
+		return;
+
+	// Feedback's Status Summary option: off, only the sounds, the effect
+	// and the HUD icons tell (as KotOR.js).
+	if (!ConfigMan.getBool("statussummary", true))
 		return;
 
 	_partyLeaderController.clearUserInput();
