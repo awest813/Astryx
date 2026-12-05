@@ -51,8 +51,8 @@ namespace Engines {
 
 namespace KotORBase {
 
-void Functions::actionWorkbench(Aurora::NWScript::FunctionContext &ctx) {
-	_game->getModule().setGlobalBoolean("__open_workbench", true);
+void Functions::actionWorkbench(Aurora::NWScript::FunctionContext &UNUSED(ctx)) {
+	_game->getModule().requestWorkbench();
 }
 
 void Functions::getModule(Aurora::NWScript::FunctionContext &ctx) {
@@ -621,7 +621,7 @@ void Functions::showTutorialWindow(Aurora::NWScript::FunctionContext &ctx) {
 	_game->getModule().requestTutorialWindow(windowId);
 }
 
-void Functions::startCreditSequence(Aurora::NWScript::FunctionContext &ctx) {
+void Functions::startCreditSequence(Aurora::NWScript::FunctionContext &UNUSED(ctx)) {
 	debugC(Common::kDebugEngineLogic, 1, "StartCreditSequence");
 }
 
@@ -633,15 +633,24 @@ void Functions::saveNPCState(Aurora::NWScript::FunctionContext &ctx) {
 	_game->getModule().saveNPCState(ctx.getParams()[0].getInt());
 }
 
+void Functions::getPCLevellingUp(Aurora::NWScript::FunctionContext &ctx) {
+	ctx.getReturn() = (Aurora::NWScript::Object *) nullptr;
+}
 
-void Functions::getPCLevellingUp(Aurora::NWScript::FunctionContext &ctx) { ctx.getReturn() = (Aurora::NWScript::Object *)nullptr; }
-void Functions::setPlaceableIllumination(Aurora::NWScript::FunctionContext &ctx) {}
-void Functions::getPlaceableIllumination(Aurora::NWScript::FunctionContext &ctx) { ctx.getReturn() = 0; }
-void Functions::resetDialogState(Aurora::NWScript::FunctionContext &ctx) {}
-void Functions::holdWorldFadeInForDialog(Aurora::NWScript::FunctionContext &ctx) {
-	(void)ctx;
+void Functions::setPlaceableIllumination(Aurora::NWScript::FunctionContext &UNUSED(ctx)) {
+}
+
+void Functions::getPlaceableIllumination(Aurora::NWScript::FunctionContext &ctx) {
+	ctx.getReturn() = 0;
+}
+
+void Functions::resetDialogState(Aurora::NWScript::FunctionContext &UNUSED(ctx)) {
+}
+
+void Functions::holdWorldFadeInForDialog(Aurora::NWScript::FunctionContext &UNUSED(ctx)) {
 	_game->getModule().holdWorldFadeInForDialog();
 }
 
 } // End of namespace KotORBase
+
 } // End of namespace Engines

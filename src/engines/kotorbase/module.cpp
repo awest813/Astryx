@@ -366,7 +366,7 @@ void Module::showMenu() {
 	// TODO: Module::showMenu()
 }
 
-void Module::showGUIPanel(int panel) {
+void Module::showGUIPanel(int UNUSED(panel)) {
 	// TODO: Module::showGUIPanel()
 }
 
@@ -595,6 +595,7 @@ void Module::unload(bool completeUnload) {
 	_unpauseCommands.clear();
 	_autoPauseMonitor.reset();
 	_pendingTutorialWindows.clear();
+	_workbenchRequested = false;
 	if (_area) // The party (used to re-target the camera) dies with the area.
 		_cameraController.resetToOrbit();
 	_delayedConversation.reset();
@@ -1333,13 +1334,8 @@ void Module::processEventQueue() {
 	if (_minigame && !_inDialog)
 		_minigame->update(_frameTime);
 
-	if (getGlobalBoolean("__open_galaxymap")) {
-		setGlobalBoolean("__open_galaxymap", false);
-		showGalaxyMap();
-	}
-
-	if (getGlobalBoolean("__open_workbench")) {
-		setGlobalBoolean("__open_workbench", false);
+	if (_workbenchRequested) {
+		_workbenchRequested = false;
 		showWorkbench();
 	}
 
@@ -1871,7 +1867,7 @@ void Module::signalInventoryDisturbed(Object &container, const InventoryDisturba
 	container.runScript(kScriptDisturbed, &container, _pc);
 }
 
-void Module::notifyCombatRoundBegan(int round) {
+void Module::notifyCombatRoundBegan(int UNUSED(round)) {
 	if (!_area)
 		return;
 

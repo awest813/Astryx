@@ -22,6 +22,9 @@
  *  Star Wars: Knights of the Old Republic engine functions operating on strings.
  */
 
+#include <cstdint>
+#include <cstdlib>
+
 #include "src/common/util.h"
 #include "src/common/ustring.h"
 #include "src/common/debug.h"
@@ -124,29 +127,16 @@ void Functions::intToHexString(Aurora::NWScript::FunctionContext &ctx) {
 }
 
 void Functions::stringToInt(Aurora::NWScript::FunctionContext &ctx) {
-	int32_t i = 0;
+	// Like atoi(): always decimal (so a tag suffix "08" is 8, not invalid octal),
+	// the leading number of "12abc", and 0 for anything that isn't a number.
+	const long long value = std::strtoll(ctx.getParams()[0].getString().c_str(), nullptr, 10);
 
-	try {
-		Common::parseString(ctx.getParams()[0].getString(), i);
-	} catch (Common::Exception &e) {
-		debugC(Common::kDebugEngineScripts, 1, "Functions::%s: %s (\"%s\")",
-		       ctx.getName().c_str(), e.what(), ctx.getParams()[0].getString().c_str());
-	}
-
-	ctx.getReturn() = i;
+	ctx.getReturn() = static_cast<int32_t>(CLIP<long long>(value, INT32_MIN, INT32_MAX));
 }
 
 void Functions::stringToFloat(Aurora::NWScript::FunctionContext &ctx) {
-	float f = 0.0f;
-
-	try {
-		Common::parseString(ctx.getParams()[0].getString(), f);
-	} catch (Common::Exception &e) {
-		debugC(Common::kDebugEngineScripts, 1, "Functions::%s: %s (\"%s\")",
-		       ctx.getName().c_str(), e.what(), ctx.getParams()[0].getString().c_str());
-	}
-
-	ctx.getReturn() = f;
+	// Like atof(): the leading number of the string, 0.0 for anything else.
+	ctx.getReturn() = std::strtof(ctx.getParams()[0].getString().c_str(), nullptr);
 }
 
 void Functions::getStringLength(Aurora::NWScript::FunctionContext &ctx) {

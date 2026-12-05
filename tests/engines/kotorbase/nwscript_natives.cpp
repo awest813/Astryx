@@ -46,6 +46,7 @@ using Aurora::NWScript::kTypeInt;
 using Aurora::NWScript::kTypeFloat;
 using Aurora::NWScript::kTypeString;
 using Aurora::NWScript::kTypeEngineType;
+using Aurora::NWScript::kTypeVector;
 
 namespace {
 
@@ -89,6 +90,11 @@ public:
 	using Functions::effectSeeInvisible;
 	using Functions::effectLinkEffects;
 	using Functions::setEffectIcon;
+	using Functions::stringToInt;
+	using Functions::stringToFloat;
+	using Functions::random;
+	using Functions::vectorNormalize;
+	using Functions::vectorToAngle;
 };
 
 struct NativeFixture {
@@ -115,6 +121,36 @@ float callIntToFloat(void (TestFunctions::*fn)(FunctionContext &), int n) {
 	ctx.getParams()[0] = static_cast<int32_t>(n);
 
 	(f.functions.*fn)(ctx);
+	return ctx.getReturn().getFloat();
+}
+
+int32_t callStringToInt(const Common::UString &str) {
+	NativeFixture f;
+	FunctionContext ctx("StringToInt");
+	ctx.setSignature(Signature { kTypeInt, kTypeString });
+	ctx.getParams()[0] = str;
+
+	f.functions.stringToInt(ctx);
+	return ctx.getReturn().getInt();
+}
+
+float callStringToFloat(const Common::UString &str) {
+	NativeFixture f;
+	FunctionContext ctx("StringToFloat");
+	ctx.setSignature(Signature { kTypeFloat, kTypeString });
+	ctx.getParams()[0] = str;
+
+	f.functions.stringToFloat(ctx);
+	return ctx.getReturn().getFloat();
+}
+
+float callVectorToAngle(float x, float y) {
+	NativeFixture f;
+	FunctionContext ctx("VectorToAngle");
+	ctx.setSignature(Signature { kTypeFloat, kTypeVector });
+	ctx.getParams()[0].setVector(x, y, 0.0f);
+
+	f.functions.vectorToAngle(ctx);
 	return ctx.getReturn().getFloat();
 }
 
@@ -213,4 +249,73 @@ GTEST_TEST(KotORNWScriptNatives, setEffectIconReturnsEffect) {
 	ASSERT_NE(effect, nullptr);
 	EXPECT_EQ(effect->getType(), kKotOREffectHaste);
 	EXPECT_EQ(effect->getAmount(), 3);
+}
+
+GTEST_TEST(KotORNWScriptNatives, stringToIntIsDecimalLikeAtoi) {
+	EXPECT_EQ(callStringToInt("42"), 42);
+	EXPECT_EQ(callStringToInt("-7"), -7);
+	EXPECT_EQ(callStringToInt("08"), 8);   // Not invalid octal
+	EXPECT_EQ(callStringToInt("010"), 10); // Not octal 8
+	EXPECT_EQ(callStringToInt(" 12"), 12);
+	EXPECT_EQ(callStringToInt("12abc"), 12);
+	EXPECT_EQ(callStringToInt("abc"), 0);
+	EXPECT_EQ(callStringToInt(""), 0);
+}
+
+GTEST_TEST(KotORNWScriptNatives, stringToFloatLikeAtof) {
+	EXPECT_FLOAT_EQ(callStringToFloat("1.5"), 1.5f);
+	EXPECT_FLOAT_EQ(callStringToFloat("2.5m"), 2.5f);
+	EXPECT_FLOAT_EQ(callStringToFloat("x"), 0.0f);
+	EXPECT_FLOAT_EQ(callStringToFloat(""), 0.0f);
+}
+
+GTEST_TEST(KotORNWScriptNatives, randomWithoutRangeIsZero) {
+	NativeFixture f;
+	FunctionContext ctx("Random");
+	ctx.setSignature(Signature { kTypeInt, kTypeInt });
+
+	for (int32_t n : { 0, -5 }) {
+		ctx.getParams()[0] = n;
+		f.functions.random(ctx);
+		EXPECT_EQ(ctx.getReturn().getInt(), 0);
+	}
+
+	ctx.getParams()[0] = static_cast<int32_t>(1);
+	f.functions.random(ctx);
+	EXPECT_EQ(ctx.getReturn().getInt(), 0);
+
+	ctx.getParams()[0] = static_cast<int32_t>(3);
+	for (int i = 0; i < 50; ++i) {
+		f.functions.random(ctx);
+		EXPECT_GE(ctx.getReturn().getInt(), 0);
+		EXPECT_LT(ctx.getReturn().getInt(), 3);
+	}
+}
+
+GTEST_TEST(KotORNWScriptNatives, vectorNormalizeOfZeroIsZero) {
+	NativeFixture f;
+	FunctionContext ctx("VectorNormalize");
+	ctx.setSignature(Signature { kTypeVector, kTypeVector });
+	ctx.getParams()[0].setVector(0.0f, 0.0f, 0.0f);
+
+	f.functions.vectorNormalize(ctx);
+
+	float x, y, z;
+	ctx.getReturn().getVector(x, y, z);
+	EXPECT_FLOAT_EQ(x, 0.0f);
+	EXPECT_FLOAT_EQ(y, 0.0f);
+	EXPECT_FLOAT_EQ(z, 0.0f);
+
+	ctx.getParams()[0].setVector(3.0f, 0.0f, 4.0f);
+	f.functions.vectorNormalize(ctx);
+	ctx.getReturn().getVector(x, y, z);
+	EXPECT_FLOAT_EQ(x, 0.6f);
+	EXPECT_FLOAT_EQ(z, 0.8f);
+}
+
+GTEST_TEST(KotORNWScriptNatives, vectorToAngleMatchesGetFacingRange) {
+	EXPECT_NEAR(callVectorToAngle( 1.0f,  0.0f),   0.0f, 0.001f);
+	EXPECT_NEAR(callVectorToAngle( 0.0f,  1.0f),  90.0f, 0.001f);
+	EXPECT_NEAR(callVectorToAngle(-1.0f,  0.0f), 180.0f, 0.001f);
+	EXPECT_NEAR(callVectorToAngle( 0.0f, -1.0f), 270.0f, 0.001f);
 }

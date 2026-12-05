@@ -182,6 +182,8 @@ public:
 
 	/** Show the workbench menu. */
 	virtual void showWorkbench();
+	/** Show the workbench menu at the start of the next frame (outside the running script). */
+	void requestWorkbench() { _workbenchRequested = true; }
 
 	/** Show the journal menu. */
 	virtual void showJournal();
@@ -684,6 +686,7 @@ protected:
 	uint32_t _conversationPausedSince { 0 }; ///< Timestamp of ActionPauseConversation, 0 if not paused.
 	bool _tutorialWindowsEnabled { true };
 	std::vector<int> _pendingTutorialWindows;
+	bool _workbenchRequested { false }; ///< ShowUpgradeScreen/ActionWorkbench, handled next frame.
 	bool _hasSavedPCPosition { false }; ///< Place the party at _savedPCPosition on enter().
 	glm::vec3 _savedPCPosition { 0.0f, 0.0f, 0.0f };
 

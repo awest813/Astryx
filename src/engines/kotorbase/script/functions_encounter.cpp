@@ -43,7 +43,7 @@ static Encounter *toEncounter(Aurora::NWScript::Object *object) {
 
 void Functions::showUpgradeScreen(Aurora::NWScript::FunctionContext &ctx) {
 	(void)ctx;
-	_game->getModule().setGlobalBoolean("__open_workbench", true);
+	_game->getModule().requestWorkbench();
 }
 
 void Functions::getEncounterActive(Aurora::NWScript::FunctionContext &ctx) {

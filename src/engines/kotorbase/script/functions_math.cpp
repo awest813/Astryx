@@ -78,7 +78,10 @@ void Functions::sqrt(Aurora::NWScript::FunctionContext &ctx) {
 }
 
 void Functions::random(Aurora::NWScript::FunctionContext &ctx) {
-	ctx.getReturn() = getRandom(0, ctx.getParams()[0].getInt() - 1);
+	// Random(n) gives 0 to n-1; anything below 1 has no valid range.
+	const int32_t n = ctx.getParams()[0].getInt();
+
+	ctx.getReturn() = (n > 0) ? getRandom(0, n - 1) : 0;
 }
 
 void Functions::d2(Aurora::NWScript::FunctionContext &ctx) {
@@ -143,6 +146,11 @@ void Functions::vectorNormalize(Aurora::NWScript::FunctionContext &ctx) {
 	ctx.getParams()[0].getVector(x, y, z);
 
 	const float length = sqrtf(x*x + y*y + z*z);
+	if (length <= 0.0f) {
+		// A zero vector has no direction; return it unchanged instead of NaNs.
+		ctx.getReturn().setVector(0.0f, 0.0f, 0.0f);
+		return;
+	}
 
 	ctx.getReturn().setVector(x / length, y / length, z / length);
 }
@@ -175,7 +183,12 @@ void Functions::angleToVector(Aurora::NWScript::FunctionContext &ctx) {
 void Functions::vectorToAngle(Aurora::NWScript::FunctionContext &ctx) {
 	float x, y, z;
 	ctx.getParams()[0].getVector(x, y, z);
-	ctx.getReturn() = Common::rad2deg(atan2f(y, x));
+	// 0 to 360 degrees, the same range as GetFacing().
+	float angle = Common::rad2deg(atan2f(y, x));
+	if (angle < 0.0f)
+		angle += 360.0f;
+
+	ctx.getReturn() = angle;
 }
 
 } // End of namespace KotORBase
