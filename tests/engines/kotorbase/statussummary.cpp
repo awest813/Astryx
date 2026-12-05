@@ -97,6 +97,19 @@ TEST(KotORStatusSummary, ItemsAreListed) {
 	EXPECT_EQ(summary.getRows(fakeString)[0].text, "42442:Medpac\nGrenade\n");
 }
 
+TEST(KotORStatusSummary, NamelessItemsStillShowTheRow) {
+	StatusSummary summary;
+	summary.addItemReceived("");
+
+	const std::vector<StatusSummaryRow> rows = summary.getRows(fakeString);
+	ASSERT_EQ(rows.size(), 1u);
+	EXPECT_EQ(rows[0].row, kStatusRowItemReceived);
+	EXPECT_TRUE(rows[0].text.empty()); // The GUI's own text
+
+	summary.reset();
+	EXPECT_TRUE(summary.getRows(fakeString).empty());
+}
+
 TEST(KotORStatusSummary, AlignmentShifts) {
 	StatusSummary light;
 	light.addAlignmentShift(3);
@@ -128,6 +141,15 @@ TEST(KotORStatusSummary, SuppressedEntries) {
 
 	summary.addXP(5);
 	EXPECT_EQ(rowsOf(summary), (std::vector<StatusRow>{ kStatusRowXP }));
+
+	// Nothing to report (a game of Pazaak without a wager) uses up no suppression
+	summary.reset();
+	summary.suppress(1);
+	summary.addCredits(0);
+	summary.addAlignmentShift(0);
+	summary.addCredits(20);
+	EXPECT_FALSE(summary.isPending());
+	summary.reset();
 
 	// The count is replaced, and survives a reset
 	summary.suppress(5);

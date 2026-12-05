@@ -88,14 +88,6 @@ TEST(KotORPazaakCards, Values) {
 	EXPECT_FALSE(isPazaakPlusMinusCard(kPazaakCardMinus1 + 5));
 }
 
-TEST(KotORPazaakCards, DefaultSideDeck) {
-	const std::vector<int> deck = pazaakDefaultSideDeck();
-
-	ASSERT_EQ(deck.size(), 10u);
-	for (int card = 0; card < 5; card++)
-		EXPECT_EQ(std::count(deck.begin(), deck.end(), card), 2) << card;
-}
-
 TEST(KotORPazaakCards, OpponentDeckFromPazaakDecks) {
 	std::unique_ptr<Aurora::TwoDAFile> decks(makeTwoDA(
 		"2DA V2.0\n"

@@ -112,6 +112,7 @@ private:
 	bool _pending { false };
 	bool _journal { false };
 	bool _itemLost { false };
+	bool _itemReceived { false }; ///< Also items without a name.
 	bool _creditsNet { false }; ///< Credits were both gained and lost.
 
 	int _credits { 0 };

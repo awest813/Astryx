@@ -123,16 +123,6 @@ std::vector<int> pazaakOpponentDeck(const Aurora::TwoDAFile *decks, int deck, co
 	return cards;
 }
 
-std::vector<int> pazaakDefaultSideDeck() {
-	std::vector<int> cards;
-	for (int card = kPazaakCardPlus1; card < kPazaakCardPlus1 + 5; card++) {
-		cards.push_back(card);
-		cards.push_back(card);
-	}
-
-	return cards;
-}
-
 uint32_t clampPazaakMaxWager(int maxWager, uint32_t gold) {
 	if (maxWager <= 0)
 		return 0;

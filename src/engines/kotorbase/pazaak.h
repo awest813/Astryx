@@ -78,9 +78,6 @@ int pazaakCardValue(int card, bool negative = false);
  *  card becomes a +1. Without a table, ten +1 cards. */
 std::vector<int> pazaakOpponentDeck(const Aurora::TwoDAFile *decks, int deck, const PazaakRandom &random);
 
-/** The side deck a new player owns: two each of +1 to +5. */
-std::vector<int> pazaakDefaultSideDeck();
-
 /** The largest wager allowed: never more than the player's credits.
  *  Zero means the game is played without a wager. */
 uint32_t clampPazaakMaxWager(int maxWager, uint32_t gold);

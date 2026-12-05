@@ -129,8 +129,8 @@ new way:
   The cards are saved in the party table as `PT_PAZAAKCARDS` /
   `PT_PAZSIDELIST`. The tutorial is not shown. The opponent's turn plays
   out at once, without the original's pauses. Escape gives up the match
-  as a loss. The widget names and card textures are from KotOR.js,
-  unchecked against retail; the wager screen isn't centred.
+  as a loss, after asking (42424). The widget names and card textures are
+  from KotOR.js, unchecked against retail.
 - **Galaxy map:** destinations use the retail `planetary.2da` rows; the
   arrival modules (e.g. `tat_m17aa`, `danm13`) and the planet button tags
   are unverified against the retail GUI. Leviathan is script-driven only.
@@ -258,20 +258,22 @@ new way:
   the way KotOR.js reads them — check against retail saves). NPCs now use
   the stats and Force powers of their `.utc` blueprint, so fights may be
   harder than in earlier builds.
-- **Status summary** (as KotOR.js): once no conversation, cutscene or
-  minigame has run for a quarter second, the `statussummary` panel lists
-  what scripts gave or took since it last showed: journal entries,
-  credits (`GiveGoldToCreature`, `TakeGoldFromCreature`, containers,
-  Pazaak), experience (`GiveXPToCreature`, and journal entries' XP when a
-  conversation sets them; plot XP doesn't show, as in KotOR.js), stealth XP, the player's alignment shifts, items received (by
-  name) and lost. `SuppressStatusSummaryEntry` works. Alignment shifts play
-  `guisounds.2da` rows 17/18. When it shows, each of its rows lights its
-  HUD icon (`LBL_CASH`, `LBL_JOURNAL`, `LBL_PLOTXP`, `LBL_STEALTHXP`,
-  `LBL_LIGHTSHIFT`, `LBL_DARKSHIFT`, `LBL_ITEMRCVD`, `LBL_ITEMLOST`) for
-  10 s with the `gui_quest` sound, as in KotOR.js; the icons don't pulse
-  (KotOR.js pulses their alpha). Not done: the alignment visual effect, the level-up and quest sounds, the Feedback
-  option that turns the panel off. Row widgets
-  are moved up into the slots of the hidden ones; the panel keeps its size.
+- **Status summary** (as KotOR.js): once no conversation, cutscene,
+  minigame or death fade has run for a quarter second, the `statussummary`
+  panel lists what scripts gave or took since it last showed: journal
+  entries, credits (`GiveGoldToCreature`, `TakeGoldFromCreature`,
+  containers, Pazaak), experience (`GiveXPToCreature`, and journal
+  entries' XP when a conversation sets them; plot XP doesn't show, as in
+  KotOR.js), stealth XP, the player's alignment shifts, items received (by
+  name) and lost. `SuppressStatusSummaryEntry` works. Alignment shifts
+  play `guisounds.2da` rows 17/18. Row widgets are moved up into the slots
+  of the hidden ones; the panel keeps its size.
+- **HUD icons** (as KotOR.js): when the summary shows, each of its rows
+  lights its HUD icon (`LBL_CASH`, `LBL_JOURNAL`, `LBL_PLOTXP`,
+  `LBL_STEALTHXP`, `LBL_LIGHTSHIFT`, `LBL_DARKSHIFT`, `LBL_ITEMRCVD`,
+  `LBL_ITEMLOST`) for 10 s, with one `gui_quest` sound. Not done: the
+  icons' pulsing alpha, the alignment visual effect, the level-up sound,
+  and the Feedback option that turns the panel off.
 - **Conversation quests and plot XP**: DLG lines' `Quest`/`QuestEntry`
   were read but never applied, so conversations didn't update the
   journal; spoken lines and picked replies now do. Lines with a

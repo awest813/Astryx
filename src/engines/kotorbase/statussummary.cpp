@@ -54,7 +54,7 @@ void StatusSummary::addJournalEntry() {
 }
 
 void StatusSummary::addCredits(int amount) {
-	if (consumeSuppression() || (amount == 0))
+	if ((amount == 0) || consumeSuppression())
 		return;
 
 	// A gain after a loss, or a loss after a gain, is a net change
@@ -66,7 +66,7 @@ void StatusSummary::addCredits(int amount) {
 }
 
 void StatusSummary::addXP(int amount) {
-	if (consumeSuppression() || (amount == 0))
+	if ((amount == 0) || consumeSuppression())
 		return;
 
 	_xp += amount;
@@ -74,7 +74,7 @@ void StatusSummary::addXP(int amount) {
 }
 
 void StatusSummary::addStealthXP(int amount) {
-	if (consumeSuppression() || (amount == 0))
+	if ((amount == 0) || consumeSuppression())
 		return;
 
 	_stealthXP += amount;
@@ -82,7 +82,7 @@ void StatusSummary::addStealthXP(int amount) {
 }
 
 void StatusSummary::addAlignmentShift(int shift) {
-	if (consumeSuppression() || (shift == 0))
+	if ((shift == 0) || consumeSuppression())
 		return;
 
 	// Each side's points wrap at a byte, as in the original
@@ -100,6 +100,8 @@ void StatusSummary::addItemReceived(const Common::UString &name) {
 
 	if (!name.empty())
 		_itemsReceived.push_back(name);
+
+	_itemReceived = true;
 
 	_pending = true;
 }
@@ -174,7 +176,8 @@ std::vector<StatusSummaryRow> StatusSummary::getRows(const GetString &getString)
 			list += name + "\n";
 
 		add(kStatusRowItemReceived, string(kStrRefStatusItemsReceived, list));
-	}
+	} else if (_itemReceived)
+		add(kStatusRowItemReceived, ""); // Only nameless items: the GUI's own text
 
 	if (_itemLost)
 		add(kStatusRowItemLost, "");
@@ -193,10 +196,11 @@ std::vector<int> StatusSummary::getPendingSounds() const {
 }
 
 void StatusSummary::reset() {
-	_pending    = false;
-	_journal    = false;
-	_itemLost   = false;
-	_creditsNet = false;
+	_pending      = false;
+	_journal      = false;
+	_itemLost     = false;
+	_itemReceived = false;
+	_creditsNet   = false;
 
 	_credits    = 0;
 	_xp         = 0;

@@ -1166,7 +1166,7 @@ bool Module::isCreditSequenceInProgress() const {
 void Module::updateStatusSummary() {
 	// Once play has been free for a moment: no conversation, cutscene or minigame
 	const bool free = !_inDialog && !_cutsceneMode && _playerInputEnabled && !_minigame &&
-	                  _running && !_exit;
+	                  !_deathSequence.isActive() && _running && !_exit;
 
 	if (!_statusSummary.isPending() || !free) {
 		_statusSummaryWait = 0.0f;
@@ -2480,6 +2480,10 @@ void Module::startDeathSequence() {
 
 	_deathSequence.start();
 
+	// The fade runs on, and input only hurries it: the world can't stay paused.
+	if (_pause.isPaused())
+		unpauseGame();
+
 	_cameraController.stopMovement();
 	_partyLeaderController.clearUserInput();
 	_partyLeaderController.stopMovement();
@@ -2541,6 +2545,7 @@ void Module::reviveParty() {
 	leader->getOrientation(ax, ay, az, angle);
 
 	const glm::vec3 leaderPosition(lx, ly, lz);
+	const float facing = (az < 0.0f) ? -angle : angle;
 
 	for (size_t i = 1; i < _partyController.getPartyMemberCount(); ++i) {
 		Creature *member = _partyController.getPartyMemberByIndex(static_cast<int>(i)).second;
@@ -2552,7 +2557,7 @@ void Module::reviveParty() {
 		if (!needsRegroup(leaderPosition, glm::vec3(mx, my, mz)))
 			continue;
 
-		const glm::vec2 spot = getFormationPosition(glm::vec2(lx, ly), (az < 0.0f) ? -angle : angle, i);
+		const glm::vec2 spot = getFormationPosition(glm::vec2(lx, ly), facing, i);
 		glm::vec3 destination(spot.x, spot.y, _area->evaluateElevation(spot.x, spot.y));
 
 		// Not through walls: else, on the leader
@@ -2561,7 +2566,7 @@ void Module::reviveParty() {
 
 		member->clearActions();
 		member->setPosition(destination.x, destination.y, destination.z);
-		member->setOrientation(0.0f, 0.0f, 1.0f, angle);
+		member->setOrientation(0.0f, 0.0f, 1.0f, facing);
 		notifyObjectTeleported(*member);
 	}
 }

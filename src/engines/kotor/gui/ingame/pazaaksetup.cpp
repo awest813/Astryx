@@ -28,6 +28,7 @@
 #include "src/aurora/talkman.h"
 
 #include "src/engines/odyssey/widget.h"
+#include "src/engines/odyssey/panel.h"
 
 #include "src/engines/kotor/gui/dialogs/confirm.h"
 #include "src/engines/kotor/gui/ingame/pazaaksetup.h"
@@ -164,9 +165,6 @@ void PazaakSetupMenu::callbackActive(Widget &widget) {
 		return;
 	}
 
-	if (tag.beginsWith("BTN_AVAILNUM"))
-		return;
-
 	if (tag.beginsWith("BTN_AVAIL") && (tag.size() == 11)) {
 		const int row    = tag.c_str()[9]  - '0';
 		const int column = tag.c_str()[10] - '0';
@@ -197,6 +195,10 @@ PazaakWagerMenu::PazaakWagerMenu(uint32_t maxWager, uint32_t gold, Console *cons
 		KotORBase::GUI(console), _maxWager(maxWager), _wager(maxWager) {
 
 	load("pazaakwager");
+
+	// A popup, centred like the other dialogs.
+	if (Odyssey::WidgetPanel *panel = getPanel("TGuiPanel"))
+		panel->setPosition(-panel->getWidth() / 2.0f, -panel->getHeight() / 2.0f, 0.0f);
 
 	setWidgetText("LBL_MAXIMUM", TalkMan.getString(kStrMaxWager) + " " + Common::composeString(_maxWager) + "\n" +
 	                             TalkMan.getString(kStrYourCredits) + " " + Common::composeString(gold));

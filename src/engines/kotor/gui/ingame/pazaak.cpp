@@ -32,6 +32,9 @@
 
 #include "src/engines/odyssey/widget.h"
 
+#include "src/aurora/talkman.h"
+
+#include "src/engines/kotor/gui/dialogs/confirm.h"
 #include "src/engines/kotor/gui/ingame/pazaak.h"
 
 namespace Engines {
@@ -39,6 +42,9 @@ namespace Engines {
 namespace KotOR {
 
 using KotORBase::PazaakGame;
+
+/** "Quit Pazaak?" */
+static const uint32_t kStrQuitPazaak = 42424;
 
 static const char * const kTextureCardBack     = "lbl_cardback";
 static const char * const kTextureCardMain     = "lbl_cardstand";
@@ -224,8 +230,17 @@ void PazaakGUI::callbackActive(Widget &widget) {
 
 void PazaakGUI::callbackKeyInput(const Events::Key &key, const Events::EventType &type) {
 	// KotOR I has no forfeit button; Escape gives up the match, so that a
-	// broken table can't trap the player.
-	if ((type == Events::kEventKeyDown) && (key == Events::kKeyEscape))
+	// broken table can't trap the player. It asks first: the wager is lost.
+	if ((type != Events::kEventKeyDown) || (key != Events::kKeyEscape))
+		return;
+
+	ConfirmDialog dialog(_console);
+	dialog.setText(TalkMan.getString(kStrQuitPazaak));
+	dialog.show();
+	dialog.run();
+	dialog.hide();
+
+	if (dialog.getAccepted())
 		_returnCode = kReturnCodeForfeit;
 }
 
