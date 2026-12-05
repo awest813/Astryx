@@ -265,8 +265,11 @@ new way:
   Pazaak), experience (`GiveXPToCreature`, and journal entries' XP when a
   conversation sets them; plot XP doesn't show, as in KotOR.js), stealth XP, the player's alignment shifts, items received (by
   name) and lost. `SuppressStatusSummaryEntry` works. Alignment shifts play
-  `guisounds.2da` rows 17/18. Not done: the HUD notification icons, the
-  alignment visual effect, the level-up and quest sounds, the Feedback
+  `guisounds.2da` rows 17/18. When it shows, each of its rows lights its
+  HUD icon (`LBL_CASH`, `LBL_JOURNAL`, `LBL_PLOTXP`, `LBL_STEALTHXP`,
+  `LBL_LIGHTSHIFT`, `LBL_DARKSHIFT`, `LBL_ITEMRCVD`, `LBL_ITEMLOST`) for
+  10 s with the `gui_quest` sound, as in KotOR.js; the icons don't pulse
+  (KotOR.js pulses their alpha). Not done: the alignment visual effect, the level-up and quest sounds, the Feedback
   option that turns the panel off. Row widgets
   are moved up into the slots of the hidden ones; the panel keeps its size.
 - **Conversation quests and plot XP**: DLG lines' `Quest`/`QuestEntry`

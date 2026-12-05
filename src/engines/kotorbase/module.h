@@ -60,6 +60,7 @@ class GFF3WriterStruct;
 #include "src/engines/kotorbase/partyrevival.h"
 #include "src/engines/kotorbase/deathsequence.h"
 #include "src/engines/kotorbase/pazaakcollection.h"
+#include "src/engines/kotorbase/hudnotifications.h"
 #include "src/engines/kotorbase/statussummary.h"
 #include "src/engines/kotorbase/partycontroller.h"
 #include "src/engines/kotorbase/cameracontroller.h"
@@ -730,6 +731,7 @@ protected:
 
 	StatusSummary _statusSummary;
 	PazaakCollection _pazaakCollection;
+	HUDNotifications _hudNotifications;    ///< The HUD's notification icons.
 	float _statusSummaryWait { 0.0f }; ///< Seconds play has been free with a summary waiting.
 
 	bool _creditsRequested { false }; ///< StartCreditSequence, handled next frame.
@@ -926,6 +928,8 @@ private:
 
 	/** Each frame: show the status summary once play has been free for a moment. */
 	void updateStatusSummary();
+	/** Count down the HUD's notification icons and show the lit ones. */
+	void updateHUDNotifications(float dt);
 
 	/** Each frame: fallen party members get up once no hostile has seen the
 	 *  party for a while, and the far-off rejoin the leader. */

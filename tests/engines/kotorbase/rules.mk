@@ -247,3 +247,8 @@ check_PROGRAMS                                       += tests/engines/kotorbase/
 tests_engines_kotorbase_test_pazaakcollection_SOURCES = tests/engines/kotorbase/pazaakcollection.cpp
 tests_engines_kotorbase_test_pazaakcollection_LDADD   = $(kotorbase_LIBS)
 tests_engines_kotorbase_test_pazaakcollection_CXXFLAGS = $(test_CXXFLAGS)
+
+check_PROGRAMS                                       += tests/engines/kotorbase/test_hudnotifications
+tests_engines_kotorbase_test_hudnotifications_SOURCES = tests/engines/kotorbase/hudnotifications.cpp
+tests_engines_kotorbase_test_hudnotifications_LDADD   = $(kotorbase_LIBS)
+tests_engines_kotorbase_test_hudnotifications_CXXFLAGS = $(test_CXXFLAGS)

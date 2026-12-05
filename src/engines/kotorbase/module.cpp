@@ -603,6 +603,7 @@ void Module::unload(bool completeUnload) {
 	_revivalTimer.reset();
 	_deathSequence.stop();
 	GfxMan.setAnimationTimeScale(1.0f);
+	_hudNotifications.reset();
 	if (_area) // The party (used to re-target the camera) dies with the area.
 		_cameraController.resetToOrbit();
 	_delayedConversation.reset();
@@ -1178,8 +1179,26 @@ void Module::updateStatusSummary() {
 
 	_statusSummaryWait = 0.0f;
 
+	// The summary's rows light their HUD icons (as KotOR.js).
+	_hudNotifications.enableForRows(_statusSummary.getRows([](uint32_t) { return Common::UString(); }));
+
 	showStatusSummary();
 	_statusSummary.reset();
+}
+
+void Module::updateHUDNotifications(float dt) {
+	_hudNotifications.update(dt);
+
+	if (_hudNotifications.takeSound())
+		::Engines::playSound("gui_quest", Sound::kSoundTypeSFX);
+
+	if (!_ingame)
+		return;
+
+	for (int i = 0; i < kHUDIconCount; i++) {
+		const HUDIcon icon = static_cast<HUDIcon>(i);
+		_ingame->getHUD().setNotificationIconShown(getHUDIconTag(icon), _hudNotifications.isShown(icon));
+	}
 }
 
 void Module::showStatusSummary() {
@@ -1398,8 +1417,10 @@ void Module::processEventQueue() {
 	if (!_minigame) {
 		updateSelection();
 
-		if (!_inDialog)
+		if (!_inDialog) {
 			_ingame->getHUD().update(_frameTime);
+			updateHUDNotifications(_frameTime);
+		}
 	}
 
 	unlockFrame();

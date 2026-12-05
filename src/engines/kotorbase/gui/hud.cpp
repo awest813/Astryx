@@ -831,6 +831,19 @@ void HUD::notifyJournalUpdated() {
 	}
 }
 
+void HUD::setNotificationIconShown(const Common::UString &tag, bool shown) {
+	Odyssey::Widget *widget = dynamic_cast<Odyssey::Widget *>(getWidget(tag));
+	if (!widget || (widget->isInvisible() == !shown))
+		return;
+
+	widget->setInvisible(!shown);
+
+	if (!shown)
+		widget->hide();
+	else if (isVisible())
+		widget->show();
+}
+
 void HUD::update(float dt) {
 	_floatingText.update(dt);
 
