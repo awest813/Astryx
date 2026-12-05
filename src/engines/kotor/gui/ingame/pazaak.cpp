@@ -28,6 +28,8 @@
 
 #include "src/sound/sound.h"
 
+#include "src/events/events.h"
+
 #include "src/engines/aurora/util.h"
 
 #include "src/engines/odyssey/widget.h"
@@ -91,6 +93,8 @@ PazaakGUI::PazaakGUI(PazaakGame &game, const Common::UString &playerName,
 
 void PazaakGUI::show() {
 	KotORBase::GUI::show();
+
+	_lastTime = EventMan.getTimestamp();
 
 	// Widgets hidden while the GUI was hidden stay so.
 	update();
@@ -201,6 +205,25 @@ void PazaakGUI::playSounds() {
 		::Engines::playSound(sound, Sound::kSoundTypeSFX);
 }
 
+void PazaakGUI::checkSetOver() {
+	if ((_game.getState() == PazaakGame::kStateSetOver) || (_game.getState() == PazaakGame::kStateMatchOver))
+		_returnCode = kReturnCodeSetOver;
+}
+
+void PazaakGUI::callbackRun() {
+	const uint32_t now = EventMan.getTimestamp();
+	const float dt = (_lastTime == 0) ? 0.0f : ((now - _lastTime) / 1000.0f);
+	_lastTime = now;
+
+	if (_game.getState() != PazaakGame::kStateOpponentTurn)
+		return;
+
+	_game.update(dt);
+
+	update();
+	checkSetOver();
+}
+
 void PazaakGUI::callbackActive(Widget &widget) {
 	const Common::UString &tag = widget.getTag();
 
@@ -223,9 +246,7 @@ void PazaakGUI::callbackActive(Widget &widget) {
 		return;
 
 	update();
-
-	if ((_game.getState() == PazaakGame::kStateSetOver) || (_game.getState() == PazaakGame::kStateMatchOver))
-		_returnCode = kReturnCodeSetOver;
+	checkSetOver();
 }
 
 void PazaakGUI::callbackKeyInput(const Events::Key &key, const Events::EventType &type) {

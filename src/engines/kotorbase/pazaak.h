@@ -112,6 +112,7 @@ public:
 	enum State {
 		kStateIdle,       ///< No match started yet.
 		kStatePlayerTurn, ///< Waiting for the player to play a card, end the turn or stand.
+		kStateOpponentTurn, ///< A paced opponent plays; update() moves it on.
 		kStateSetOver,    ///< A set is over; nextSet() deals the next.
 		kStateMatchOver
 	};
@@ -162,6 +163,13 @@ public:
 	/** After a set is over, begin the next. */
 	void nextSet();
 
+	/** Let the opponent take its time, as KotOR.js does: 0.5 s after its turn
+	 *  begins, 0.4 s before each card and 1 s after it. Unpaced (the
+	 *  default), its whole turn plays out at once. */
+	void setPaced(bool paced);
+	/** Advance a paced opponent's turn by @p dt seconds. */
+	void update(float dt);
+
 	/** The GUI sounds played since the last call, oldest first. */
 	std::vector<Common::UString> takeSounds();
 
@@ -193,6 +201,13 @@ private:
 
 	std::vector<Common::UString> _sounds;
 
+	bool _paced { false };
+	float _wait { 0.0f };      ///< Seconds until the opponent's next step.
+	int _aiStep { 0 };         ///< The AI's step, its last result.
+	int _aiAction { kAIDone }; ///< A card the opponent is about to draw or play.
+	SidePick _aiPick;
+	int _aiDecisions { 0 };    ///< Against a runaway AI.
+
 	int random(int n);
 
 	void dealHand(Table &table, const std::vector<int> &sideDeck);
@@ -208,6 +223,7 @@ private:
 	Result determineSetWinner() const;
 
 	void opponentTurn();
+	void stepOpponent();
 	int aiStep(int step, SidePick &pick);
 	SidePick findSideCardTotal(const Table &table, bool maximize) const;
 };

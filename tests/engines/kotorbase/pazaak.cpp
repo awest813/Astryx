@@ -352,3 +352,58 @@ TEST(KotORPazaakGame, NineCardsStand) {
 	EXPECT_EQ(game.getState(), PazaakGame::kStateSetOver);
 	EXPECT_EQ(game.getSetResult(), PazaakGame::kResultTied);
 }
+
+TEST(KotORPazaakGame, PacedOpponentTakesItsTime) {
+	// As OpponentPlaysASideCardToReachTwenty, step by step.
+	PazaakGame game(firstChoice);
+	game.setPaced(true);
+	game.setMainDeck(dealing({ 10, 7, 5, 10 }));
+	game.start({}, { kPazaakCardPlus1 + 2 });
+
+	const PazaakGame::Table &opponent = game.getTable(PazaakGame::kSideOpponent);
+
+	game.endTurn();
+	EXPECT_EQ(game.getState(), PazaakGame::kStateOpponentTurn);
+	EXPECT_EQ(game.getTurn(), PazaakGame::kSideOpponent);
+
+	// The player can't act meanwhile
+	game.stand();
+	EXPECT_FALSE(game.getTable(PazaakGame::kSidePlayer).stand);
+
+	game.update(0.49f); // Turn start: 0.5 s
+	game.update(0.02f); // It will draw: 0.4 s
+	game.update(0.38f);
+	EXPECT_TRUE(opponent.board.empty());
+	game.update(0.02f);
+	ASSERT_EQ(opponent.board.size(), 1u);
+	EXPECT_EQ(opponent.points, 7);
+
+	game.update(0.98f); // After the card: 1 s
+	EXPECT_EQ(game.getState(), PazaakGame::kStateOpponentTurn);
+	game.update(0.02f); // It passes
+	EXPECT_EQ(game.getState(), PazaakGame::kStatePlayerTurn);
+
+	// The second turn ends with the +3: 0.5 + 0.4 + 1 + 0.4 s in
+	game.endTurn();
+	game.update(2.28f);
+	EXPECT_EQ(opponent.points, 17);
+	game.update(0.04f);
+	EXPECT_EQ(opponent.points, 20);
+	EXPECT_EQ(game.getState(), PazaakGame::kStateOpponentTurn);
+
+	game.update(1.0f);
+	EXPECT_TRUE(opponent.stand);
+	EXPECT_EQ(game.getState(), PazaakGame::kStatePlayerTurn);
+}
+
+TEST(KotORPazaakGame, PacedOpponentCatchesUpOnALongFrame) {
+	PazaakGame game(firstChoice);
+	game.setPaced(true);
+	game.setMainDeck(dealing({ 10, 7, 5, 10 }));
+	game.start({}, { kPazaakCardPlus1 + 2 });
+
+	game.endTurn();
+	game.update(100.0f);
+	EXPECT_EQ(game.getState(), PazaakGame::kStatePlayerTurn);
+	EXPECT_EQ(game.getTable(PazaakGame::kSideOpponent).points, 7);
+}

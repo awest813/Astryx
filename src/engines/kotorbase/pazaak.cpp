@@ -407,46 +407,103 @@ void PazaakGame::finishSet() {
 		_state = kStateSetOver;
 }
 
+/** KotOR.js' pauses in the opponent's turn (s). */
+static const float kWaitTurnStart  = 0.5f;
+static const float kWaitBeforeCard = 0.4f;
+static const float kWaitAfterCard  = 1.0f;
+
+/** Most AI decisions a turn may take before the opponent just stands. */
+static const int kMaxAIDecisions = 16;
+
+void PazaakGame::setPaced(bool paced) {
+	_paced = paced;
+}
+
 void PazaakGame::opponentTurn() {
+	_state       = kStateOpponentTurn;
+	_wait        = kWaitTurnStart;
+	_aiStep      = 0;
+	_aiAction    = kAIDone;
+	_aiPick      = SidePick();
+	_aiDecisions = 0;
+
+	if (_paced)
+		return;
+
+	// A turn that ends may start the next (the player stands): the inner call plays it out.
+	while (_state == kStateOpponentTurn)
+		stepOpponent();
+}
+
+void PazaakGame::update(float dt) {
+	if (_state != kStateOpponentTurn)
+		return;
+
+	_wait -= MAX(dt, 0.0f);
+	while ((_state == kStateOpponentTurn) && (_wait <= 0.0f)) {
+		const float over = -_wait;
+		stepOpponent();
+		_wait -= over;
+	}
+}
+
+void PazaakGame::stepOpponent() {
 	Table &table = _tables[kSideOpponent];
 
-	// Each step's result is also the next step.
-	int step = 0;
-	for (int guard = 0; guard < 16; guard++) {
-		SidePick pick;
-		step = aiStep(step, pick);
+	// The card it chose
+	if (_aiAction == kAIDraw) {
+		_aiAction = kAIDone;
 
-		switch (step) {
-			case kAIDraw: {
-				BoardCard card;
-				card.value = drawMainCard();
-				addCard(table, card);
+		BoardCard card;
+		card.value = drawMainCard();
+		addCard(table, card);
 
-				_sounds.push_back(kSoundDrawMain);
-				if (table.points > kTargetPoints)
-					_sounds.push_back(kSoundWarnBust);
-				break;
-			}
+		_sounds.push_back(kSoundDrawMain);
+		if (table.points > kTargetPoints)
+			_sounds.push_back(kSoundWarnBust);
 
-			case kAIPlaySide:
-				playSideCard(kSideOpponent, static_cast<size_t>(pick.handIndex), pick.negative);
-				break;
-
-			case kAIStand:
-				finishTurn(kSideOpponent, true);
-				return;
-
-			case kAIPass:
-				finishTurn(kSideOpponent, false);
-				return;
-
-			default:
-				finishTurn(kSideOpponent, table.stand);
-				return;
-		}
+		_wait = kWaitAfterCard;
+		return;
 	}
 
-	finishTurn(kSideOpponent, true);
+	if (_aiAction == kAIPlaySide) {
+		_aiAction = kAIDone;
+
+		playSideCard(kSideOpponent, static_cast<size_t>(_aiPick.handIndex), _aiPick.negative);
+
+		_wait = kWaitAfterCard;
+		return;
+	}
+
+	if (_aiDecisions++ >= kMaxAIDecisions) {
+		finishTurn(kSideOpponent, true);
+		return;
+	}
+
+	// Each step's result is also the next step.
+	SidePick pick;
+	_aiStep = aiStep(_aiStep, pick);
+
+	switch (_aiStep) {
+		case kAIDraw:
+		case kAIPlaySide:
+			_aiAction = _aiStep;
+			_aiPick   = pick;
+			_wait     = kWaitBeforeCard;
+			break;
+
+		case kAIStand:
+			finishTurn(kSideOpponent, true);
+			break;
+
+		case kAIPass:
+			finishTurn(kSideOpponent, false);
+			break;
+
+		default:
+			finishTurn(kSideOpponent, table.stand);
+			break;
+	}
 }
 
 PazaakGame::SidePick PazaakGame::findSideCardTotal(const Table &table, bool maximize) const {

@@ -127,8 +127,9 @@ new way:
   (`baseitems.2da` row 86) join the collection, their `ModelVariation` as
   the card number (as KotOR.js; check that +1 is variation 0 in retail).
   The cards are saved in the party table as `PT_PAZAAKCARDS` /
-  `PT_PAZSIDELIST`. The tutorial is not shown. The opponent's turn plays
-  out at once, without the original's pauses. Escape gives up the match
+  `PT_PAZSIDELIST`. The tutorial is not shown. The opponent takes its
+  time as in KotOR.js: 0.5 s after its turn begins, 0.4 s before each card
+  and 1 s after it. Escape gives up the match
   as a loss, after asking (42424). The widget names and card textures are
   from KotOR.js, unchecked against retail.
 - **Galaxy map:** destinations use the retail `planetary.2da` rows; the

@@ -354,6 +354,7 @@ bool Module::playPazaak(int opponentDeck, int maxWager, KotORBase::Object *oppon
 	}
 
 	KotORBase::PazaakGame game;
+	game.setPaced(true);
 	game.start(getPazaakCollection().getSideDeck(),
 	           KotORBase::pazaakOpponentDeck(decks, opponentDeck, KotORBase::PazaakRandom()));
 

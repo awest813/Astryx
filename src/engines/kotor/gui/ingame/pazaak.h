@@ -50,11 +50,14 @@ public:
 	void update();
 
 protected:
+	void callbackRun() override;
 	void callbackActive(Widget &widget) override;
 	void callbackKeyInput(const Events::Key &key, const Events::EventType &type) override;
 
 private:
 	KotORBase::PazaakGame &_game;
+
+	uint32_t _lastTime { 0 }; ///< When the opponent's turn last moved on.
 
 	/** Plus/minus hand cards the player turned to minus. */
 	bool _negative[KotORBase::PazaakGame::kHandSize] {};
@@ -63,6 +66,8 @@ private:
 	void setShown(const Common::UString &tag, bool shown);
 	void setFill(const Common::UString &tag, const Common::UString &fill);
 	void playSounds();
+	/** A set over: hand back to the caller to report it. */
+	void checkSetOver();
 };
 
 } // End of namespace KotOR

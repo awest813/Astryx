@@ -18,7 +18,7 @@ Compared against KotOR.js `master` as of 2026-12-05. Paths below are in
 | Container credits | `engine/actions/item-transfer.ts` | Credits items (baseitems `itemtype` 23 / row 57) taken from a container become party gold instead of an inventory item. |
 | Kill experience | `engine/module/creature/death-experience.ts` | xptable.2da read by position (row = level − 1, CR n → column n + 1), CR truncated, level from experience, npc.2da rows 9/10 `PercentXP`, rounded up, any hostile death counts. |
 | Corpse loot | `engine/module/creature/CreatureDeathCorpseService.ts`, `Placeable` transfer code | A destroyable dead creature outside the party offers only droppable items (entry `Dropable`, else the UTI's, else not), carried and equipped, plus its UTC `Gold`. No body bag model is spawned; the corpse is used instead. What creatures carry is saved with the area. |
-| Pazaak | `engine/managers/PazaakManager.ts`, `engine/minigames/`, `MenuPazaakGame.ts` | Shuffled 40-card main deck across sets, four side cards dealt from the side deck, the player always opens, one side card a turn, bust checked at the end of the turn, auto-stand on 20 or nine cards, no full-board win (KotOR II only), the stepped opponent AI, `pazaakdecks.2da` decks, set/match messages and sounds, the wager capped at the player's credits. KotOR II's Flip/Double cards are gone. |
+| Pazaak | `engine/managers/PazaakManager.ts`, `engine/minigames/`, `MenuPazaakGame.ts` | Shuffled 40-card main deck across sets, four side cards dealt from the side deck, the player always opens, one side card a turn, bust checked at the end of the turn, auto-stand on 20 or nine cards, no full-board win (KotOR II only), the stepped opponent AI, `pazaakdecks.2da` decks, set/match messages and sounds, the wager capped at the player's credits, the opponent's pauses (0.5 s at the turn's start, 0.4 s before and 1 s after each card). KotOR II's Flip/Double cards are gone. |
 | Pazaak cards | `MenuPazaakSetup.ts`, `MenuPazaakWager.ts`, `PartyManager.ts`, `InventoryManager.ts` | The wager screen (1 to the maximum, quit is a loss with nothing wagered); the side deck setup from the cards owned (18 card kinds in rows of six, ten slots, confirmed with 32322); a new game's two each of +1 to +5; card items (base item 86, model variation = card) join the collection; `PT_PAZAAKCARDS` (19 entries, the last a byte 0) and `PT_PAZSIDELIST` in the party table. |
 | Credits | `engine/games/kotor/menu/MenuCredits.ts` | `StartCreditSequence` rolls the `credits` GUI: each `credits.2da` `Name` section fades in 1 s, holds until 3 s, fades out, the next follows at 2 s; the last scrolls all sections (305 / list height seconds a line) over the `credits` music; a click ends it. `IsCreditSequenceInProgress` reports it. |
 | Revival | `engine/managers/GameOverManager.ts` | Fallen party members get up after 5 s without a living hostile (reputation ≤ 10) seeing the party, checked once a second; members over 40 m from the leader rejoin it in formation 0; the K1 death message 42351 when all fall. |
@@ -34,8 +34,8 @@ Compared against KotOR.js `master` as of 2026-12-05. Paths below are in
 All four items found on 2026-12-05 are applied, and so are the four
 things they left out (journal quest XP, the death fade, the Pazaak cards,
 the HUD icons), and the summary's sounds, effect and scripts. Smaller gaps
-left are listed in PLAYTEST_BUILD.md: the Pazaak tutorial and opponent
-pauses, and the Feedback option for the summary panel.
+left are listed in PLAYTEST_BUILD.md: the Pazaak tutorial and the
+Feedback option for the summary panel.
 
 ## Checked and not taken
 
