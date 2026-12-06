@@ -62,6 +62,9 @@ public:
 	 *  @param restart   Whether to restart the animation if it's already playing.
 	 *  @param loopCount Number of times to loop the animation. Negative for loop indefinitely.
 	 */
+	/** Change the speed of what's playing, without restarting it; 0 holds it. */
+	void setAnimationSpeed(float speed);
+
 	void playAnimationCount(const Common::UString &anim,
 	                        bool restart = true,
 	                        int32_t loopCount = 0);

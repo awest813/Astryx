@@ -180,6 +180,9 @@ void SwoopMinigame::reset() {
 	_maxSpeed     = 0.0f;
 	_minSpeed     = 0.0f;
 	_accelPerSec  = 0.0f;
+	_movementPerSec  = 6.0f;
+	_lateralVelocity = glm::vec3(0.0f);
+	_lastAxis        = glm::vec3(0.0f);
 
 	_offset         = glm::vec3(0.0f);
 	_tunnelNeg      = glm::vec3(0.0f);
@@ -261,10 +264,28 @@ void SwoopMinigame::start(const MinigameDesc &desc, const std::vector<Common::US
 		_obstacles.push_back(std::move(obstacle));
 	}
 
-	_lateralAccel = desc.lateralAccel;
-	_minSpeed     = desc.player.minSpeed;
-	_maxSpeed     = desc.player.maxSpeed;
-	_accelPerSec  = desc.player.accelSecs;
+	_lateralAccel   = desc.lateralAccel;
+	_movementPerSec = desc.movementPerSec;
+
+	// As CSWMiniPlayer (KotOR.js MiniGamePlayer): the speed starts at 100,
+	// as do the minimum and maximum unless the ARE has them; the
+	// acceleration takes Accel_Secs from the minimum to the maximum.
+	const float minRaw = desc.player.minSpeed;
+	const float maxRaw = desc.player.maxSpeed;
+
+	_speed    = 100.0f;
+	_minSpeed = (minRaw >= 0.0f) ? minRaw : 100.0f;
+	_maxSpeed = (maxRaw >= 0.0f) ? maxRaw : 100.0f;
+
+	float accel = -1.0f;
+	if (desc.player.accelSecs == 0.0f)
+		accel = maxRaw - minRaw;
+	else if (desc.player.accelSecs > 0.0f)
+		accel = (maxRaw - minRaw) / desc.player.accelSecs;
+	_accelPerSec = (accel >= 0.0f) ? accel : 0.0f;
+
+	_offset = desc.player.startOffset;
+	_origin = desc.player.startOffset;
 
 	_tunnelNeg      = desc.player.tunnelNeg;
 	_tunnelPos      = desc.player.tunnelPos;
@@ -433,27 +454,25 @@ void SwoopMinigame::movePlayer(float dt) {
 	glm::vec3 offset = _offset;
 
 	if (isSwoop()) {
-		// ModuleMGPlayer.update(): speed starts at the minimum and grows by
-		// the acceleration up to the maximum; steering moves sideways at the
-		// lateral acceleration.
-		if ((_minSpeed != 0.0f) || (_speed != 0.0f)) {
-			if (_speed < _minSpeed)
-				_speed = _minSpeed;
-
-			_speed += _accelPerSec * dt;
-
-			if ((_maxSpeed != 0.0f) && (_speed >= _maxSpeed))
-				_speed = _maxSpeed;
+		// CSWMiniPlayer::Control (KotOR.js applyAutoAcceleration): the speed
+		// moves towards the maximum, up or down, by the acceleration. The
+		// track's animation carries the player forward; the offset is only
+		// the steering within the tunnel.
+		if (_speed != _maxSpeed) {
+			const float step = _accelPerSec * dt;
+			if (_speed > _maxSpeed)
+				_speed = std::max(_speed - step, _maxSpeed);
+			else
+				_speed = std::min(_speed + step, _maxSpeed);
 		}
 
-		float lateral = 0.0f;
-		if (_input.left && !_input.right)
-			lateral = -_lateralAccel;
-		else if (_input.right && !_input.left)
-			lateral = _lateralAccel;
+		glm::vec3 axis(0.0f);
+		if (_input.left)
+			axis.x -= 1.0f;
+		if (_input.right)
+			axis.x += 1.0f;
 
-		offset.x += lateral * dt;
-		offset.y += _speed * dt;
+		offset += steer(axis, dt);
 
 	} else if (_desc.type == kMinigameTypeTurret) {
 		// Up/down pitch around X, left/right turn around Z.
@@ -477,6 +496,53 @@ void SwoopMinigame::movePlayer(float dt) {
 	}
 
 	setPlayerOffset(offset);
+}
+
+float SwoopMinigame::getTrackRate() const {
+	return std::max(0.0f, _speed) * 0.01f;
+}
+
+glm::vec3 SwoopMinigame::steer(const glm::vec3 &axis, float dt) {
+	// KotOR.js MiniGame.axisAcceleration, RK4 on the sideways velocity v and
+	// the distance moved p: v' = A * axis - (A / MovementPerSec) * v, p' = v.
+	// Steps are kept short; a long frame would make it unstable.
+	const float accel = _lateralAccel;
+	const float damp  = (_movementPerSec > 0.0f) ? (accel / _movementPerSec) : 0.0f;
+
+	auto velocityChange = [&](const glm::vec3 &velocity, const glm::vec3 &input) {
+		return accel * input - damp * velocity;
+	};
+
+	glm::vec3 moved(0.0f);
+
+	const int steps = std::max(1, static_cast<int>(std::ceil(dt / 0.02f)));
+	const float h = dt / steps;
+
+	for (int i = 0; i < steps; i++) {
+		// The input eases from last frame's to this one's over the frame.
+		const float t0 = static_cast<float>(i) / steps;
+		const float t1 = static_cast<float>(i + 1) / steps;
+		const glm::vec3 a0 = _lastAxis + (axis - _lastAxis) * t0;
+		const glm::vec3 a1 = _lastAxis + (axis - _lastAxis) * t1;
+		const glm::vec3 am = (a0 + a1) * 0.5f;
+
+		const glm::vec3 &v0 = _lateralVelocity;
+
+		const glm::vec3 k1v = velocityChange(v0, a0) * h;
+		const glm::vec3 k1p = v0 * h;
+		const glm::vec3 k2v = velocityChange(v0 + k1v * 0.5f, am) * h;
+		const glm::vec3 k2p = (v0 + k1v * 0.5f) * h;
+		const glm::vec3 k3v = velocityChange(v0 + k2v * 0.5f, am) * h;
+		const glm::vec3 k3p = (v0 + k2v * 0.5f) * h;
+		const glm::vec3 k4v = velocityChange(v0 + k3v, a1) * h;
+		const glm::vec3 k4p = (v0 + k3v) * h;
+
+		moved            += (k1p + 2.0f * k2p + 2.0f * k3p + k4p) / 6.0f;
+		_lateralVelocity += (k1v + 2.0f * k2v + 2.0f * k3v + k4v) / 6.0f;
+	}
+
+	_lastAxis = axis;
+	return moved;
 }
 
 void SwoopMinigame::moveBullets(float dt) {
@@ -789,6 +855,19 @@ void SwoopMinigame::runHeartbeats() {
 
 void SwoopMinigame::onTrackLoop(MinigameObject &follower) {
 	runEvent(follower, kMinigameScriptOnTrackLoop);
+}
+
+bool SwoopMinigame::onAnimEvent(MinigameObject &follower, const Common::UString &event,
+                                const Common::UString &modelName) {
+
+	// KotOR.js handleAnimPlayEvent: the event's name after "custom_".
+	static const size_t kPrefixLength = 7;
+	if ((event.size() <= kPrefixLength) || !event.toLower().beginsWith("custom_"))
+		return false;
+
+	setLastAnimEvent(event.substr(event.getPosition(kPrefixLength), event.end()), modelName);
+	runEvent(follower, kMinigameScriptOnAnimEvent);
+	return true;
 }
 
 void SwoopMinigame::onAccelerate() {

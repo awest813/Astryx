@@ -218,6 +218,11 @@ public:
 	/** Play a match of Pazaak against @p opponent, whose side deck is row
 	 *  @p opponentDeck of pazaakdecks.2da, for up to @p maxWager credits.
 	 *  Return whether the player won. */
+	/** Do the swoop's up/down keys run its OnAccelerate/OnBrake? Not in
+	 *  KotOR I, whose swoop speeds up on its own (KotOR.js, from the
+	 *  original's HandleInputEvent); KotOR II's has gears. */
+	virtual bool swoopKeysAccelerate() const { return false; }
+
 	virtual bool playPazaak(int UNUSED(opponentDeck), int UNUSED(maxWager), bool UNUSED(showTutorial),
 	                        Object *UNUSED(opponent)) { return false; }
 

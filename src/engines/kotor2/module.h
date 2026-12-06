@@ -42,6 +42,8 @@ class Game;
 
 class Module : public KotORBase::Module {
 public:
+	bool swoopKeysAccelerate() const override { return true; }
+
 	Module(Game &game, ::Engines::Console &console);
 
 	// GUI creation

@@ -106,15 +106,17 @@ struct MinigameModelDesc {
 
 /** A track follower: the player ("Player") or an enemy ("Enemies" list). */
 struct MinigameFollowerDesc {
-	float accelSecs { 0.0f };       ///< Accel_Secs: speed gained per second
+	/** Accel_Secs: seconds from the minimum to the maximum speed; 0 for at
+	 *  once, negative (or missing) for no acceleration. */
+	float accelSecs { -1.0f };
 	int   bumpDamage { 0 };         ///< Bump_Damage
 	Common::UString camera;         ///< Camera: model carrying the "camerahook"
 	bool  cameraRotate { false };   ///< CameraRotate
 	int   hitPoints { 0 };          ///< Hit_Points
 	int   maxHitPoints { 0 };       ///< Max_HPs
 	float invincePeriod { 0.0f };   ///< Invince_Period, in seconds
-	float maxSpeed { 0.0f };        ///< Maximum_Speed
-	float minSpeed { 0.0f };        ///< Minimum_Speed
+	float maxSpeed { 100.0f };      ///< Maximum_Speed; negative: unset
+	float minSpeed { -1.0f };       ///< Minimum_Speed; negative: unset
 	int   numLoops { 0 };           ///< Num_Loops
 	float sphereRadius { 0.0f };    ///< Sphere_Radius
 	Common::UString track;          ///< Track: the LYT track this follower rides on
@@ -151,8 +153,8 @@ struct MinigameDesc {
 	bool doBumping { false };      ///< DoBumping
 	float nearClip { 0.0f };       ///< Near_Clip
 	float farClip { 0.0f };        ///< Far_Clip
-	float lateralAccel { 0.0f };   ///< LateralAccel
-	float movementPerSec { 0.0f }; ///< MovementPerSec
+	float lateralAccel { 60.0f };  ///< LateralAccel
+	float movementPerSec { 6.0f }; ///< MovementPerSec: the swoop's top sideways speed (turret: 90)
 	uint32_t music { 0 };          ///< Music
 	bool useInertia { false };     ///< UseInertia
 

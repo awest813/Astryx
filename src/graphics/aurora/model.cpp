@@ -707,6 +707,10 @@ void Model::playAnimation(const Common::UString &anim, bool restart, float lengt
 	channel->playAnimation(anim, restart, length, speed);
 }
 
+void Model::setAnimationSpeed(float speed) {
+	_animationChannels.begin()->second->setAnimationSpeed(speed);
+}
+
 void Model::computeNodeTransforms() {
 	for (const auto &n : _currentState->rootNodes) {
 		n->computeTransforms();

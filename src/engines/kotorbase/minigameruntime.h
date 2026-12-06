@@ -99,6 +99,7 @@ private:
 		Common::UString trackAnimation;
 		float trackAnimationLength { 0.0f };
 		float trackTime { 0.0f };
+		float trackRate { 1.0f }; ///< The track animation's speed.
 		bool trackMoving { false };
 
 		std::vector<PartModel> parts;

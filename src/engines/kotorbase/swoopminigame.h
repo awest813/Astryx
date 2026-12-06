@@ -281,6 +281,10 @@ public:
 	void runHeartbeats();
 
 	void onTrackLoop(MinigameObject &follower);
+	/** An animation event of @p follower's models or track: a "custom_X"
+	 *  event becomes SWMG_GetLastEvent()'s X and runs its OnAnimEvent.
+	 *  Returns whether it was one. */
+	bool onAnimEvent(MinigameObject &follower, const Common::UString &event, const Common::UString &modelName);
 	void onAccelerate();
 	void onBrake();
 	void onFire(MinigameObject &shooter);
@@ -311,6 +315,13 @@ public:
 	float getMinSpeed() const { return _minSpeed; }
 	void setAccelerationPerSecond(float accel) { _accelPerSec = accel; }
 	float getAccelerationPerSecond() const { return _accelPerSec; }
+
+	/** How fast the player's track animation plays: speed * 0.01 (the
+	 *  original's SetSpeed, as KotOR.js has it). */
+	float getTrackRate() const;
+
+	/** The player's sideways speed, in tunnel units per second. */
+	float getLateralSpeed() const { return _lateralVelocity.x; }
 
 	/** Swoop: translation from the track start. Turret: rotation in degrees. */
 	void setPlayerOffset(const glm::vec3 &offset);
@@ -402,6 +413,12 @@ private:
 	float _maxSpeed { 0.0f };
 	float _minSpeed { 0.0f };
 	float _accelPerSec { 0.0f };
+	float _movementPerSec { 6.0f };
+
+	/** Sideways movement with inertia (KotOR.js MiniGame.axisAcceleration):
+	 *  the velocity eases towards MovementPerSec in the input's direction. */
+	glm::vec3 _lateralVelocity { 0.0f };
+	glm::vec3 _lastAxis { 0.0f };
 
 	glm::vec3 _offset { 0.0f };
 	glm::vec3 _tunnelNeg { 0.0f };
@@ -436,6 +453,9 @@ private:
 	void movePlayer(float dt);
 	void moveBullets(float dt);
 	bool isSwoop() const { return _desc.type == kMinigameTypeSwoop; }
+
+	/** Move the player sideways for @p dt; returns how far. */
+	glm::vec3 steer(const glm::vec3 &axis, float dt);
 
 	/** The position used for collisions: flattened onto the track plane in a swoop race. */
 	glm::vec3 collisionPoint(const glm::vec3 &position) const;

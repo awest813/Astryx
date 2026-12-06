@@ -250,14 +250,26 @@ void MinigameRuntime::loadFollower(FollowerModels &follower, const MinigameFollo
 		if (!follower.track->getNode(kNodeModelHook))
 			warning("Minigame: track \"%s\" has no \"%s\"", desc.track.c_str(), kNodeModelHook);
 
-		// Enemies ride their track's animation, looping (KotOR.js ModuleMGEnemy.update).
-		// The player's track is moved by the player's speed instead.
+		// Followers ride their track's "track" animation (else its first),
+		// looping (KotOR.js ModuleMGEnemy/ModuleMGPlayer). A swoop's plays at
+		// its speed * 0.01; the turret's track and enemies' at 1.
 		const std::vector<Common::UString> &animations = follower.track->getAnimationNames();
-		if (!isPlayer && !animations.empty()) {
+		if (!animations.empty()) {
 			follower.trackAnimation = animations.front();
+			for (const Common::UString &animation : animations)
+				if (animation.equalsIgnoreCase("track"))
+					follower.trackAnimation = animation;
+
 			follower.trackAnimationLength = follower.track->getAnimationLength(follower.trackAnimation);
 			follower.track->playAnimation(follower.trackAnimation, true, -1.0f);
 			follower.trackMoving = true;
+
+			if (isPlayer && (_minigame.getType() == kMinigameTypeSwoop)) {
+				follower.trackRate = _minigame.getTrackRate();
+				follower.track->setAnimationSpeed(follower.trackRate);
+				// Its events ("custom_*") run the player's OnAnimEvent.
+				follower.track->setAnimationEventsEnabled(true);
+			}
 		}
 	}
 
@@ -386,6 +398,16 @@ void MinigameRuntime::update(float dt) {
 		if (_minigame.isActive())
 			_minigame.onTrackLoop(*follower);
 
+	// The swoop track's animation events.
+	if (_player.track && _player.object) {
+		std::vector<Graphics::Aurora::Model::FiredAnimationEvent> events;
+		_player.track->takeAnimationEvents(events);
+
+		for (const Graphics::Aurora::Model::FiredAnimationEvent &event : events)
+			if (_minigame.isActive())
+				_minigame.onAnimEvent(*_player.object, event.name, _player.track->getName());
+	}
+
 	// Enemies fire when the player is in their sights.
 	std::map<MinigameObject *, std::vector<size_t>> enemyShots;
 	for (const MinigameFireRequest &request : _minigame.getEnemyFireRequests())
@@ -425,18 +447,23 @@ void MinigameRuntime::placeFollower(FollowerModels &follower, float dt, bool isP
 	if (!follower.object)
 		return;
 
-	glm::vec3 trackPosition = follower.trackPosition;
-	if (isPlayer && (_minigame.getType() == kMinigameTypeSwoop))
-		trackPosition += _minigame.getPlayerOffset();
+	const bool swoopPlayer = isPlayer && (_minigame.getType() == kMinigameTypeSwoop);
 
+	const glm::vec3 &trackPosition = follower.trackPosition;
 	const glm::mat4 trackWorld = glm::translate(glm::mat4(1.0f), trackPosition);
 
 	glm::mat4 hookWorld = trackWorld;
 	if (follower.track) {
 		follower.track->setPosition(trackPosition.x, trackPosition.y, trackPosition.z);
 
+		// The swoop's speed drives its track.
+		if (swoopPlayer && follower.trackMoving && (follower.trackRate != _minigame.getTrackRate())) {
+			follower.trackRate = _minigame.getTrackRate();
+			follower.track->setAnimationSpeed(follower.trackRate);
+		}
+
 		if (follower.trackMoving && (follower.trackAnimationLength > 0.0f)) {
-			follower.trackTime += dt;
+			follower.trackTime += dt * follower.trackRate;
 			while (follower.trackTime >= follower.trackAnimationLength) {
 				follower.trackTime -= follower.trackAnimationLength;
 				_trackLoops.push_back(follower.object);
@@ -448,7 +475,11 @@ void MinigameRuntime::placeFollower(FollowerModels &follower, float dt, bool isP
 	}
 
 	follower.container = hookWorld;
-	if (isPlayer && (_minigame.getType() == kMinigameTypeTurret)) {
+	if (swoopPlayer) {
+		// The steering offset is in the hook's frame (KotOR.js
+		// applySwoopTunnelOffset: the container hangs from the modelhook).
+		follower.container = glm::translate(hookWorld, _minigame.getPlayerOffset());
+	} else if (isPlayer && (_minigame.getType() == kMinigameTypeTurret)) {
 		// Turret aim: KotOR.js rotates the player's container in YZX order.
 		const glm::vec3 &rotation = _minigame.getPlayerOffset();
 
@@ -682,15 +713,15 @@ bool MinigameRuntime::handleKey(const Events::Event &event, bool down) {
 	switch (event.key.keysym.scancode) {
 		case SDL_SCANCODE_W:
 		case SDL_SCANCODE_UP:
-			// A swoop accelerates on the press (the player's OnAccelerate).
-			if (down && !_input.up && (_minigame.getType() == kMinigameTypeSwoop))
+			// KotOR II: a swoop shifts up on the press (the player's OnAccelerate).
+			if (down && !_input.up && (_minigame.getType() == kMinigameTypeSwoop) && _module->swoopKeysAccelerate())
 				_accelerateRequested = true;
 			_input.up = down;
 			return true;
 
 		case SDL_SCANCODE_S:
 		case SDL_SCANCODE_DOWN:
-			if (down && !_input.down && (_minigame.getType() == kMinigameTypeSwoop))
+			if (down && !_input.down && (_minigame.getType() == kMinigameTypeSwoop) && _module->swoopKeysAccelerate())
 				_brakeRequested = true;
 			_input.down = down;
 			return true;

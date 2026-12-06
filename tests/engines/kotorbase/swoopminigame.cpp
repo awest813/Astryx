@@ -292,6 +292,31 @@ GTEST_TEST(MinigameDesc, parseAREStruct) {
 	EXPECT_STREQ(desc.obstacles[0].scripts[kMinigameScriptOnHitFollower].c_str(), "mg_ohit");
 }
 
+static MinigameDesc parseMinimal(uint32_t type) {
+	Aurora::GFF3Writer writer(MKTAG('A', 'R', 'E', ' '));
+	Aurora::GFF3WriterStructPtr mg = writer.getTopLevel()->addStruct("MiniGame");
+	mg->addUint32("Type", type);
+	mg->addStruct("Player")->addResRef("Track", "mgt_01");
+
+	Common::MemoryWriteStreamDynamic out(true);
+	writer.write(out);
+
+	Aurora::GFF3File gff(new Common::MemoryReadStream(out.getData(), out.size()), MKTAG('A', 'R', 'E', ' '));
+	return MinigameDesc::parse(gff.getTopLevel().getStruct("MiniGame"));
+}
+
+GTEST_TEST(MinigameDesc, defaultsOfTheOriginal) {
+	// CSWMiniGame::Load and CSWMiniPlayer::Load, as KotOR.js has them.
+	const MinigameDesc swoop = parseMinimal(1);
+	EXPECT_FLOAT_EQ(swoop.lateralAccel, 60.0f);
+	EXPECT_FLOAT_EQ(swoop.movementPerSec, 6.0f);
+	EXPECT_FLOAT_EQ(swoop.player.maxSpeed, 100.0f);
+	EXPECT_LT(swoop.player.minSpeed, 0.0f);
+	EXPECT_LT(swoop.player.accelSecs, 0.0f);
+
+	EXPECT_FLOAT_EQ(parseMinimal(2).movementPerSec, 90.0f);
+}
+
 GTEST_TEST(MinigameDesc, scriptLabels) {
 	EXPECT_STREQ(getMinigameScriptLabel(kMinigameScriptOnAccelerate), "OnAccelerate");
 	EXPECT_STREQ(getMinigameScriptLabel(kMinigameScriptOnTrackLoop), "OnTrackLoop");
@@ -370,51 +395,103 @@ GTEST_TEST(SwoopMinigame, startSetsUpObjects) {
 	EXPECT_EQ(swoop.getEnemyCount(), 0U);
 }
 
-GTEST_TEST(SwoopMinigame, speedStartsAtMinimumAndAccelerates) {
+GTEST_TEST(SwoopMinigame, speedEasesTowardsTheMaximum) {
 	SwoopMinigame &swoop = SwoopMinigame::get();
 	swoop.start(makeSwoopRace(), {});
 
-	swoop.step(1.0f);
-	EXPECT_FLOAT_EQ(swoop.getSpeed(), 15.0f);       // min 10 + 5/s
-	EXPECT_FLOAT_EQ(swoop.getPlayerOffset().y, 15.0f);
+	// CSWMiniPlayer starts at 100; the acceleration takes Accel_Secs (5)
+	// from the minimum (10) to the maximum (30): 4 a second.
+	EXPECT_FLOAT_EQ(swoop.getSpeed(), 100.0f);
+	EXPECT_FLOAT_EQ(swoop.getMinSpeed(), 10.0f);
+	EXPECT_FLOAT_EQ(swoop.getMaxSpeed(), 30.0f);
+	EXPECT_FLOAT_EQ(swoop.getAccelerationPerSecond(), 4.0f);
+	EXPECT_FLOAT_EQ(swoop.getTrackRate(), 1.0f);
 
+	// Above the maximum, it slows down to it.
 	swoop.step(1.0f);
-	EXPECT_FLOAT_EQ(swoop.getSpeed(), 20.0f);
-	EXPECT_FLOAT_EQ(swoop.getPlayerOffset().y, 35.0f);
-
-	for (int i = 0; i < 10; ++i)
+	EXPECT_FLOAT_EQ(swoop.getSpeed(), 96.0f);
+	for (int i = 0; i < 30; ++i)
 		swoop.step(1.0f);
-	EXPECT_FLOAT_EQ(swoop.getSpeed(), 30.0f);       // capped at the maximum
+	EXPECT_FLOAT_EQ(swoop.getSpeed(), 30.0f);
+	EXPECT_FLOAT_EQ(swoop.getTrackRate(), 0.3f);
 
-	// Scripts can slow the player down; it never drops below the minimum.
-	swoop.setSpeed(2.0f);
-	swoop.step(0.1f);
-	EXPECT_FLOAT_EQ(swoop.getSpeed(), 10.5f);
+	// Below, it speeds up to it.
+	swoop.setSpeed(20.0f);
+	swoop.step(1.0f);
+	EXPECT_FLOAT_EQ(swoop.getSpeed(), 24.0f);
+
+	// The track carries the swoop forward: the offset doesn't move on.
+	EXPECT_FLOAT_EQ(swoop.getPlayerOffset().y, 0.0f);
+
+	// A stopped swoop's track stands still.
+	swoop.setMaxSpeed(0.0f);
+	swoop.setSpeed(-5.0f);
+	EXPECT_FLOAT_EQ(swoop.getTrackRate(), 0.0f);
 }
 
-GTEST_TEST(SwoopMinigame, steeringStaysInTheTunnel) {
+GTEST_TEST(SwoopMinigame, speedsWithoutTheARE) {
+	MinigameDesc desc = makeSwoopRace();
+	desc.player.minSpeed  = -1.0f;
+	desc.player.maxSpeed  = 100.0f;
+	desc.player.accelSecs = -1.0f;
+
 	SwoopMinigame &swoop = SwoopMinigame::get();
-	swoop.start(makeSwoopRace(), {});
+	swoop.start(desc, {});
+	EXPECT_FLOAT_EQ(swoop.getMinSpeed(), 100.0f);
+	EXPECT_FLOAT_EQ(swoop.getMaxSpeed(), 100.0f);
+	EXPECT_FLOAT_EQ(swoop.getAccelerationPerSecond(), 0.0f);
+
+	// Accel_Secs 0: the whole way at once.
+	desc.player.minSpeed  = 20.0f;
+	desc.player.maxSpeed  = 50.0f;
+	desc.player.accelSecs = 0.0f;
+	swoop.start(desc, {});
+	EXPECT_FLOAT_EQ(swoop.getAccelerationPerSecond(), 30.0f);
+}
+
+GTEST_TEST(SwoopMinigame, steeringHasInertia) {
+	MinigameDesc desc = makeSwoopRace();
+	desc.lateralAccel   = 60.0f;
+	desc.movementPerSec = 6.0f;
+	desc.player.startOffset = glm::vec3(1.0f, 0.0f, 0.0f);
+
+	SwoopMinigame &swoop = SwoopMinigame::get();
+	swoop.start(desc, {});
+	EXPECT_FLOAT_EQ(swoop.getPlayerOffset().x, 1.0f); // Start_Offset
 
 	MinigameInput input;
 	input.right = true;
 	swoop.setInput(input);
-	swoop.step(0.5f);
-	EXPECT_FLOAT_EQ(swoop.getPlayerOffset().x, 2.0f);   // 4/s lateral
 
-	swoop.step(1.0f);
-	EXPECT_FLOAT_EQ(swoop.getPlayerOffset().x, 3.0f);   // tunnel edge
+	// It picks up speed: the first frame barely moves.
+	swoop.step(1.0f / 60.0f);
+	EXPECT_GT(swoop.getPlayerOffset().x, 1.0f);
+	EXPECT_LT(swoop.getPlayerOffset().x, 1.01f);
 
+	// Then it reaches MovementPerSec sideways, and the tunnel's wall.
+	for (int i = 0; i < 30; ++i)
+		swoop.step(1.0f / 60.0f);
+	EXPECT_NEAR(swoop.getLateralSpeed(), 6.0f, 0.05f);
+	for (int i = 0; i < 30; ++i)
+		swoop.step(1.0f / 60.0f);
+	EXPECT_FLOAT_EQ(swoop.getPlayerOffset().x, 3.0f);
+
+	// Let go, and it slows to a halt.
+	swoop.setInput(MinigameInput());
+	for (int i = 0; i < 120; ++i)
+		swoop.step(1.0f / 60.0f);
+	EXPECT_NEAR(swoop.getLateralSpeed(), 0.0f, 0.01f);
+
+	// Long frames stay stable. (The input eases in over the frame it
+	// changed in, so it takes a second one.)
 	input.right = false;
 	input.left = true;
 	swoop.setInput(input);
-	swoop.step(1.0f);
-	EXPECT_FLOAT_EQ(swoop.getPlayerOffset().x, -1.0f);
-
-	// No input: no sideways drift.
-	swoop.setInput(MinigameInput());
-	swoop.step(1.0f);
-	EXPECT_FLOAT_EQ(swoop.getPlayerOffset().x, -1.0f);
+	swoop.step(2.0f);
+	EXPECT_LT(swoop.getLateralSpeed(), -1.0f);
+	swoop.step(2.0f);
+	EXPECT_NEAR(swoop.getLateralSpeed(), -6.0f, 0.05f);
+	EXPECT_FLOAT_EQ(swoop.getPlayerOffset().x, -3.0f);
 
 	// Scripts move the walls; the player is pushed back inside.
 	swoop.setTunnelNeg(glm::vec3(-0.5f, 0.0f, 0.0f));
@@ -423,6 +500,29 @@ GTEST_TEST(SwoopMinigame, steeringStaysInTheTunnel) {
 	swoop.setTunnelInfinite(glm::vec3(1.0f, 0.0f, 0.0f));
 	swoop.setPlayerOffset(glm::vec3(-10.0f, swoop.getPlayerOffset().y, 0.0f));
 	EXPECT_FLOAT_EQ(swoop.getPlayerOffset().x, -10.0f);
+}
+
+GTEST_TEST(SwoopMinigame, trackAnimationEvents) {
+	MinigameDesc desc = makeSwoopRace();
+	desc.player.scripts[kMinigameScriptOnAnimEvent] = "p_animevent";
+
+	SwoopMinigame &swoop = SwoopMinigame::get();
+	RecordingHost host;
+	swoop.start(desc, {});
+	swoop.setHost(&host);
+
+	Common::UString seen;
+	host.behaviours["p_animevent"] = [&](MinigameObject &) { seen = swoop.getLastEvent(); };
+
+	EXPECT_FALSE(swoop.onAnimEvent(*swoop.getPlayer(), "snd_footstep", "track01"));
+	EXPECT_EQ(host.count("p_animevent"), 0U);
+
+	EXPECT_TRUE(swoop.onAnimEvent(*swoop.getPlayer(), "Custom_Boost", "track01"));
+	EXPECT_EQ(host.count("p_animevent"), 1U);
+	EXPECT_STREQ(seen.c_str(), "Boost");
+	EXPECT_STREQ(swoop.getLastEventModelName().c_str(), "track01");
+
+	swoop.setHost(nullptr);
 }
 
 GTEST_TEST(SwoopMinigame, obstacleHitFiresOncePerContact) {

@@ -184,6 +184,10 @@ public:
 	                   float length = 0.0f,
 	                   float speed = 1.0f);
 
+	/** Change the speed of the playing animation, without restarting it;
+	 *  0 holds it where it is. */
+	void setAnimationSpeed(float speed);
+
 	/** The names of this model's own animations, in file order. */
 	const std::vector<Common::UString> &getAnimationNames() const;
 	/** The length of an animation in seconds, or 0 if there's no such animation. */

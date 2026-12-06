@@ -215,15 +215,16 @@ const char *getMinigameScriptLabel(MinigameScript script) {
 MinigameFollowerDesc MinigameDesc::parseFollower(const Aurora::GFF3Struct &gff) {
 	MinigameFollowerDesc follower;
 
-	follower.accelSecs     = readFloat(gff, "Accel_Secs");
+	// As CSWMiniPlayer::Load (KotOR.js MiniGamePlayerSerializer).
+	follower.accelSecs     = readFloat(gff, "Accel_Secs", -1.0f);
 	follower.bumpDamage    = readInt  (gff, "Bump_Damage");
 	follower.camera        = readString(gff, "Camera");
 	follower.cameraRotate  = readInt  (gff, "CameraRotate") != 0;
 	follower.hitPoints     = readInt  (gff, "Hit_Points");
 	follower.maxHitPoints  = readInt  (gff, "Max_HPs");
 	follower.invincePeriod = readFloat(gff, "Invince_Period");
-	follower.maxSpeed      = readFloat(gff, "Maximum_Speed");
-	follower.minSpeed      = readFloat(gff, "Minimum_Speed");
+	follower.maxSpeed      = readFloat(gff, "Maximum_Speed", 100.0f);
+	follower.minSpeed      = readFloat(gff, "Minimum_Speed", -1.0f);
 	follower.numLoops      = readInt  (gff, "Num_Loops");
 	follower.sphereRadius  = readFloat(gff, "Sphere_Radius");
 	follower.track         = readString(gff, "Track");
@@ -280,8 +281,9 @@ MinigameDesc MinigameDesc::parse(const Aurora::GFF3Struct &gff) {
 	desc.doBumping       = readInt  (gff, "DoBumping") != 0;
 	desc.nearClip        = readFloat(gff, "Near_Clip");
 	desc.farClip         = readFloat(gff, "Far_Clip");
-	desc.lateralAccel    = readFloat(gff, "LateralAccel");
-	desc.movementPerSec  = readFloat(gff, "MovementPerSec");
+	// CSWMiniGame::Load's defaults (KotOR.js MiniGame).
+	desc.lateralAccel    = readFloat(gff, "LateralAccel", 60.0f);
+	desc.movementPerSec  = readFloat(gff, "MovementPerSec", (desc.type == kMinigameTypeTurret) ? 90.0f : 6.0f);
 	desc.music           = static_cast<uint32_t>(readInt(gff, "Music"));
 	desc.useInertia      = readInt(gff, { "UseInertia", "Uselnertia" }) != 0;
 

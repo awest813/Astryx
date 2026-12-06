@@ -101,8 +101,16 @@ new way:
 - **Minigames (swoop races, Ebon Hawk turret) are untested in play.** Areas
   with an ARE `MiniGame` struct now load the player/enemy/obstacle models on
   their LYT tracks; W/S/A/D (or arrows) steer, Space/Return/left mouse fire.
-  A swoop moves along +Y at the SWMG speed and sideways within the tunnel;
-  W runs the player's `OnAccelerate`, S `OnBrake`, fire `OnFire`. The turret
+  The swoop rides its track's `track` animation (else its first) at its
+  speed × 0.01, and steers within the tunnel in the track hook's frame,
+  as KotOR.js (from the original's `CSWMiniPlayer`): the speed starts at
+  100 and moves towards `Maximum_Speed` by (max − min) / `Accel_Secs` a
+  second; steering eases up to `MovementPerSec` (default 6) at
+  `LateralAccel` (default 60) and back down when let go. The track's
+  `custom_*` animation events run the player's `OnAnimEvent`
+  (`SWMG_GetLastEvent` is the rest of the name). In KotOR I, W and S
+  don't run `OnAccelerate`/`OnBrake` (KotOR II's gears do); fire runs
+  `OnFire`. The turret
   turns at 1 rad/s inside its tunnel (degrees) and fires its gun banks;
   enemies ride their track's first animation, fire when aiming at the
   player, and `OnTrackLoop` runs each time it loops. Assumptions to check:
@@ -110,10 +118,10 @@ new way:
   collisions are flat (X/Y only) — obstacles by their model's bounding box,
   enemies/triggers (the likely finish line) by `Sphere_Radius` (1.0 if 0);
   the camera is the `Camera` model's `camerahook`, else a chase camera;
-  `Start_Offset`/`Target_Offset`, `UseInertia`, `MovementPerSec`, gun
-  spread/inaccuracy, jumping, model animation events (`OnAnimEvent`,
-  `SWMG_GetLastEvent`) and the swoop HUD aren't used. The race ends only
-  when its scripts leave the module.
+  `Start_Offset` places the swoop. Not done: `Target_Offset`,
+  `UseInertia`'s track keys, bumping (`DoBumping`), gun
+  spread/inaccuracy, the follower models' own animation events, and the
+  swoop HUD. The race ends only when its scripts leave the module.
 - **Pazaak** follows KotOR.js' rules (a 40-card main deck that lasts the
   match, four side cards dealt from a ten-card side deck, bust checked at
   the end of the turn, auto-stand on 20 or nine cards, first to three sets,

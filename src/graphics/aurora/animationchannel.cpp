@@ -66,6 +66,12 @@ void AnimationChannel::playAnimation(const Common::UString &anim, bool restart, 
 	_manageMutex.unlock();
 }
 
+void AnimationChannel::setAnimationSpeed(float speed) {
+	_manageMutex.lock();
+	_animationSpeed = (speed > 0.0f) ? speed : 0.0f;
+	_manageMutex.unlock();
+}
+
 void AnimationChannel::playAnimationCount(const Common::UString &anim, bool restart, int32_t loopCount) {
 	Animation *animation = _model->getAnimation(anim);
 	if (!animation)
