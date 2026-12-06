@@ -106,8 +106,9 @@ new way:
   as KotOR.js (from the original's `CSWMiniPlayer`): the speed starts at
   100 and moves towards `Maximum_Speed` by (max − min) / `Accel_Secs` a
   second; steering eases up to `MovementPerSec` (default 6) at
-  `LateralAccel` (default 60) and back down when let go. The track's
-  `custom_*` animation events run the player's `OnAnimEvent`
+  `LateralAccel` (default 60) and back down when let go. The
+  `custom_*` animation events of its track and models run the player's
+  `OnAnimEvent`
   (`SWMG_GetLastEvent` is the rest of the name). In KotOR I, W and S
   don't run `OnAccelerate`/`OnBrake` (KotOR II's gears do); fire runs
   `OnFire`. The turret
@@ -120,8 +121,8 @@ new way:
   the camera is the `Camera` model's `camerahook`, else a chase camera;
   `Start_Offset` places the swoop. Not done: `Target_Offset`,
   `UseInertia`'s track keys, bumping (`DoBumping`), gun
-  spread/inaccuracy, the follower models' own animation events, and the
-  swoop HUD. The race ends only when its scripts leave the module.
+  spread/inaccuracy, enemies' animation events, and a swoop HUD (KotOR.js
+  has none either). The race ends only when its scripts leave the module.
 - **Pazaak** follows KotOR.js' rules (a 40-card main deck that lasts the
   match, four side cards dealt from a ten-card side deck, bust checked at
   the end of the turn, auto-stand on 20 or nine cards, first to three sets,

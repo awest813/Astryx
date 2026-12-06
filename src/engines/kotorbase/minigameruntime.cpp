@@ -284,6 +284,10 @@ void MinigameRuntime::loadFollower(FollowerModels &follower, const MinigameFollo
 		if (!partModel.model)
 			continue;
 
+		// The player's models' events run its OnAnimEvent too (KotOR.js).
+		if (isPlayer)
+			partModel.model->setAnimationEventsEnabled(true);
+
 		// KotOR.js hides a model that is the camera model.
 		if (!desc.camera.equalsIgnoreCase(part.model))
 			partModel.model->show();
@@ -398,14 +402,23 @@ void MinigameRuntime::update(float dt) {
 		if (_minigame.isActive())
 			_minigame.onTrackLoop(*follower);
 
-	// The swoop track's animation events.
-	if (_player.track && _player.object) {
-		std::vector<Graphics::Aurora::Model::FiredAnimationEvent> events;
-		_player.track->takeAnimationEvents(events);
+	// The animation events of the swoop's track and the player's models.
+	if (_player.object) {
+		std::vector<Graphics::Aurora::Model *> sources;
+		if (_player.track)
+			sources.push_back(_player.track.get());
+		for (PartModel &part : _player.parts)
+			if (part.model)
+				sources.push_back(part.model.get());
 
-		for (const Graphics::Aurora::Model::FiredAnimationEvent &event : events)
-			if (_minigame.isActive())
-				_minigame.onAnimEvent(*_player.object, event.name, _player.track->getName());
+		for (Graphics::Aurora::Model *source : sources) {
+			std::vector<Graphics::Aurora::Model::FiredAnimationEvent> events;
+			source->takeAnimationEvents(events);
+
+			for (const Graphics::Aurora::Model::FiredAnimationEvent &event : events)
+				if (_minigame.isActive())
+					_minigame.onAnimEvent(*_player.object, event.name, source->getName());
+		}
 	}
 
 	// Enemies fire when the player is in their sights.
