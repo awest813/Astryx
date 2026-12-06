@@ -34,10 +34,10 @@ Compared against KotOR.js `master` as of 2026-12-05. Paths below are in
 All four items found on 2026-12-05 are applied, and so are the four
 things they left out (journal quest XP, the death fade, the Pazaak cards,
 the HUD icons), and the summary's sounds, effect and scripts, and the
-Pazaak tutorial (`PazaakTutorialDriver.ts`), and the Status Summary
-option (`statussummary` in the config). What's left is the Feedback
-menu that sets it: its options sit in a list box of check boxes, which
-our list box can't hold yet.
+Pazaak tutorial (`PazaakTutorialDriver.ts`), and the Feedback menu
+(`MenuFeedback.ts`) with its Status Summary and Tutorial Popups options.
+Its other options (subtitles, the mini map, floating numbers, ...) are
+saved but not yet acted on.
 
 ## Checked and not taken
 

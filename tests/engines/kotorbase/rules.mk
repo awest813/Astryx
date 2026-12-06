@@ -257,3 +257,13 @@ check_PROGRAMS += tests/engines/kotorbase/test_pazaaktutorial
 tests_engines_kotorbase_test_pazaaktutorial_SOURCES = tests/engines/kotorbase/pazaaktutorial.cpp
 tests_engines_kotorbase_test_pazaaktutorial_LDADD = $(kotorbase_LIBS)
 tests_engines_kotorbase_test_pazaaktutorial_CXXFLAGS = $(test_CXXFLAGS)
+
+check_PROGRAMS += tests/engines/kotorbase/test_feedbackoptions
+tests_engines_kotorbase_test_feedbackoptions_SOURCES = tests/engines/kotorbase/feedbackoptions.cpp
+tests_engines_kotorbase_test_feedbackoptions_LDADD = $(kotorbase_LIBS)
+tests_engines_kotorbase_test_feedbackoptions_CXXFLAGS = $(test_CXXFLAGS)
+
+check_PROGRAMS += tests/engines/kotorbase/test_checkboxitem
+tests_engines_kotorbase_test_checkboxitem_SOURCES = tests/engines/kotorbase/checkboxitem.cpp
+tests_engines_kotorbase_test_checkboxitem_LDADD = $(kotorbase_LIBS)
+tests_engines_kotorbase_test_checkboxitem_CXXFLAGS = $(test_CXXFLAGS)

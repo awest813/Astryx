@@ -45,6 +45,8 @@
 #include "src/engines/aurora/resources.h"
 #include "src/engines/aurora/model.h"
 
+#include "src/engines/kotorbase/feedbackoptions.h"
+
 #include "src/engines/kotor/kotor.h"
 #include "src/engines/kotor/version.h"
 #include "src/engines/kotor/modelloader.h"
@@ -457,7 +459,7 @@ void KotOREngine::initConfig() {
 
 	// Feedback
 
-	ConfigMan.setBool(Common::kConfigRealmDefault, "statussummary", true);
+	KotORBase::registerFeedbackDefaults();
 
 	// Auto-pause
 

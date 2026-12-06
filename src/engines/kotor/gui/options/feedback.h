@@ -25,19 +25,37 @@
 #ifndef ENGINES_KOTOR_GUI_OPTIONS_FEEDBACK_H
 #define ENGINES_KOTOR_GUI_OPTIONS_FEEDBACK_H
 
+#include "src/engines/kotorbase/feedbackoptions.h"
+
 #include "src/engines/kotorbase/gui/gui.h"
 
 namespace Engines {
 
 namespace KotOR {
 
+/** The feedback options (optfeedback): a check box list, each option's
+ *  description shown while it's hovered. Changes are kept on Back. */
 class OptionsFeedbackMenu : public KotORBase::GUI {
 public:
 	OptionsFeedbackMenu(::Engines::Console *console = 0);
 	~OptionsFeedbackMenu();
 
+	void show() override;
+
 protected:
-	void callbackActive(Widget &widget);
+	void callbackActive(Widget &widget) override;
+	void callbackRun() override;
+
+private:
+	bool _enabled[KotORBase::kFeedbackOptionCount] {};
+	int _description { -1 }; ///< The option whose description shows.
+
+	void readConfig();
+	void setDefault();
+	void adoptChanges();
+
+	void displayOptions();
+	void showDescription(int option);
 };
 
 } // End of namespace KotOR

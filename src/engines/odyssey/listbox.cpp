@@ -126,6 +126,26 @@ const Common::UString &WidgetListBox::getItem(int index) const {
 	return _items[index];
 }
 
+void WidgetListBox::setItem(int index, const Common::UString &contents) {
+	if ((index < 0) || (static_cast<size_t>(index) >= _items.size()))
+		throw Common::Exception("WidgetListBox::setItem(): index out of bounds");
+
+	_items[index] = contents;
+}
+
+int WidgetListBox::getHoveredIndex() const {
+	for (size_t i = 0; i < _itemWidgets.size(); ++i) {
+		const int index = _startIndex + static_cast<int>(i);
+		if (index >= static_cast<int>(_items.size()))
+			break;
+
+		if (_itemWidgets[i]->isVisible() && _itemWidgets[i]->isHovered())
+			return index;
+	}
+
+	return -1;
+}
+
 void WidgetListBox::removeAllItems() {
 	_startIndex = 0;
 	_items.clear();
@@ -181,7 +201,8 @@ void WidgetListBox::refreshItemWidgets() {
 
 				if (_adjustHeight) {
 					float textHeight = itemWidget->getTextHeight(contents);
-					if (totalHeight + textHeight > getHeight())
+					// The first item always shows, even taller than the list.
+					if ((totalHeight > 0.0f) && (totalHeight + textHeight > getHeight()))
 						heightExceeded = true;
 					else {
 						float iX, iY, iZ;
@@ -214,7 +235,7 @@ void WidgetListBox::refreshItemWidgets() {
 		}
 	}
 
-	if (_hideScrollbar) {
+	if (_hideScrollbar && _scrollbar) {
 		if (_numVisibleItems < (int)_items.size()) {
 			_scrollbar->setInvisible(false);
 			if (isVisible())

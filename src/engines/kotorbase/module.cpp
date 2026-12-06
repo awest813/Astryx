@@ -70,6 +70,7 @@
 #include "src/engines/aurora/console.h"
 #include "src/engines/aurora/flycamera.h"
 
+#include "src/engines/kotorbase/feedbackoptions.h"
 #include "src/engines/kotorbase/creature.h"
 #include "src/engines/kotorbase/effect.h"
 #include "src/engines/kotorbase/item.h"
@@ -3710,7 +3711,9 @@ void Module::setCinematicCamera(uint32_t cameraID, float cameraAngle, const Comm
 }
 
 void Module::requestTutorialWindow(int index) {
-	if (!_tutorialWindowsEnabled || index < 0)
+	// Feedback's Tutorial Popups option turns them off; unseen, they can still
+	// show once it's back on.
+	if (!_tutorialWindowsEnabled || index < 0 || !isFeedbackEnabled(kFeedbackTutorialPopups))
 		return;
 
 	// Each tutorial is shown only once per game (globals are saved; the flag

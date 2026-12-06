@@ -81,6 +81,10 @@ public:
 	void addItem(const Common::UString &contents);
 	/** Get an item from the list box by index. */
 	const Common::UString &getItem(int index) const;
+	/** Replace an item's contents; refreshItemWidgets() shows it. */
+	void setItem(int index, const Common::UString &contents);
+	/** The index of the item under the cursor, -1 if none. */
+	int getHoveredIndex() const;
 	/** Remove all items from the list box. */
 	void removeAllItems();
 	/** Check if the list box is empty. */

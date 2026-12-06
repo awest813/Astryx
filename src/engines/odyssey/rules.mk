@@ -25,6 +25,7 @@ src_engines_odyssey_libodyssey_la_SOURCES =
 src_engines_odyssey_libodyssey_la_SOURCES += \
     src/engines/odyssey/button.h \
     src/engines/odyssey/checkbox.h \
+    src/engines/odyssey/checkboxitem.h \
     src/engines/odyssey/widget.h \
     src/engines/odyssey/label.h \
     src/engines/odyssey/listbox.h \
@@ -38,6 +39,7 @@ src_engines_odyssey_libodyssey_la_SOURCES += \
 src_engines_odyssey_libodyssey_la_SOURCES += \
     src/engines/odyssey/button.cpp \
     src/engines/odyssey/checkbox.cpp \
+    src/engines/odyssey/checkboxitem.cpp \
     src/engines/odyssey/widget.cpp \
     src/engines/odyssey/label.cpp \
     src/engines/odyssey/listbox.cpp \

@@ -284,11 +284,19 @@ new way:
   lights its HUD icon (`LBL_CASH`, `LBL_JOURNAL`, `LBL_PLOTXP`,
   `LBL_STEALTHXP`, `LBL_LIGHTSHIFT`, `LBL_DARKSHIFT`, `LBL_ITEMRCVD`,
   `LBL_ITEMLOST`) for 10 s, with one `gui_quest` sound; their fill pulses
-  between full and 0.4 alpha, 0.75 s each way. The config option
-  `statussummary=false` (Feedback's Status Summary in KotOR.js) turns the
-  panel off: the sounds, the effect, the icons and the scripts stay. The
-  Feedback menu itself (`optfeedback`'s check box list) isn't built yet.
-  (KotOR.js has a level-up sound but never plays it.)
+  between full and 0.4 alpha, 0.75 s each way. Feedback's Status Summary
+  option turns the panel off: the sounds, the effect, the icons and the
+  scripts stay (as KotOR.js). (KotOR.js has a level-up sound but never
+  plays it.)
+- **Feedback options** (`optfeedback`, as KotOR.js' `MenuFeedback`): the
+  nine options are a check box list (`LB_OPTIONS`; TLK labels 42279 to
+  49115), the hovered one's description in `LB_DESC`; Default restores
+  KotOR.js' defaults, Back keeps the changes in the config
+  (`statussummary`, `tutorialpopups`, `subtitles`, ...). Honoured so far:
+  Status Summary, and Tutorial Popups (off, `ShowTutorialWindow` shows
+  nothing, and doesn't mark the window seen). The others are only saved.
+  The rows' check box textures are read from the list's proto item as
+  for a check box; unchecked against retail's `optfeedback`.
 - **Conversation quests and plot XP**: DLG lines' `Quest`/`QuestEntry`
   were read but never applied, so conversations didn't update the
   journal; spoken lines and picked replies now do. Lines with a

@@ -26,7 +26,6 @@
 
 #include "src/common/strutil.h"
 #include "src/common/error.h"
-#include "src/common/configman.h"
 
 #include "src/engines/kotor/module.h"
 #include "src/engines/kotor/game.h"
@@ -38,6 +37,8 @@
 #include "src/aurora/2dareg.h"
 #include "src/aurora/2dafile.h"
 #include "src/aurora/talkman.h"
+
+#include "src/engines/kotorbase/feedbackoptions.h"
 #include "src/engines/kotor/gui/saveload.h"
 #include "src/engines/kotor/gui/dialogs/confirm.h"
 #include "src/engines/kotor/gui/dialog.h"
@@ -284,7 +285,7 @@ void Module::showStatusSummary() {
 
 	// Feedback's Status Summary option: off, only the sounds, the effect
 	// and the HUD icons tell (as KotOR.js).
-	if (!ConfigMan.getBool("statussummary", true))
+	if (!KotORBase::isFeedbackEnabled(KotORBase::kFeedbackStatusSummary))
 		return;
 
 	_partyLeaderController.clearUserInput();
