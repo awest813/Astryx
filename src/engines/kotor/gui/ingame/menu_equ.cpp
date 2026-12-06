@@ -32,6 +32,7 @@
 
 #include "src/engines/kotorbase/item.h"
 #include "src/engines/kotorbase/creature.h"
+#include "src/engines/kotorbase/feedbackoptions.h"
 #include "src/engines/kotorbase/module.h"
 #include "src/engines/kotorbase/area.h"
 #include "src/engines/kotorbase/itemupgrades.h"
@@ -98,9 +99,25 @@ void MenuEquipment::update() {
 	if (selected != _selectedItem) {
 		_selectedItem = selected;
 		updateDescription();
+		updateCantEquip();
 	}
 
 	MenuBase::update();
+}
+
+void MenuEquipment::updateCantEquip() {
+	Odyssey::WidgetLabel *cantEquip = getLabel("LBL_CANTEQUIP");
+	if (!cantEquip)
+		return;
+
+	const bool shown = _slotFixated && (_selectedItem > 0) &&
+	                   (static_cast<size_t>(_selectedItem) <= _usableItems.size()) && !_usableItems[_selectedItem - 1];
+
+	cantEquip->setInvisible(!shown);
+	if (!shown)
+		cantEquip->hide();
+	else if (isVisible())
+		cantEquip->show();
 }
 
 void MenuEquipment::updateDescription() {
@@ -173,6 +190,10 @@ void MenuEquipment::callbackActive(Widget &widget) {
 			if (selectedIndex < 0 || selectedIndex > static_cast<int>(_visibleItems.size()))
 				return; // Nothing (valid) selected; row 0 is "none" and unequips.
 			Common::UString itemTag = selectedIndex > 0 ? _visibleItems[selectedIndex - 1] : "";
+
+			// Not without the proficiencies (as KotOR.js' CanEquipItem).
+			if ((selectedIndex > 0) && !_usableItems[selectedIndex - 1])
+				return;
 
 			KotORBase::Creature *pc = _module->getPC();
 			KotORBase::Creature *partyLeader = _module->getPartyLeader();
@@ -254,6 +275,10 @@ void MenuEquipment::fillEquipableItemsList() {
 	lbItems->addItem("None|inone|1");
 
 	_visibleItems.clear();
+	_usableItems.clear();
+
+	KotORBase::Creature *user = _module->getPartyLeader();
+	const bool hideUnusable = KotORBase::isFeedbackEnabled(KotORBase::kFeedbackHideUnequippable);
 
 	for (const auto &i : inv.getItems()) {
 		try {
@@ -268,12 +293,18 @@ void MenuEquipment::fillEquipableItemsList() {
 					continue;
 			}
 
+			// Feedback's Hide Unequippable option
+			const bool usable = !user || user->canEquip(item);
+			if (!usable && hideUnusable)
+				continue;
+
 			lbItems->addItem(Common::String::format("%s|%s|%u",
 			                                         item.getName().c_str(),
 			                                         item.getIcon().c_str(),
 			                                         i.second.count));
 
 			_visibleItems.push_back(i.second.tag);
+			_usableItems.push_back(usable);
 		} catch (Common::Exception &e) {
 			e.add("Failed to load item \"%s\"", i.second.tag.c_str());
 			Common::printException(e, "WARNING: ");
@@ -490,6 +521,8 @@ void MenuEquipment::fixateOnSlot(bool fixate) {
 	}
 
 	lbItems->refreshItemWidgets();
+
+	updateCantEquip();
 }
 
 void MenuEquipment::show() {

@@ -76,6 +76,10 @@ private:
 
 	std::unique_ptr<Minimap> _minimap;
 	Odyssey::WidgetLabel *_minimapPointer { nullptr };
+	bool _minimapShown { true }; ///< Feedback's Mini Map option, as last applied.
+
+	/** Show or hide the mini map with Feedback's Mini Map option. */
+	void updateMinimapShown();
 	Common::UString _combatModeMessage;
 
 	void update(int width, int height);

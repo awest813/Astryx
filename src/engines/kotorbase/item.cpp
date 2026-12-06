@@ -128,6 +128,13 @@ void Item::load(const Aurora::GFF3Struct &gff) {
 	_dieToRoll = twoDA.getInt("dietoroll");
 	_acBonus = twoDA.getInt("ACBonus");
 
+	for (int i = 0; i < 5; i++) {
+		const Common::UString column = Common::String::format("reqfeat%d", i);
+		_requiredFeats.push_back(twoDA.empty(column) ? -1 : twoDA.getInt(column));
+	}
+	_droidOrHuman = twoDA.empty("droidorhuman") ? 0 : twoDA.getInt("droidorhuman");
+	_denySubrace  = twoDA.empty("denysubrace")  ? 0 : twoDA.getInt("denysubrace");
+
 	// Model, body and texture variations
 	_modelVariation = gff.getSint("ModelVariation");
 	_bodyVariation = gff.getSint("BodyVariation");
@@ -147,6 +154,7 @@ void Item::load(const Aurora::GFF3Struct &gff) {
 		prop.param1 = (*it)->getUint("Param1");
 		prop.param1Value = (*it)->getUint("Param1Value");
 		prop.costValue = (*it)->getUint("CostValue", 0);
+		prop.useable = (*it)->getUint("Useable", 1) != 0;
 		_properties.push_back(prop);
 	}
 }
@@ -188,6 +196,24 @@ int Item::getACBonus() const {
 
 int Item::getBaseItem() const {
 	return _baseItem;
+}
+
+ItemRequirements Item::getRequirements() const {
+	ItemRequirements requirements;
+	requirements.equipableSlots = _equipableSlotsMask;
+	requirements.requiredFeats  = _requiredFeats;
+	requirements.droidOrHuman   = _droidOrHuman;
+	requirements.denySubrace    = _denySubrace;
+
+	for (const ItemPropertyData &prop : _properties) {
+		ItemUseProperty use;
+		use.type    = prop.type;
+		use.subtype = prop.subtype;
+		use.useable = prop.useable;
+		requirements.properties.push_back(use);
+	}
+
+	return requirements;
 }
 
 // baseitems.2da: the credits row and its itemtype (as KotOR.js identifies them).

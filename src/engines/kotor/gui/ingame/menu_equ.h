@@ -65,10 +65,14 @@ private:
 
 	std::vector<Common::UString> _visibleItems;
 
+	std::vector<bool> _usableItems; ///< Can the party leader equip each?
+
 	void fillEquipedItems();
 	Common::UString getEquipedItemIcon(KotORBase::InventorySlot slot) const;
 	void fillEquipableItemsList();
 	void updateDescription();
+	/** Show LBL_CANTEQUIP for an item the party leader can't equip. */
+	void updateCantEquip();
 	KotORBase::InventorySlot getSlotByWidgetTag(const Common::UString &tag) const;
 	Odyssey::WidgetButton *getSlotButton(KotORBase::InventorySlot slot);
 	Common::UString getSlotName(KotORBase::InventorySlot slot) const;

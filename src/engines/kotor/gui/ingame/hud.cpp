@@ -33,6 +33,7 @@
 #include "src/engines/odyssey/progressbar.h"
 
 #include "src/engines/kotor/game.h"
+#include "src/engines/kotorbase/feedbackoptions.h"
 #include "src/engines/kotorbase/module.h"
 #include "src/engines/kotorbase/area.h"
 #include "src/engines/kotorbase/creature.h"
@@ -204,6 +205,7 @@ HUD::HUD(KotORBase::Module &module, Engines::Console *console) :
 
 void HUD::reset() {
 	_minimapPointer = nullptr;
+	_minimapShown = true; // A reloaded HUD shows its map again.
 	_combatModeMessage.clear();
 	KotORBase::HUD::reset();
 }
@@ -268,6 +270,9 @@ void HUD::setPosition(float x, float y) {
 }
 
 void HUD::setRotation(float angle) {
+	if (!_minimap || !_minimapPointer)
+		return;
+
 	switch (_minimap->getNorthAxis()) {
 		case 0:
 			_minimapPointer->setRotation(angle);
@@ -469,6 +474,28 @@ void HUD::update(float dt) {
 	updatePartyVitals();
 	updateLevelUpIndicators();
 	updateCombatModeMessage();
+	updateMinimapShown();
+}
+
+void HUD::updateMinimapShown() {
+	const bool shown = KotORBase::isFeedbackEnabled(KotORBase::kFeedbackMiniMap);
+	if (shown == _minimapShown)
+		return;
+
+	_minimapShown = shown;
+
+	static const char * const kMinimapWidgets[] = { "LBL_MAPVIEW", "LBL_MAPBORDER", "LBL_ARROW" };
+	for (const char *tag : kMinimapWidgets) {
+		Widget *widget = getWidget(tag);
+		if (!widget)
+			continue;
+
+		widget->setInvisible(!shown);
+		if (!shown)
+			widget->hide();
+		else if (isVisible())
+			widget->show();
+	}
 }
 
 void HUD::update(int width, int height) {

@@ -479,14 +479,19 @@ enum EffectType {
 	kEffectModifier = 10 ///< A KotOR effect kept active for its duration (AC, attack, ability, shield...).
 };
 
-/** Item property types (rows in itempropdef.2da — matches Aurora engine IDs). */
+/** Item property types: KotOR I's itempropdef.2da rows, as KotOR.js'
+ *  ModuleItemProperty and nwscript.nss' ITEM_PROPERTY_* have them. */
 enum ItemPropertyType {
 	kItemPropertyAbilityBonus     =  0,
 	kItemPropertyACBonus          =  1,
-	kItemPropertyCastSpell        =  6,
-	kItemPropertyEnhancementBonus =  7,
-	kItemPropertyDamageBonus      = 15,
-	kItemPropertyAttackBonus      = 58
+	kItemPropertyEnhancementBonus =  5,
+	kItemPropertyCastSpell        = 10, ///< "Activate Item".
+	kItemPropertyDamageBonus      = 11,
+	kItemPropertyAttackBonus      = 38,
+	kItemPropertyUseLimitAlign    = 43,
+	kItemPropertyUseLimitClass    = 44,
+	kItemPropertyUseLimitRace     = 45,
+	kItemPropertyUseLimitFeat     = 57
 };
 
 /** World-space map note marker for minimap rendering. */

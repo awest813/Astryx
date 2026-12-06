@@ -31,6 +31,7 @@
 #include "src/graphics/aurora/types.h"
 
 #include "src/engines/kotorbase/types.h"
+#include "src/engines/kotorbase/itemusability.h"
 
 #include "src/engines/kotorbase/object.h"
 
@@ -69,6 +70,9 @@ public:
 	int getDamageBonus() const;
 	int getAttackBonus() const;
 	int getBaseItem() const;
+
+	/** Who can equip it: proficiencies and use limits. */
+	ItemRequirements getRequirements() const;
 	int getModelVariation() const { return _modelVariation; }
 	/** Credits lying around as an item: taken into the party, they become gold. */
 	bool isCredits() const;
@@ -121,6 +125,7 @@ private:
 		int param1 { 0 };
 		int param1Value { 0 };
 		int costValue { 0 };
+		bool useable { true };
 
 		/** The bonus a property gives: its cost table value (iprp_bonuscost rows are
 		 *  the bonus itself), or Param1Value for properties that store it there. */
@@ -149,6 +154,10 @@ private:
 	int _upgradeACBonus { 0 };
 
 	std::vector<ItemPropertyData> _properties;
+
+	std::vector<int> _requiredFeats; ///< baseitems.2da reqfeat0-4.
+	int _droidOrHuman { 0 };
+	int _denySubrace { 0 };
 	std::unique_ptr<Graphics::Aurora::Model> _model;
 
 	int getPropertyBonusSum(int propertyType) const;

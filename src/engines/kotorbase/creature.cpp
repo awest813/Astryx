@@ -59,6 +59,7 @@
 #include "src/engines/kotorbase/creature.h"
 #include "src/engines/kotorbase/effect.h"
 #include "src/engines/kotorbase/item.h"
+#include "src/engines/kotorbase/itemusability.h"
 #include "src/engines/kotorbase/objectcontainer.h"
 #include "src/engines/kotorbase/situated.h"
 #include "src/engines/kotorbase/perception.h"
@@ -240,6 +241,18 @@ int Creature::getLevelByPosition(int position) const {
 
 Class Creature::getClassByPosition(int position) const {
 	return _info.getClassByPosition(position);
+}
+
+bool Creature::canEquip(const Item &item) const {
+	ItemUser user;
+	user.hasFeat = [this](uint32_t feat) { return hasFeat(feat); };
+	for (int i = 0; i < _info.getNumClasses(); ++i)
+		user.classes.push_back(_info.getClassByPosition(i));
+	user.race     = _race;
+	user.subrace  = _subRace;
+	user.goodEvil = getAlignment();
+
+	return canEquipItem(item.getRequirements(), user);
 }
 
 Race Creature::getRace() const {

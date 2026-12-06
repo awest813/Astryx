@@ -40,6 +40,7 @@
 #include "src/engines/odyssey/scrollbar.h"
 
 #include "src/engines/kotorbase/creature.h"
+#include "src/engines/kotorbase/feedbackoptions.h"
 #include "src/engines/kotorbase/inventory.h"
 #include "src/engines/kotorbase/module.h"
 #include "src/aurora/nwscript/objectman.h"
@@ -334,7 +335,9 @@ void DialogGUI::refresh() {
 	playParticipantAnimations(*curEntry);
 	armAutoAdvance(*curEntry, replies);
 
-	setMessage(text);
+	// Feedback's Subtitles option
+	const bool voiced = (_voice && SoundMan.isValidChannel(*_voice)) || (_sound && SoundMan.isValidChannel(*_sound));
+	setMessage(showsSpeakerLine(isFeedbackEnabled(kFeedbackSubtitles), voiced) ? text : Common::UString());
 	_replyIds.clear();
 	Odyssey::WidgetListBox *lbReplies = getListBox("LB_REPLIES");
 	lbReplies->removeAllItems();

@@ -267,3 +267,8 @@ check_PROGRAMS += tests/engines/kotorbase/test_checkboxitem
 tests_engines_kotorbase_test_checkboxitem_SOURCES = tests/engines/kotorbase/checkboxitem.cpp
 tests_engines_kotorbase_test_checkboxitem_LDADD = $(kotorbase_LIBS)
 tests_engines_kotorbase_test_checkboxitem_CXXFLAGS = $(test_CXXFLAGS)
+
+check_PROGRAMS += tests/engines/kotorbase/test_itemusability
+tests_engines_kotorbase_test_itemusability_SOURCES = tests/engines/kotorbase/itemusability.cpp
+tests_engines_kotorbase_test_itemusability_LDADD = $(kotorbase_LIBS)
+tests_engines_kotorbase_test_itemusability_CXXFLAGS = $(test_CXXFLAGS)

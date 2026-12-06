@@ -66,6 +66,11 @@ const std::vector<FeedbackOption> &getFeedbackOptions();
 bool isFeedbackEnabled(FeedbackOptionID id);
 void setFeedbackEnabled(FeedbackOptionID id, bool enabled);
 
+/** Is the speaker's line written out in a conversation? With Subtitles off,
+ *  not if it's heard. (KotOR.js hides every line; an unvoiced one stays
+ *  here, or there'd be nothing to read.) */
+bool showsSpeakerLine(bool subtitles, bool voiced);
+
 /** Register the defaults in the config's default realm. */
 void registerFeedbackDefaults();
 

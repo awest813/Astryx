@@ -55,6 +55,13 @@ TEST(KotORFeedbackOptions, AsKotORJS) {
 	EXPECT_FALSE(options[kFeedbackSmallFonts].defaultOn);
 }
 
+TEST(KotORFeedbackOptions, SubtitlesHideOnlyHeardLines) {
+	EXPECT_TRUE(showsSpeakerLine(true, true));
+	EXPECT_TRUE(showsSpeakerLine(true, false));
+	EXPECT_FALSE(showsSpeakerLine(false, true));
+	EXPECT_TRUE(showsSpeakerLine(false, false));
+}
+
 TEST(KotORFeedbackOptions, DefaultsThenConfig) {
 	EXPECT_TRUE(isFeedbackEnabled(kFeedbackStatusSummary));
 	EXPECT_FALSE(isFeedbackEnabled(kFeedbackHideInGameGUI));

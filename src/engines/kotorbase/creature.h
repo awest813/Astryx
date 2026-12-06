@@ -129,6 +129,8 @@ public:
 	/** Build a save snapshot including live HP and force points. */
 	CreatureInfo buildSavedState() const;
 	bool hasFeat(uint32_t feat) const;
+	/** Has the creature the proficiencies and meets the use limits to equip it? */
+	bool canEquip(const Item &item) const;
 
 	/** Is the creature a player character? */
 	bool isPC() const;

@@ -35,9 +35,10 @@ All four items found on 2026-12-05 are applied, and so are the four
 things they left out (journal quest XP, the death fade, the Pazaak cards,
 the HUD icons), and the summary's sounds, effect and scripts, and the
 Pazaak tutorial (`PazaakTutorialDriver.ts`), and the Feedback menu
-(`MenuFeedback.ts`) with its Status Summary and Tutorial Popups options.
-Its other options (subtitles, the mini map, floating numbers, ...) are
-saved but not yet acted on.
+(`MenuFeedback.ts`): Status Summary, Tutorial Popups, Subtitles, Mini Map
+and Hide Unequippable act, with the proficiency and use limit checks of
+`action-menu-usable-pure.ts`. Its `ModuleItemProperty` table also showed
+our item property types were the wrong rows; they're fixed.
 
 ## Checked and not taken
 

@@ -69,6 +69,10 @@ void setFeedbackEnabled(FeedbackOptionID id, bool enabled) {
 		ConfigMan.setBool(option->configKey, enabled, true);
 }
 
+bool showsSpeakerLine(bool subtitles, bool voiced) {
+	return subtitles || !voiced;
+}
+
 void registerFeedbackDefaults() {
 	for (const FeedbackOption &option : getFeedbackOptions())
 		ConfigMan.setBool(Common::kConfigRealmDefault, option.configKey, option.defaultOn);

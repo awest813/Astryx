@@ -292,9 +292,25 @@ new way:
   nine options are a check box list (`LB_OPTIONS`; TLK labels 42279 to
   49115), the hovered one's description in `LB_DESC`; Default restores
   KotOR.js' defaults, Back keeps the changes in the config
-  (`statussummary`, `tutorialpopups`, `subtitles`, ...). Honoured so far:
-  Status Summary, and Tutorial Popups (off, `ShowTutorialWindow` shows
-  nothing, and doesn't mark the window seen). The others are only saved.
+  (`statussummary`, `tutorialpopups`, `subtitles`, ...). Honoured:
+  Status Summary; Tutorial Popups (off, `ShowTutorialWindow` shows
+  nothing, and doesn't mark the window seen); Subtitles (off, a voiced
+  speaker's line isn't written out; KotOR.js hides every line, but an
+  unvoiced one would leave nothing to read); Mini Map (`LBL_MAPVIEW`,
+  `LBL_MAPBORDER`, `LBL_ARROW`); Hide Unequippable (the equip screen
+  leaves out what the party leader can't equip). Floating Numbers, Hide
+  In-Game GUI, Small Fonts and Tooltips are only saved.
+- **Who can equip what** (as KotOR.js' `CanEquipItem`): `baseitems.2da`
+  `reqfeat0`-`reqfeat4` (Proficiency All, feat 93, lifts them), its
+  `droidorhuman` and `denysubrace`, and the item's use limitation
+  properties (alignment, class, race, feat). The equip screen shows
+  `LBL_CANTEQUIP` for such an item and won't equip it. Not checked: the
+  minimum level and weapon size; scripts' `ActionEquipItem` isn't
+  limited.
+- **Item property types** are now KotOR I's `itempropdef.2da` rows
+  (enhancement 5, activate item 10, damage 11, attack 38), as KotOR.js
+  and `nwscript.nss`; they were 7, 6, 15 and 58, which pointed at other
+  rows (58 is the droid repair kit).
   The rows' check box textures are read from the list's proto item as
   for a check box; unchecked against retail's `optfeedback`.
 - **Conversation quests and plot XP**: DLG lines' `Quest`/`QuestEntry`
