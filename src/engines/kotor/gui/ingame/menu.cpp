@@ -88,6 +88,12 @@ Menu::Menu(KotORBase::Module &module, Console *console) :
 	_menuSave = std::make_unique<SaveLoadMenu>(module, console, kSaveLoadMenuTypeSave, true);
 }
 
+Menu::~Menu() {
+	if (_currentMenu && _currentMenu->menu)
+		removeChild(_currentMenu->menu.get());
+	_currentMenu = nullptr;
+}
+
 void Menu::setReturnStrref(uint32_t id) {
 	dynamic_cast<MenuMap &>(*_menu[kMenuTypeMap].menu.get()).setReturnStrref(id);
 }

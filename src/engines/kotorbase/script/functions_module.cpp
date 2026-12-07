@@ -498,7 +498,8 @@ void Functions::endGame(Aurora::NWScript::FunctionContext &ctx) {
 }
 
 void Functions::showGalaxyMap(Aurora::NWScript::FunctionContext &ctx) {
-	(void)ctx;
+	if (!ctx.getParams().empty())
+		_game->getModule().setSelectedPlanet(ctx.getParams()[0].getInt());
 	_game->getModule().showGalaxyMap();
 }
 

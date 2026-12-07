@@ -421,6 +421,14 @@ public:
 	void setActiveSubScreenID(int id) { _activeSubScreenID = id; }
 	int getActiveSubScreenID() const { return _activeSubScreenID; }
 
+	/** Allow script-forced ShowLevelUpGUI (e.g. Dantooine AddMultiClass). */
+	void setForceNextLevelUp(bool force) { _forceNextLevelUp = force; }
+	bool consumeForceNextLevelUp() {
+		const bool forced = _forceNextLevelUp;
+		_forceNextLevelUp = false;
+		return forced;
+	}
+
 	/** Record or query SetItemNonEquippable state (persisted via globals). */
 	void setItemNonEquippable(const Common::UString &tag, bool nonEquippable) {
 		if (!tag.empty())
@@ -805,6 +813,7 @@ protected:
 	int _savedPartyLeaderIndex { 0 };
 	bool _hasSavedPartyState { false };
 	int _activeSubScreenID { 0 };
+	bool _forceNextLevelUp { false };
 	bool _playerInputEnabled { true };
 	bool _cutsceneMode { false };
 	int _userDefinedEventNumber { 0 };

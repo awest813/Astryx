@@ -57,6 +57,7 @@
 #include "src/engines/kotor/script/functions.h"
 #include "src/engines/kotor/gui/chargen/chargeninfo.h"
 #include "src/engines/kotor/gui/ingame/menu.h"
+#include "src/engines/kotor/gui/ingame/galaxymap.h"
 #include "src/engines/kotor/gui/ingame/levelup.h"
 #include "src/engines/kotor/gui/ingame/store.h"
 
@@ -183,12 +184,34 @@ void Game::run() {
 			const struct { const char *mod; const char *file; } kTarisShots[] = {
 				{ "tar_m02ab", "08_taris_upper_city.bmp" },
 				{ "tar_m03aa", "09_taris_lower_city.bmp" },
-				{ "tar_m04aa", "10_taris_undercity.bmp" }
+				{ "tar_m04aa", "10_taris_undercity.bmp" },
+				{ "tar_m08aa", "11_taris_daviks_estate.bmp" },
+				{ "ebo_m12aa", "12_ebon_hawk.bmp" },
+				{ "danm13",    "13_dantooine_enclave.bmp" },
+				{ "danm14aa",  "14_dantooine_courtyard.bmp" },
+				{ "danm15",    "15_dantooine_ruins.bmp" }
 			};
 			for (const auto &shot : kTarisShots) {
 				_module->load(shot.mod);
 				pumpFrames(55, true);
 				snap(shot.file, true);
+				if (std::string(shot.mod) == "ebo_m12aa") {
+					_module->setPlanetAvailable(3, true);
+					_module->setPlanetSelectable(3, true);
+					_module->setPlanetAvailable(4, true);
+					_module->setPlanetSelectable(4, true);
+					_module->setPlanetAvailable(5, true);
+					_module->setPlanetSelectable(5, true);
+					_module->setPlanetAvailable(6, true);
+					_module->setPlanetSelectable(6, true);
+					_module->setPlanetAvailable(7, true);
+					_module->setPlanetSelectable(7, true);
+					_module->setSelectedPlanet(3);
+					GalaxyMapMenu gmap(*_module, _console);
+					gmap.show();
+					snap("12b_ebon_hawk_galaxymap.bmp", false);
+					gmap.hide();
+				}
 			}
 
 			_module->leave();
@@ -304,7 +327,9 @@ void Game::showLevelUpGUI(KotORBase::Creature *target) {
 	if (!creature)
 		return;
 
-	if (!KotORBase::canLevelUp(*creature)) {
+	Module *mod = static_cast<Module *>(_module.get());
+	const bool forced = mod && mod->consumeForceNextLevelUp();
+	if (!forced && !KotORBase::canLevelUp(*creature)) {
 		status("ShowLevelUpGUI: insufficient XP (%d / %d required)",
 		       creature->getCurrentXP(), KotORBase::levelUpThreshold(creature->getHitDice()));
 		return;

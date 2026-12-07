@@ -218,6 +218,7 @@ int getDialogAnimationRow(int number) {
 		{ 127,  38 }, // Activate
 		{ 148, 249 }, // Ready
 		{ 149,   6 }, // Pause
+		{ 150,  72 }, // Choked
 		{ 154, 370 }, // Talk_Injured
 		{ 155, 371 }, // Listen_Injured
 		{ 403, 462 }, { 404, 463 }, { 405, 464 }, { 406, 465 }, { 407, 466 }, { 408, 467 },

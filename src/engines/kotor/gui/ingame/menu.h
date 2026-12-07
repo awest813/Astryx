@@ -49,6 +49,7 @@ namespace KotOR {
 class Menu : public KotORBase::GUI {
 public:
 	Menu(KotORBase::Module &module, ::Engines::Console *console = 0);
+	~Menu() override;
 
 	/** Set the return string ref. */
 	void setReturnStrref(uint32_t);

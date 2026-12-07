@@ -124,6 +124,12 @@ void GalaxyMapMenu::fillPlanets() {
 			firstSelectable = index;
 	}
 
+	// Hide unused Xbox Live DLC planet placeholders (LBL_Live01..05).
+	for (int live = 1; live <= 5; ++live) {
+		if (Odyssey::WidgetButton *liveBtn = getButton(Common::String::format("LBL_Live%02d", live)))
+			liveBtn->hide();
+	}
+
 	const int current = _module.getSelectedPlanet();
 	if (current >= 0 && _module.getPlanetAvailable(current) && _module.getPlanetSelectable(current))
 		selectPlanet(current);

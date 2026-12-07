@@ -93,12 +93,14 @@ void Minimap::worldToMapPixels(float worldX, float worldY, float &mapX, float &m
 
 	switch (_northAxis) {
 		case 0:
+		case 1:
 			scaleY = (_mapPt1Y - _mapPt2Y) / (_worldPt1Y - _worldPt2Y);
 			scaleX = (_mapPt1X - _mapPt2X) / (_worldPt1X - _worldPt2X);
 			relX = (worldX - _worldPt1X) * scaleX + _mapPt1X;
 			relY = (worldY - _worldPt1Y) * scaleY + _mapPt1Y;
 			break;
 
+		case 2:
 		case 3:
 			scaleX = (_mapPt1Y - _mapPt2Y) / (_worldPt1X - _worldPt2X);
 			scaleY = (_mapPt1X - _mapPt2X) / (_worldPt1Y - _worldPt2Y);
@@ -148,6 +150,7 @@ void Minimap::setPosition(float x, float y) {
 	float scaleX, scaleY, relX, relY;
 	switch (_northAxis) {
 		case 0:
+		case 1:
 			scaleY = (_mapPt1Y - _mapPt2Y) / (_worldPt1Y - _worldPt2Y);
 			scaleX = (_mapPt1X - _mapPt2X) / (_worldPt1X - _worldPt2X);
 			relX = (x - _worldPt1X) * scaleX + _mapPt1X;
@@ -155,6 +158,7 @@ void Minimap::setPosition(float x, float y) {
 			transformation = glm::translate(transformation, glm::vec3(-(relX * 435) + 60, -(256 - relY * 256) + 60, 0));
 			break;
 
+		case 2:
 		case 3:
 			scaleX = (_mapPt1Y - _mapPt2Y) / (_worldPt1X - _worldPt2X);
 			scaleY = (_mapPt1X - _mapPt2X) / (_worldPt1Y - _worldPt2Y);

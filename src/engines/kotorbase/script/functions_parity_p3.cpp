@@ -281,6 +281,8 @@ void Functions::addMultiClass(Aurora::NWScript::FunctionContext &ctx) {
 	const int maxFP = creature->computeMaxForcePoints();
 	creature->setMaxForcePoints(maxFP);
 	creature->setForcePoints(maxFP);
+	// Dantooine k_pdan_makejedi follows AddMultiClass with ShowLevelUpGUI().
+	_game->getModule().setForceNextLevelUp(true);
 }
 
 void Functions::actionEquipMostEffectiveArmor(Aurora::NWScript::FunctionContext &ctx) {

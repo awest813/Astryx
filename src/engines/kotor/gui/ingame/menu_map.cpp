@@ -22,6 +22,8 @@
  *  The ingame map menu.
  */
 
+#include "external/glm/gtc/matrix_transform.hpp"
+
 #include "src/aurora/resman.h"
 #include "src/aurora/talkman.h"
 
@@ -50,7 +52,18 @@ MenuMap::MenuMap(::Engines::Console *console) : KotORBase::GUI(console) {
 	load("map");
 }
 
-MenuMap::~MenuMap() = default;
+MenuMap::~MenuMap() {
+	GfxMan.lockFrame();
+	Odyssey::WidgetLabel *mapView = getLabel("LBL_Map");
+	if (!mapView)
+		mapView = getLabel("LBL_MAPVIEW");
+	if (!mapView)
+		mapView = getLabel("LBL_MAPAREA");
+	if (mapView)
+		mapView->setSubScene(nullptr);
+	_areaMap.reset();
+	GfxMan.unlockFrame();
+}
 
 void MenuMap::setModule(KotORBase::Module *module) {
 	_module = module;
@@ -114,16 +127,12 @@ void MenuMap::refreshAreaMap() {
 
 	GfxMan.lockFrame();
 
+	mapView->setSubScene(nullptr);
 	_areaMap = std::make_unique<Minimap>(_module->getMinimapMapId(), area->getNorthAxis(),
 	                                     mapPt1X, mapPt1Y, mapPt2X, mapPt2Y,
 	                                     worldPt1X, worldPt1Y, worldPt2X, worldPt2Y);
+	_areaMap->setProjectionMatrix(glm::ortho(0.0f, 435.0f, 0.0f, 256.0f, -1.0f, 1.0f));
 	_areaMap->setMapExplored(area->getMapExplored());
-
-	if (KotORBase::Creature *leader = _module->getPartyLeader()) {
-		float x, y, z;
-		leader->getPosition(x, y, z);
-		_areaMap->setPosition(x, y);
-	}
 
 	std::vector<MinimapMapPin> pins;
 	for (const auto &pin : _module->getMapPins())

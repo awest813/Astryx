@@ -235,6 +235,9 @@ void Widget::setSubScene(Graphics::Aurora::SubSceneQuad *subscene) {
 		_quad->getPosition(x, y, z);
 		_subScene->setDistance(z - 0.000001);
 	}
+
+	if (isVisible())
+		_subScene->show();
 }
 
 float Widget::getBorderDimension() const {
