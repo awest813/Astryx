@@ -605,11 +605,12 @@ void DialogGUI::playParticipantAnimations(const Aurora::DLGFile::Line &entry) {
 			continue;
 		}
 
-		// Numbers from 10000 are looping conversation animations with their
-		// own numbering; the others are animations.2da rows and play once.
-		const bool looping = animation.animation >= 10000;
-		const int row = looping ? getDialogAnimationRow(static_cast<int>(animation.animation))
-		                        : static_cast<int>(animation.animation);
+		// Numbers from 10000 are dialoganimations.2da entries (some looping,
+		// some fire-and-forget); the others are animations.2da rows and play once.
+		const bool isDialogAnim = animation.animation >= 10000;
+		const bool looping = isDialogAnim && isDialogAnimationLooping(static_cast<int>(animation.animation));
+		const int row = isDialogAnim ? getDialogAnimationRow(static_cast<int>(animation.animation))
+		                             : static_cast<int>(animation.animation);
 		if (row < 0) {
 			debugC(Common::kDebugEngineLogic, 1, "Unknown DLG animation %u", animation.animation);
 			continue;

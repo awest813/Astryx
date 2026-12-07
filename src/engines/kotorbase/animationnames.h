@@ -54,6 +54,9 @@ Common::UString getScriptAnimationName(int animation, int weapon, bool simple);
  *  CutsceneManager.getDialogAnimation maps them; -1 for an unknown number. */
 int getDialogAnimationRow(int number);
 
+/** Is this DLG participant animation (>= 10000) looping (true) or fire-and-forget (false)? */
+bool isDialogAnimationLooping(int number);
+
 /** Is this script ANIMATION_* constant a fire-and-forget (play once) one? */
 bool isFireAndForgetScriptAnimation(int animation);
 

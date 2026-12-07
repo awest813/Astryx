@@ -208,7 +208,10 @@ void MenuInventory::updateActionButtons() {
 	if (hasSelection) {
 		try {
 			const KotORBase::Item item(_visibleItems[_selectedIndex]);
-			canEquip = KotORBase::isEquipableItem(item);
+			KotORBase::Creature *leader = _module->getPartyLeader();
+			const bool blocked = _module->isItemNonEquippable(_visibleItems[_selectedIndex]) ||
+			                     _module->isItemNonEquippable(item.getTag());
+			canEquip = !blocked && KotORBase::isEquipableItem(item) && (!leader || leader->canEquip(item));
 			canUse = KotORBase::isUsableConsumable(item) || canEquip;
 		} catch (...) {
 		}

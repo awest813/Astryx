@@ -407,6 +407,14 @@ ItemActionResult equipInventoryItem(Creature &target, Creature &inventoryOwner, 
 
 	try {
 		Item item(tag);
+		if (module && (module->isItemNonEquippable(tag) || module->isItemNonEquippable(item.getTag()))) {
+			result.message = "This item cannot be equipped right now.";
+			return result;
+		}
+		if (!target.canEquip(item)) {
+			result.message = "Cannot equip this item (missing proficiency or requirement).";
+			return result;
+		}
 		const InventorySlot slot = findEquipSlot(item, target);
 		if (slot == kInventorySlotInvalid) {
 			result.message = "This item cannot be equipped.";

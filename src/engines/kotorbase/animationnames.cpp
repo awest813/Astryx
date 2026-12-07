@@ -195,11 +195,35 @@ Common::UString getAnimationRowName(int row, const char *fallback) {
 
 int getDialogAnimationRow(int number) {
 	static const std::pair<int, int> kDialogAnimations[] = {
-		{  30,  18 }, {  35,  24 }, {  38,  25 }, {  39,  27 }, {  40,  26 }, {  41,  29 },
-		{  42,  28 }, { 121,  44 }, { 127,  38 }, { 403, 462 }, { 404, 463 }, { 405, 464 },
-		{ 406, 465 }, { 407, 466 }, { 408, 467 }, { 409, 468 }, { 410, 469 }, { 411, 470 },
-		{ 412, 471 }, { 413, 472 }, { 424, 316 }, { 425, 317 }, { 426, 318 }, { 427, 319 },
-		{ 428, 320 }, { 499, 557 }, { 500, 558 }, { 501, 559 }, { 502, 560 }, { 503, 561 },
+		{  28,  33 }, // Taunt
+		{  29,  31 }, // Greeting
+		{  30,  18 }, // Listen
+		{  33,  23 }, // Worship (kneel)
+		{  34,  16 }, // Salute
+		{  35,  19 }, // Bow
+		{  38,  25 }, // Talk_Normal
+		{  39,  27 }, // Talk_Pleading
+		{  40,  26 }, // Talk_Forceful
+		{  41,  29 }, // Talk_Laughing
+		{  42,  28 }, // Talk_Sad
+		{  44,  17 }, // Victory
+		{  55,  12 }, // Scratch_Head
+		{  58,  15 }, // Drunk
+		{  70,  37 }, // Inject
+		{ 120,  32 }, // Flirt
+		{ 121,  44 }, // Use_Computer_LP
+		{ 124,  74 }, // Horror
+		{ 125,  43 }, // Use_Computer
+		{ 126,  68 }, // Persuade
+		{ 127,  38 }, // Activate
+		{ 148, 249 }, // Ready
+		{ 149,   6 }, // Pause
+		{ 154, 370 }, // Talk_Injured
+		{ 155, 371 }, // Listen_Injured
+		{ 403, 462 }, { 404, 463 }, { 405, 464 }, { 406, 465 }, { 407, 466 }, { 408, 467 },
+		{ 409, 468 }, { 410, 469 }, { 411, 470 }, { 412, 471 }, { 413, 472 },
+		{ 424, 316 }, { 425, 317 }, { 426, 318 }, { 427, 319 }, { 428, 320 },
+		{ 499, 557 }, { 500, 558 }, { 501, 559 }, { 502, 560 }, { 503, 561 },
 		{ 504, 562 }, { 507, 565 }, { 508, 566 }
 	};
 
@@ -208,6 +232,26 @@ int getDialogAnimationRow(int number) {
 			return animation.second;
 
 	return -1;
+}
+
+bool isDialogAnimationLooping(int number) {
+	// Retail dialoganimations.2da fireforget=1 entries play once instead of looping.
+	switch (number - 10000) {
+		case 28:  // Taunt
+		case 29:  // Greeting
+		case 33:  // Worship
+		case 34:  // Salute
+		case 35:  // Bow
+		case 44:  // Victory
+		case 55:  // Scratch_Head
+		case 70:  // Inject
+		case 125: // Use_Computer
+		case 126: // Persuade
+		case 127: // Activate
+			return false;
+		default:
+			return number >= 10000;
+	}
 }
 
 Common::UString getScriptAnimationName(int animation, int weapon, bool simple) {

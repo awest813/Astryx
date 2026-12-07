@@ -836,6 +836,20 @@ void Creature::equipItem(Common::UString tag, InventorySlot slot, CreatureInfo &
 	if (!tag.empty() && addItemToEquipment(tag, slot)) {
 		invOwner.removeInventoryItem(tag);
 		_info.equipItem(tag, slot);
+
+		// Equipping a two-handed weapon (staff/double-blade, rifle, heavy) clears the off-hand slot.
+		if (slot == kInventorySlotRightWeapon && _info.isInventorySlotEquipped(kInventorySlotLeftWeapon)) {
+			Item *equippedRight = getEquipedItem(kInventorySlotRightWeapon);
+			const WeaponWield wield = equippedRight ? equippedRight->getWeaponWield() : kWeaponWieldBaton;
+			if (wield == kWeaponWieldStaff || wield == kWeaponWieldRifle || wield == kWeaponWieldHeavy) {
+				Common::UString offhand = _info.getEquippedItem(kInventorySlotLeftWeapon);
+				_info.unequipInventorySlot(kInventorySlotLeftWeapon);
+				invOwner.addInventoryItem(offhand);
+				_equipment.erase(kInventorySlotLeftWeapon);
+				if (updateModel)
+					attachWeaponModel(kInventorySlotLeftWeapon);
+			}
+		}
 	}
 	if (!updateModel)
 		return;
