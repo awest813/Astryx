@@ -108,7 +108,7 @@ void Functions::actionOpenDoor(Aurora::NWScript::FunctionContext &ctx) {
 		warning("Functions::actionOpenDoor(): object is not a door");
 		return;
 	}
-	door->open(0);
+	door->open(ObjectContainer::toObject(ctx.getCaller()));
 }
 
 void Functions::actionCloseDoor(Aurora::NWScript::FunctionContext &ctx) {
@@ -118,7 +118,7 @@ void Functions::actionCloseDoor(Aurora::NWScript::FunctionContext &ctx) {
 		warning("Functions::actionCloseDoor(): object is not a door");
 		return;
 	}
-	door->close(0);
+	door->close(ObjectContainer::toObject(ctx.getCaller()));
 }
 
 void Functions::actionMoveToObject(Aurora::NWScript::FunctionContext &ctx) {

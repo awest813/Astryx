@@ -1473,7 +1473,19 @@ void Functions::clearAllEffects(Aurora::NWScript::FunctionContext &ctx) {
 }
 
 void Functions::getLastHostileTarget(Aurora::NWScript::FunctionContext &ctx) {
-	ctx.getReturn() = (Aurora::NWScript::Object *)nullptr;
+	// GetLastHostileTarget(object oAttacker=OBJECT_SELF) → object
+	Creature *creature = ObjectContainer::toCreature(getParamObject(ctx, 0));
+	if (!creature)
+		creature = ObjectContainer::toCreature(ctx.getCaller());
+
+	Object *target = nullptr;
+	if (creature) {
+		target = creature->getAttemptedAttackTarget();
+		if (!target)
+			target = creature->getLastHostileActor();
+	}
+
+	ctx.getReturn() = static_cast<Aurora::NWScript::Object *>(target);
 }
 
 void Functions::getLastAttackAction(Aurora::NWScript::FunctionContext &ctx) {

@@ -103,6 +103,10 @@ void Menu::setReturnEnabled(bool enabled) {
 void Menu::showMenu(MenuType type) {
 	assert((type >= 0) && (type < kMenuTypeMAX));
 
+	// Retail SUBSCREEN_ID_*: 1=Equip, 2=Inventory, 3=Character, 4=Abilities,
+	// 5=Messages, 6=Journal, 7=Map, 8=Options.
+	_module.setActiveSubScreenID(static_cast<int>(type) + 1);
+
 	KotORBase::MenuBase *menuBase = dynamic_cast<KotORBase::MenuBase *>(_menu[type].menu.get());
 	if (menuBase)
 		menuBase->update();
@@ -160,6 +164,11 @@ void Menu::showMenu(const Common::UString &tag) {
 	MenuType menuType = getMenuTypeByButtonTag(tag);
 	if (menuType != kMenuTypeMAX)
 		showMenu(menuType);
+}
+
+void Menu::hide() {
+	_module.setActiveSubScreenID(0);
+	KotORBase::GUI::hide();
 }
 
 void Menu::callbackActive(Widget &widget) {

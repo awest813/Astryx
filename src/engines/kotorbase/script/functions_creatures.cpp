@@ -1009,9 +1009,28 @@ void Functions::touchAttackRanged(Aurora::NWScript::FunctionContext &ctx) {
 void Functions::getItemStackSize(Aurora::NWScript::FunctionContext &ctx) {
 	// GetItemStackSize(object oItem) → int
 	Item *item = ObjectContainer::toItem(getParamObject(ctx, 0));
-	// Stack size is stored on the item (all KotOR items default to 1 unless
-	// they are stackable — grenades, medpacs, etc.).
-	ctx.getReturn() = item ? item->getStackSize() : 0;
+	if (!item) {
+		ctx.getReturn() = 0;
+		return;
+	}
+
+	const Common::UString &tmpl = item->getTemplateResRef();
+	if (!tmpl.empty()) {
+		if (Area *area = _game->getModule().getCurrentArea()) {
+			for (Creature *c : area->getCreatures()) {
+				if (!c)
+					continue;
+				if (c->findInventoryItemByTag(item->getTag()) == item ||
+				    c->findInventoryItemByTag(tmpl) == item) {
+					const int count = _game->getModule().getInventoryOf(*c).countItems(tmpl);
+					ctx.getReturn() = (count > 0) ? count : item->getStackSize();
+					return;
+				}
+			}
+		}
+	}
+
+	ctx.getReturn() = item->getStackSize();
 }
 
 void Functions::setItemStackSize(Aurora::NWScript::FunctionContext &ctx) {
@@ -1488,7 +1507,9 @@ void Functions::aurPostString(Aurora::NWScript::FunctionContext &ctx) {
 
 
 void Functions::getLastItemEquipped(Aurora::NWScript::FunctionContext &ctx) { ctx.getReturn() = (Aurora::NWScript::Object *)nullptr; }
-void Functions::getSubScreenID(Aurora::NWScript::FunctionContext &ctx) { ctx.getReturn() = 0; }
+void Functions::getSubScreenID(Aurora::NWScript::FunctionContext &ctx) {
+	ctx.getReturn() = _game->getModule().getActiveSubScreenID();
+}
 void Functions::getCasterLevel(Aurora::NWScript::FunctionContext &ctx) {
 	Creature *caster = ObjectContainer::toCreature(ctx.getCaller());
 	if (!caster)

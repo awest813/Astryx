@@ -417,6 +417,10 @@ public:
 
 	// Galaxy map
 
+	/** Active in-game sub-screen ID (GetSubScreenID: 1=Equip..8=Options, 0=none). */
+	void setActiveSubScreenID(int id) { _activeSubScreenID = id; }
+	int getActiveSubScreenID() const { return _activeSubScreenID; }
+
 	/** Record or query SetItemNonEquippable state (persisted via globals). */
 	void setItemNonEquippable(const Common::UString &tag, bool nonEquippable) {
 		if (!tag.empty())
@@ -800,6 +804,7 @@ protected:
 	std::map<int, Common::UString> _savedAvailableNPCs;
 	int _savedPartyLeaderIndex { 0 };
 	bool _hasSavedPartyState { false };
+	int _activeSubScreenID { 0 };
 	bool _playerInputEnabled { true };
 	bool _cutsceneMode { false };
 	int _userDefinedEventNumber { 0 };

@@ -163,6 +163,19 @@ void DialogGUI::callbackKeyInput(const Events::Key &key,
 			case Events::kKeyDown:
 				getListBox("LB_REPLIES")->selectNextItem();
 				break;
+			case Events::kKeyReturn:
+			case Events::kKeyKPEnter: {
+				int selected = getListBox("LB_REPLIES")->getSelectedIndex();
+				if (selected < 0)
+					selected = 0;
+				pickReply(selected);
+				break;
+			}
+			case Events::kKeySpace: {
+				if (_replyIds.size() == 1 && (!_dlg || _dlg->isSkippable() || !_autoAdvance))
+					pickReply(0);
+				break;
+			}
 			case Events::kKey1:
 			case Events::kKey2:
 			case Events::kKey3:
@@ -352,7 +365,10 @@ void DialogGUI::refresh() {
 	playSounds();
 
 	const std::vector<const Aurora::DLGFile::Line *> replies = _dlg->getCurrentReplies();
-	if (replies.empty() && !_pickedReply) {
+	const bool isTimedOrCutscene = (_dlg && _dlg->isAnimatedCut()) ||
+		curEntry->cameraAnimation != 0 ||
+		(curEntry->delay != Aurora::DLGFile::kInvalidLine && curEntry->delay > 0);
+	if (replies.empty() && !_pickedReply && !isTimedOrCutscene) {
 		// A single reply-less line is a one-liner (a bark): show it over the
 		// speaker's head and end at once, still running EndConversation.
 		Common::UString bark = curEntry->text.getString();

@@ -59,6 +59,7 @@ public:
 
 	bool isMenuImplemented(const Common::UString& tag);
 	void showMenu(const Common::UString &tag);
+	void hide() override;
 
 private:
 	enum MenuType {
