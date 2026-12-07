@@ -411,6 +411,21 @@ private:
 	/** Visual effects played at places in the area. */
 	std::unique_ptr<WorldVisualEffects> _worldVisualEffects;
 
+	// Atmospheric distance fog (ARE SunFog*)
+	bool  _fogEnabled { false };
+	float _fogNear { 25.0f };
+	float _fogFar { 500.0f };
+	float _fogColor[3] { 0.0f, 0.0f, 0.0f };
+
+	// Procedural waving grass (ARE Grass_*)
+	Common::UString _grassTexName;
+	float _grassDensity { 0.0f };
+	float _grassQuadSize { 0.0f };
+	float _grassProb[4] { 0.25f, 0.25f, 0.25f, 0.25f };
+	std::unique_ptr<Graphics::Renderable> _grassField;
+
+	void buildGrassField();
+
 	// Loading helpers
 
 	void clear();

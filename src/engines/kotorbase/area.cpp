@@ -44,9 +44,12 @@
 #include "src/aurora/nwscript/objectman.h"
 
 #include "src/graphics/graphics.h"
+#include "src/graphics/camera.h"
 #include "src/graphics/renderable.h"
 
 #include "src/graphics/aurora/cursorman.h"
+#include "src/graphics/aurora/textureman.h"
+#include "src/graphics/aurora/texturehandle.h"
 
 #include "src/sound/sound.h"
 
@@ -85,6 +88,98 @@ namespace KotORBase {
 
 /** The event number k_ai_master handles as a party member's heartbeat (KOTOR_HENCH_EVENT_ON_HEARTBEAT). */
 static const int kHenchmanHeartbeatEvent = 2001;
+
+namespace {
+
+/** Procedural waving grass field built from walkmesh Grass faces and ARE Grass_* settings. */
+class AreaGrass : public Graphics::Renderable {
+public:
+	struct Tuft {
+		float x, y, z;
+		float size;
+		float cosA, sinA;
+		float u0, v0, u1, v1;
+		float phase;
+	};
+
+	AreaGrass(const Common::UString &textureName, std::vector<Tuft> &&tufts) :
+			Graphics::Renderable(Graphics::kRenderableTypeObject),
+			_tufts(std::move(tufts)) {
+		try {
+			_texture = TextureMan.get(textureName);
+		} catch (...) {
+			_texture.clear();
+		}
+	}
+
+	~AreaGrass() {
+		hide();
+	}
+
+	void calculateDistance() override {
+		_distance = 0.0f;
+	}
+
+	void render(Graphics::RenderPass pass) override {
+		if (pass != Graphics::kRenderPassOpaque || _texture.empty() || _tufts.empty())
+			return;
+
+		const float *cam = CameraMan.getPosition();
+		const float cx = cam[0];
+		const float cy = cam[1];
+		const float t = static_cast<float>(EventMan.getTimestamp()) * 0.0018f;
+		static const float kMaxDistSq = 60.0f * 60.0f;
+
+		glDisable(GL_CULL_FACE);
+		glEnable(GL_ALPHA_TEST);
+		glAlphaFunc(GL_GREATER, 0.45f);
+		glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+
+		TextureMan.activeTexture(0);
+		TextureMan.set(_texture, Graphics::Aurora::TextureManager::kModeDiffuse);
+
+		glBegin(GL_QUADS);
+		for (const Tuft &g : _tufts) {
+			const float dx = g.x - cx;
+			const float dy = g.y - cy;
+			if (dx * dx + dy * dy > kMaxDistSq)
+				continue;
+
+			const float hw = g.size * 0.5f;
+			const float h  = g.size * 0.85f;
+			const float sway = std::sin(t + g.phase) * (g.size * 0.14f);
+			const float sx = sway * 0.8f;
+			const float sy = sway * 0.6f;
+
+			// Quad 1 along (cosA, sinA)
+			const float ax = g.cosA * hw;
+			const float ay = g.sinA * hw;
+			glTexCoord2f(g.u0, g.v0); glVertex3f(g.x - ax,      g.y - ay,      g.z - 0.03f);
+			glTexCoord2f(g.u1, g.v0); glVertex3f(g.x + ax,      g.y + ay,      g.z - 0.03f);
+			glTexCoord2f(g.u1, g.v1); glVertex3f(g.x + ax + sx, g.y + ay + sy, g.z + h);
+			glTexCoord2f(g.u0, g.v1); glVertex3f(g.x - ax + sx, g.y - ay + sy, g.z + h);
+
+			// Quad 2 perpendicular (-sinA, cosA)
+			const float bx = -g.sinA * hw;
+			const float by =  g.cosA * hw;
+			glTexCoord2f(g.u0, g.v0); glVertex3f(g.x - bx,      g.y - by,      g.z - 0.03f);
+			glTexCoord2f(g.u1, g.v0); glVertex3f(g.x + bx,      g.y + by,      g.z - 0.03f);
+			glTexCoord2f(g.u1, g.v1); glVertex3f(g.x + bx + sx, g.y + by + sy, g.z + h);
+			glTexCoord2f(g.u0, g.v1); glVertex3f(g.x - bx + sx, g.y - by + sy, g.z + h);
+		}
+		glEnd();
+
+		TextureMan.set();
+		glAlphaFunc(GL_GREATER, 0.0f);
+		glEnable(GL_CULL_FACE);
+	}
+
+private:
+	Graphics::Aurora::TextureHandle _texture;
+	std::vector<Tuft> _tufts;
+};
+
+} // End of anonymous namespace
 
 Area::Area(Module &module, const Common::UString &resRef) :
 		Object(kObjectTypeArea),
@@ -459,6 +554,8 @@ void Area::clear() {
 
 	_objects.clear();
 	_creatures.clear();
+	_grassField.reset();
+	GfxMan.resetFog();
 	_rooms.clear();
 	_triggers.clear();
 	_placedMines.clear();
@@ -723,6 +820,14 @@ void Area::show() {
 	_pathfinding->showWalkmesh(!_walkmeshInvisible);
 	_localPathfinding->showWalkmesh(!_walkmeshInvisible);
 
+	if (_grassField)
+		_grassField->show();
+
+	if (_fogEnabled)
+		GfxMan.setFog(true, _fogNear, _fogFar, _fogColor[0], _fogColor[1], _fogColor[2]);
+	else
+		GfxMan.resetFog();
+
 	GfxMan.unlockFrame();
 
 	// Play music and sound
@@ -755,6 +860,11 @@ void Area::hide() {
 	// Hide walkmesh
 	_pathfinding->showWalkmesh(false);
 	_localPathfinding->showWalkmesh(false);
+
+	if (_grassField)
+		_grassField->hide();
+
+	GfxMan.resetFog();
 
 	GfxMan.unlockFrame();
 
@@ -814,8 +924,113 @@ void Area::loadARE(const Aurora::GFF3Struct &are) {
 	// Camera style
 	loadCameraStyle(are.getUint("CameraStyle"));
 
+	// Atmospheric distance fog
+	_fogEnabled = are.getBool("SunFogOn", false);
+	_fogNear    = static_cast<float>(are.getDouble("SunFogNear", 25.0));
+	_fogFar     = static_cast<float>(are.getDouble("SunFogFar", 500.0));
+	const uint32_t fogHex = are.getUint("SunFogColor", 0);
+	_fogColor[0] = static_cast<float>((fogHex >> 16) & 0xFF) / 255.0f;
+	_fogColor[1] = static_cast<float>((fogHex >>  8) & 0xFF) / 255.0f;
+	_fogColor[2] = static_cast<float>((fogHex      ) & 0xFF) / 255.0f;
+
+	// Procedural grass settings
+	_grassTexName  = are.getString("Grass_TexName");
+	_grassDensity  = static_cast<float>(are.getDouble("Grass_Density", 0.0));
+	_grassQuadSize = static_cast<float>(are.getDouble("Grass_QuadSize", 0.0));
+	_grassProb[0]  = static_cast<float>(are.getDouble("Grass_Prob_UL", 0.25));
+	_grassProb[1]  = static_cast<float>(are.getDouble("Grass_Prob_UR", 0.25));
+	_grassProb[2]  = static_cast<float>(are.getDouble("Grass_Prob_LL", 0.25));
+	_grassProb[3]  = static_cast<float>(are.getDouble("Grass_Prob_LR", 0.25));
+	buildGrassField();
+
 	// Scripts
 	readScripts(are);
+}
+
+void Area::buildGrassField() {
+	_grassField.reset();
+	if (_grassTexName.empty() || _grassDensity <= 0.0f || _grassQuadSize <= 0.0f || !_pathfinding)
+		return;
+
+	// Collect surface material IDs flagged with Grass == 1 in surfacemat.2da.
+	std::set<uint32_t> grassSurfaces;
+	try {
+		const Aurora::TwoDAFile &sm = TwoDAReg.get2DA("surfacemat");
+		for (size_t i = 0; i < sm.getRowCount(); ++i) {
+			if (sm.getRow(i).getInt("grass") != 0)
+				grassSurfaces.insert(static_cast<uint32_t>(i));
+		}
+	} catch (...) {
+	}
+	if (grassSurfaces.empty())
+		grassSurfaces.insert(9); // Retail KotOR I Grass surface ID.
+
+	const float probSum = MAX(_grassProb[0] + _grassProb[1] + _grassProb[2] + _grassProb[3], 0.001f);
+	const float pUL = _grassProb[0] / probSum;
+	const float pUR = pUL + _grassProb[1] / probSum;
+	const float pLL = pUR + _grassProb[2] / probSum;
+
+	std::vector<AreaGrass::Tuft> tufts;
+	static const size_t kMaxTufts = 16000;
+	const uint32_t faceCount = _pathfinding->getFacesCount();
+	uint32_t seed = 0x5A17D29BU;
+	auto nextRand = [&seed]() -> float {
+		seed = seed * 1664525U + 1013904223U;
+		return static_cast<float>((seed >> 8) & 0xFFFFU) / 65535.0f;
+	};
+
+	std::vector<glm::vec3> verts;
+	for (uint32_t f = 0; f < faceCount && tufts.size() < kMaxTufts; ++f) {
+		if (grassSurfaces.find(_pathfinding->getFaceProperty(f)) == grassSurfaces.end())
+			continue;
+
+		verts.clear();
+		_pathfinding->getFaceVertices(f, verts, false);
+		if (verts.size() < 3)
+			continue;
+
+		const glm::vec3 &v0 = verts[0];
+		const glm::vec3 &v1 = verts[1];
+		const glm::vec3 &v2 = verts[2];
+		const float area = 0.5f * glm::length(glm::cross(v1 - v0, v2 - v0));
+		if (area < 0.05f)
+			continue;
+
+		const int count = CLIP<int>(static_cast<int>(area * _grassDensity * 0.22f), 1, 24);
+		for (int i = 0; i < count && tufts.size() < kMaxTufts; ++i) {
+			float r1 = std::sqrt(nextRand());
+			float r2 = nextRand();
+			const float a = 1.0f - r1;
+			const float b = r1 * (1.0f - r2);
+			const float c = r1 * r2;
+
+			AreaGrass::Tuft tuft;
+			tuft.x = a * v0.x + b * v1.x + c * v2.x;
+			tuft.y = a * v0.y + b * v1.y + c * v2.y;
+			tuft.z = a * v0.z + b * v1.z + c * v2.z;
+			tuft.size = _grassQuadSize * (0.8f + 0.4f * nextRand());
+
+			const float angle = nextRand() * 6.2831853f;
+			tuft.cosA = std::cos(angle);
+			tuft.sinA = std::sin(angle);
+			tuft.phase = tuft.x * 0.35f + tuft.y * 0.25f + nextRand() * 1.5f;
+
+			const float q = nextRand();
+			if (q < pUL) {
+				tuft.u0 = 0.0f; tuft.v0 = 0.5f; tuft.u1 = 0.5f; tuft.v1 = 1.0f;
+			} else if (q < pUR) {
+				tuft.u0 = 0.5f; tuft.v0 = 0.5f; tuft.u1 = 1.0f; tuft.v1 = 1.0f;
+			} else if (q < pLL) {
+				tuft.u0 = 0.0f; tuft.v0 = 0.0f; tuft.u1 = 0.5f; tuft.v1 = 0.5f;
+			} else {
+				tuft.u0 = 0.5f; tuft.v0 = 0.0f; tuft.u1 = 1.0f; tuft.v1 = 0.5f;
+			}
+			tufts.push_back(tuft);
+		}
+	}
+
+	if (!tufts.empty())
+		_grassField = std::make_unique<AreaGrass>(_grassTexName, std::move(tufts));
 }
 
 void Area::loadCameraStyle(uint32_t id) {

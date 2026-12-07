@@ -1097,6 +1097,17 @@ bool GraphicsManager::renderWorld() {
 
 	_animationThread.flush();
 
+	if (_fogEnabled && _fogFar > _fogNear) {
+		glEnable(GL_FOG);
+		glFogi(GL_FOG_MODE, GL_LINEAR);
+		glFogf(GL_FOG_START, _fogNear);
+		glFogf(GL_FOG_END, _fogFar);
+		glFogfv(GL_FOG_COLOR, _fogColor);
+		glHint(GL_FOG_HINT, GL_NICEST);
+	} else {
+		glDisable(GL_FOG);
+	}
+
 	// Draw opaque objects
 	for (std::list<Queueable *>::const_reverse_iterator o = objects.rbegin();
 	     o != objects.rend(); ++o) {
@@ -1114,6 +1125,9 @@ bool GraphicsManager::renderWorld() {
 		static_cast<Renderable *>(*o)->render(kRenderPassTransparent);
 		glPopMatrix();
 	}
+
+	if (_fogEnabled)
+		glDisable(GL_FOG);
 
 	QueueMan.unlockQueue(kQueueVisibleWorldObject);
 	return true;
@@ -1426,6 +1440,20 @@ void GraphicsManager::registerAnimatedModel(Aurora::Model *model) {
 
 void GraphicsManager::unregisterAnimatedModel(Aurora::Model *model) {
 	_animationThread.unregisterModel(model);
+}
+
+void GraphicsManager::setFog(bool enabled, float nearDist, float farDist, float r, float g, float b) {
+	_fogEnabled  = enabled;
+	_fogNear     = nearDist;
+	_fogFar      = farDist;
+	_fogColor[0] = r;
+	_fogColor[1] = g;
+	_fogColor[2] = b;
+	_fogColor[3] = 1.0f;
+}
+
+void GraphicsManager::resetFog() {
+	_fogEnabled = false;
 }
 
 bool GraphicsManager::isGL3() const {

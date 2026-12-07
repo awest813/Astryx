@@ -188,6 +188,11 @@ public:
 	/** Unregister a model from the animation thread. */
 	void unregisterAnimatedModel(Aurora::Model *model);
 
+	/** Configure linear world-space distance fog (disabled during GUI rendering). */
+	void setFog(bool enabled, float nearDist, float farDist, float r, float g, float b);
+	/** Disable world-space distance fog. */
+	void resetFog();
+
 private:
 	enum ProjectType {
 		kProjectTypePerspective,
@@ -242,6 +247,11 @@ private:
 
 	bool _takeScreenshot; ///< Should screenshot be taken?
 	Common::UString _screenshotFile; ///< Optional explicit screenshot output path.
+
+	bool  _fogEnabled { false };
+	float _fogNear { 25.0f };
+	float _fogFar { 500.0f };
+	float _fogColor[4] { 0.0f, 0.0f, 0.0f, 1.0f };
 
 	uint32_t _renderableID;             ///< The last ID given to a renderable.
 	std::recursive_mutex _renderableIDMutex; ///< The mutex to govern renderable ID creation.

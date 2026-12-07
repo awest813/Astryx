@@ -649,22 +649,20 @@ void ModelNode::renderGeometry(ModelNode::Mesh &mesh) {
 	penvmap = getEnvironmentMap(envmapmode);
 
 	if (penvmap) {
-		if (envmapmode == kModeEnvironmentBlendedUnder) {
+		if (envmapmode == kModeEnvironmentBlendedUnder)
 			renderGeometryEnvMappedUnder(mesh);
-		}
+		else
+			renderGeometryEnvMappedOver(mesh);
+		return;
 	}
 
 	renderGeometryNormal(mesh);
-
-	if (penvmap) {
-		if (envmapmode == kModeEnvironmentBlendedOver) {
-			renderGeometryEnvMappedOver(mesh);
-		}
-	}
 }
 
 void ModelNode::renderGeometryNormal(Mesh &mesh) {
-	bool specialBlending = false;
+	bool additiveBlending = false;
+	bool additiveHasAlpha = false;
+	bool punchThrough     = false;
 
 	for (size_t t = 0; t < mesh.data->textures.size(); t++) {
 		TextureMan.activeTexture(t);
@@ -672,18 +670,42 @@ void ModelNode::renderGeometryNormal(Mesh &mesh) {
 
 		if (!mesh.data->textures[t].empty()) {
 			const Graphics::Aurora::Texture &texture = mesh.data->textures[t].getTexture();
-			if (!texture.hasAlpha() && (texture.getTXI().getFeatures().blending == TXI::kBlendingAdditive))
-				specialBlending = true;
+			const TXI::Blending blending = texture.getTXI().getFeatures().blending;
+			if (blending == TXI::kBlendingAdditive) {
+				additiveBlending = true;
+				if (texture.hasAlpha())
+					additiveHasAlpha = true;
+			} else if (blending == TXI::kBlendingPunchThrough) {
+				punchThrough = true;
+			}
 		}
 	}
 
 	if (mesh.data->textures.empty())
 		glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
 
-	if (specialBlending)
-		glBlendFunc(GL_SRC_COLOR, GL_ONE);
+	bool isSkybox = _name.toLower().contains("sky") ||
+	                (_model && _model->getName().toLower().contains("sky"));
+	if (!isSkybox && !mesh.data->textures.empty() && !mesh.data->textures[0].empty())
+		isSkybox = mesh.data->textures[0].getName().toLower().contains("sky");
+	GLboolean wasFog = GL_FALSE;
+	if (isSkybox) {
+		wasFog = glIsEnabled(GL_FOG);
+		if (wasFog)
+			glDisable(GL_FOG);
+	}
+
+	if (additiveBlending) {
+		glDepthMask(GL_FALSE);
+		glBlendFunc(additiveHasAlpha ? GL_SRC_ALPHA : GL_SRC_COLOR, GL_ONE);
+	} else if (punchThrough) {
+		glAlphaFunc(GL_GREATER, 0.5f);
+	}
 
 	mesh.data->rawMesh->renderImmediate();
+
+	if (wasFog)
+		glEnable(GL_FOG);
 
 	for (size_t t = 0; t < mesh.data->textures.size(); t++) {
 		TextureMan.activeTexture(t);
@@ -693,7 +715,12 @@ void ModelNode::renderGeometryNormal(Mesh &mesh) {
 	if (mesh.data->textures.empty())
 		glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
 
-	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+	if (additiveBlending) {
+		glDepthMask(GL_TRUE);
+		glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+	} else if (punchThrough) {
+		glAlphaFunc(GL_GREATER, 0.0f);
+	}
 }
 
 void ModelNode::renderGeometryEnvMappedUnder(Mesh &mesh) {

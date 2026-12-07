@@ -110,8 +110,38 @@ void Game::run() {
 			pumpFrames(10, tickModule);
 		};
 
-		const bool menusOnly   = std::getenv("ASTRYX_SCREENSHOT_MENUS") != nullptr;
-		const bool starMapOnly = std::getenv("ASTRYX_SCREENSHOT_STARMAPS") != nullptr;
+		const bool dantooineOnly = std::getenv("ASTRYX_SCREENSHOT_DANTOOINE") != nullptr;
+		const bool menusOnly     = std::getenv("ASTRYX_SCREENSHOT_MENUS") != nullptr;
+		const bool starMapOnly   = std::getenv("ASTRYX_SCREENSHOT_STARMAPS") != nullptr;
+
+		if (dantooineOnly) {
+			_module->loadTexturePack();
+			std::unique_ptr<CharacterGenerationInfo> pcInfo(CharacterGenerationInfo::createRandomMaleSoldier());
+			_module->usePC(*pcInfo);
+			const struct { const char *mod; const char *file; } kDanShots[] = {
+				{ "danm14aa", "dan_01_courtyard.bmp" },
+				{ "danm14ab", "dan_02_matale_grounds.bmp" },
+				{ "danm14ac", "dan_03_grove.bmp" },
+				{ "danm14ae", "dan_04_crystal_cave.bmp" },
+				{ "danm15",   "dan_05_ancient_ruins.bmp" },
+				{ "danm16",   "dan_06_sandral_estate.bmp" }
+			};
+			_module->load(kDanShots[0].mod);
+			if (_module->isLoaded()) {
+				_module->enter();
+				for (size_t i = 0; i < ARRAYSIZE(kDanShots); ++i) {
+					if (i > 0)
+						_module->load(kDanShots[i].mod);
+					pumpFrames(40, true);
+					snap(kDanShots[i].file, true);
+				}
+				_module->leave();
+				_module->clear();
+			}
+			EventMan.requestQuit();
+			_module.reset();
+			return;
+		}
 
 		if (menusOnly) {
 			_module->loadTexturePack();

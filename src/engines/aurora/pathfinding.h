@@ -96,6 +96,13 @@ public:
 	/** Get the surface (material) of the walkable face at a point in the XY plane,
 	 *  or UINT32_MAX when there's no walkable face there. */
 	uint32_t getSurfaceAt(float x, float y);
+	uint32_t getFacesCount() const { return _facesCount; }
+	uint32_t getFaceProperty(uint32_t faceID) const {
+		return (faceID < _faceProperty.size()) ? _faceProperty[faceID] : 0;
+	}
+	void getFaceVertices(uint32_t faceID, std::vector<glm::vec3> &vertices, bool xyPlane = false) const {
+		getVertices(faceID, vertices, xyPlane);
+	}
 
 	/** Show the computed path. */
 	void showPath(bool visible = true);
