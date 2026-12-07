@@ -105,7 +105,8 @@ bool PartyLeaderController::processMovement(float frameTime) {
 	partyLeader->getPosition(x, y, _);
 	float yaw = _module->getCameraYaw();
 	float newX, newY;
-	float moveRate = partyLeader->getRunRate();
+	const bool restricted = (_module->getGlobalNumber("__player_restrict_mode") != 0);
+	float moveRate = restricted ? partyLeader->getWalkRate() : partyLeader->getRunRate();
 
 	if (moveForwards) {
 		partyLeader->setOrientation(0.0f, 0.0f, 1.0f, Common::rad2deg(yaw));
@@ -127,7 +128,7 @@ bool PartyLeaderController::processMovement(float frameTime) {
 	}
 
 	if (!_moving) {
-		partyLeader->playAnimation(Common::UString("run"), false, -1.0f);
+		partyLeader->playAnimation(Common::UString(restricted ? "walk" : "run"), false, -1.0f);
 		_moving = true;
 	}
 

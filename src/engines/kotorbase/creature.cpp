@@ -660,6 +660,11 @@ void Creature::loadEquippedModel() {
 		getPartModelsPC(parts, state, textureVariation);
 		_portrait = parts.portrait;
 	} else {
+		if (_isPC && _portrait.empty()) {
+			PartModels pcParts;
+			getPartModelsPC(pcParts, state, textureVariation);
+			_portrait = pcParts.portrait;
+		}
 		getPartModels(parts, state, textureVariation);
 		if ((_modelType == "P") || parts.body.empty()) {
 			warning("TODO: Model \"%s\": ModelType \"%s\" (\"%s\")", _tag.c_str(), _modelType.c_str(), parts.body.c_str());
@@ -758,6 +763,8 @@ void Creature::initAsPC(const CharacterGenerationInfo &chargenInfo, const Creatu
 		setForcePoints(getMaxForcePoints());
 	}
 	setCurrentXP(_info.getExperience());
+	if (_info.getDisguiseAppearance() >= 0)
+		applyEffect(Effect(kKotOREffectDisguise, _info.getDisguiseAppearance()));
 	reloadEquipment();
 	loadEquippedModel();
 }
@@ -773,6 +780,8 @@ void Creature::applyCreatureInfo(const CreatureInfo &info) {
 		setForcePoints(info.getForcePoints());
 	}
 	setCurrentXP(info.getExperience());
+	if (info.getDisguiseAppearance() >= 0)
+		applyEffect(Effect(kKotOREffectDisguise, info.getDisguiseAppearance()));
 	reloadEquipment();
 	loadEquippedModel();
 }
@@ -783,6 +792,7 @@ CreatureInfo Creature::buildSavedState() const {
 	info.setForcePoints(getForcePoints());
 	info.setMaxForcePoints(getMaxForcePoints());
 	info.setExperience(getCurrentXP());
+	info.setDisguiseAppearance(_disguiseEffectAppearance);
 	return info;
 }
 

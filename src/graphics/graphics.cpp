@@ -1026,7 +1026,11 @@ void GraphicsManager::beginScene() {
 	if (_fsaa > 0)
 		glEnable(GL_MULTISAMPLE_ARB);
 
-	// Clear
+	// Clear (match area distance fog color when active so fogged horizons & underwater dissolve seamlessly)
+	if (_fogEnabled)
+		glClearColor(_fogColor[0], _fogColor[1], _fogColor[2], 1.0f);
+	else
+		glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
 	glEnable(GL_TEXTURE_2D);

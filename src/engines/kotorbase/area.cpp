@@ -102,9 +102,11 @@ public:
 		float phase;
 	};
 
-	AreaGrass(const Common::UString &textureName, std::vector<Tuft> &&tufts) :
+	AreaGrass(const Common::UString &textureName, std::vector<Tuft> &&tufts,
+	          float r = 1.0f, float g = 1.0f, float b = 1.0f) :
 			Graphics::Renderable(Graphics::kRenderableTypeObject),
-			_tufts(std::move(tufts)) {
+			_tufts(std::move(tufts)),
+			_r(r), _g(g), _b(b) {
 		try {
 			_texture = TextureMan.get(textureName);
 		} catch (...) {
@@ -133,7 +135,7 @@ public:
 		glDisable(GL_CULL_FACE);
 		glEnable(GL_ALPHA_TEST);
 		glAlphaFunc(GL_GREATER, 0.45f);
-		glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+		glColor4f(_r, _g, _b, 1.0f);
 
 		TextureMan.activeTexture(0);
 		TextureMan.set(_texture, Graphics::Aurora::TextureManager::kModeDiffuse);
@@ -177,6 +179,7 @@ public:
 private:
 	Graphics::Aurora::TextureHandle _texture;
 	std::vector<Tuft> _tufts;
+	float _r { 1.0f }, _g { 1.0f }, _b { 1.0f };
 };
 
 } // End of anonymous namespace
@@ -1029,8 +1032,19 @@ void Area::buildGrassField() {
 		}
 	}
 
-	if (!tufts.empty())
-		_grassField = std::make_unique<AreaGrass>(_grassTexName, std::move(tufts));
+	if (!tufts.empty()) {
+		float gr = 1.0f, gg = 1.0f, gb = 1.0f;
+		if (_are) {
+			const uint32_t amb = _are->getTopLevel().getUint("DynAmbientColor", 0);
+			if (amb != 0) {
+				// Odyssey GFF3 color is 0x00BBGGRR; scale so daylight areas stay bright while dark underwater kelp dims naturally.
+				gr = std::clamp((static_cast<float>( amb        & 0xFF) / 255.0f) * 2.2f, 0.15f, 1.0f);
+				gg = std::clamp((static_cast<float>((amb >>  8) & 0xFF) / 255.0f) * 2.2f, 0.15f, 1.0f);
+				gb = std::clamp((static_cast<float>((amb >> 16) & 0xFF) / 255.0f) * 2.2f, 0.15f, 1.0f);
+			}
+		}
+		_grassField = std::make_unique<AreaGrass>(_grassTexName, std::move(tufts), gr, gg, gb);
+	}
 }
 
 void Area::loadCameraStyle(uint32_t id) {

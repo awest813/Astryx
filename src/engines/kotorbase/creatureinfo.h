@@ -206,6 +206,10 @@ public:
 	int getExperience() const;
 	void setExperience(int xp);
 
+	// Active EffectDisguise appearance (persisted across module transitions & saves, e.g. Manaan envirosuit)
+	int getDisguiseAppearance() const;
+	void setDisguiseAppearance(int appearance);
+
 private:
 	std::vector<ClassLevel> _levels;
 	Abilities _abilities;
@@ -223,6 +227,7 @@ private:
 	int      _maxHitPoints       { 0 };
 	bool     _hasHitPoints       { false };
 	int      _experience         { 0 };
+	int      _disguiseAppearance { -1 };
 
 	void saveAbilities(Aurora::GFF3WriterStruct &gff) const;
 	void loadAbilities(const Aurora::GFF3Struct &gff);

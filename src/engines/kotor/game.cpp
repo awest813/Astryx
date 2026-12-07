@@ -41,6 +41,7 @@
 #include "src/engines/aurora/util.h"
 
 #include "src/engines/kotorbase/creature.h"
+#include "src/engines/kotorbase/effect.h"
 #include "src/engines/kotorbase/area.h"
 #include "src/engines/kotorbase/levelup.h"
 #include "src/engines/kotorbase/store.h"
@@ -110,11 +111,49 @@ void Game::run() {
 			pumpFrames(10, tickModule);
 		};
 
+		const bool hrakertOnly   = std::getenv("ASTRYX_SCREENSHOT_HRAKERT") != nullptr;
 		const bool act2Only      = std::getenv("ASTRYX_SCREENSHOT_ACT2") != nullptr;
 		const bool act1Only      = std::getenv("ASTRYX_SCREENSHOT_ACT1") != nullptr;
 		const bool dantooineOnly = std::getenv("ASTRYX_SCREENSHOT_DANTOOINE") != nullptr;
 		const bool menusOnly     = std::getenv("ASTRYX_SCREENSHOT_MENUS") != nullptr;
 		const bool starMapOnly   = std::getenv("ASTRYX_SCREENSHOT_STARMAPS") != nullptr;
+
+		if (hrakertOnly) {
+			_module->loadTexturePack();
+			std::unique_ptr<CharacterGenerationInfo> pcInfo(CharacterGenerationInfo::createRandomMaleSoldier());
+			_module->usePC(*pcInfo);
+			_module->load("manm28aa");
+			if (_module->isLoaded()) {
+				_module->enter();
+				pumpFrames(40, true);
+				snap("hrakert_01_station.bmp", true);
+
+				// Apply Manaan Envirosuit EffectDisguise(181) before transitioning to Sea Floor (exact airlock flow)
+				if (KotORBase::Creature *pc = _module->getPC())
+					pc->applyEffect(KotORBase::Effect(KotORBase::kKotOREffectDisguise, 181));
+				_module->load("manm28ab");
+				pumpFrames(40, true);
+				snap("hrakert_02_seafloor_suit.bmp", true);
+
+				// Enter Kolto Control (k_pman_28c_area fades out then fades in after removing the Envirosuit)
+				_module->load("manm28ac");
+				pumpFrames(160, true);
+				snap("hrakert_03_kolto_control.bmp", true);
+
+				// Put Envirosuit back on and enter Hrakert Rift (Progenitor & Star Map sea floor)
+				if (KotORBase::Creature *pc = _module->getPC())
+					pc->applyEffect(KotORBase::Effect(KotORBase::kKotOREffectDisguise, 181));
+				_module->load("manm28ad");
+				pumpFrames(40, true);
+				snap("hrakert_04_rift_starmap.bmp", true);
+
+				_module->leave();
+				_module->clear();
+			}
+			EventMan.requestQuit();
+			_module.reset();
+			return;
+		}
 
 		if (act2Only) {
 			_module->loadTexturePack();

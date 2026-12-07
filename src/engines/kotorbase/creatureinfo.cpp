@@ -158,6 +158,7 @@ CreatureInfo &CreatureInfo::operator=(const CreatureInfo &other) {
 	_maxHitPoints       = other._maxHitPoints;
 	_hasHitPoints       = other._hasHitPoints;
 	_experience         = other._experience;
+	_disguiseAppearance = other._disguiseAppearance;
 
 	return *this;
 }
@@ -200,6 +201,8 @@ void CreatureInfo::save(Aurora::GFF3WriterStruct &gff) const {
 		gff.addSint32("CurrentHitPoints", _currentHitPoints);
 		gff.addSint32("MaxHitPoints", _maxHitPoints);
 	}
+	if (_disguiseAppearance >= 0)
+		gff.addSint32("DisguiseAppearance", _disguiseAppearance);
 }
 
 void CreatureInfo::read(const Aurora::GFF3Struct &gff) {
@@ -221,6 +224,7 @@ void CreatureInfo::read(const Aurora::GFF3Struct &gff) {
 		_maxHitPoints = gff.getSint("MaxHitPoints", _currentHitPoints);
 		_hasHitPoints = true;
 	}
+	_disguiseAppearance = gff.hasField("DisguiseAppearance") ? gff.getSint("DisguiseAppearance", -1) : -1;
 }
 
 void CreatureInfo::saveAbilities(Aurora::GFF3WriterStruct &gff) const {
@@ -834,6 +838,14 @@ int CreatureInfo::getExperience() const {
 
 void CreatureInfo::setExperience(int xp) {
 	_experience = xp < 0 ? 0 : xp;
+}
+
+int CreatureInfo::getDisguiseAppearance() const {
+	return _disguiseAppearance;
+}
+
+void CreatureInfo::setDisguiseAppearance(int appearance) {
+	_disguiseAppearance = appearance;
 }
 
 int CreatureInfo::getFeatRank(uint32_t feat) const {
