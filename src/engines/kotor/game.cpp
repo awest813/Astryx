@@ -110,9 +110,40 @@ void Game::run() {
 			pumpFrames(10, tickModule);
 		};
 
+		const bool act1Only      = std::getenv("ASTRYX_SCREENSHOT_ACT1") != nullptr;
 		const bool dantooineOnly = std::getenv("ASTRYX_SCREENSHOT_DANTOOINE") != nullptr;
 		const bool menusOnly     = std::getenv("ASTRYX_SCREENSHOT_MENUS") != nullptr;
 		const bool starMapOnly   = std::getenv("ASTRYX_SCREENSHOT_STARMAPS") != nullptr;
+
+		if (act1Only) {
+			_module->loadTexturePack();
+			std::unique_ptr<CharacterGenerationInfo> pcInfo(CharacterGenerationInfo::createRandomMaleSoldier());
+			_module->usePC(*pcInfo);
+			const struct { const char *mod; const char *file; } kAct1Shots[] = {
+				{ "end_m01ab", "act1_01_endar_spire_bridge.bmp" },
+				{ "tar_m02aa", "act1_02_taris_upper_south.bmp" },
+				{ "tar_m03aa", "act1_03_taris_lower_city.bmp" },
+				{ "tar_m04aa", "act1_04_taris_undercity.bmp" },
+				{ "tar_m05aa", "act1_05_taris_sewers.bmp" },
+				{ "tar_m08aa", "act1_06_taris_daviks_estate.bmp" },
+				{ "ebo_m12aa", "act1_07_ebon_hawk.bmp" }
+			};
+			_module->load(kAct1Shots[0].mod);
+			if (_module->isLoaded()) {
+				_module->enter();
+				for (size_t i = 0; i < ARRAYSIZE(kAct1Shots); ++i) {
+					if (i > 0)
+						_module->load(kAct1Shots[i].mod);
+					pumpFrames(40, true);
+					snap(kAct1Shots[i].file, true);
+				}
+				_module->leave();
+				_module->clear();
+			}
+			EventMan.requestQuit();
+			_module.reset();
+			return;
+		}
 
 		if (dantooineOnly) {
 			_module->loadTexturePack();

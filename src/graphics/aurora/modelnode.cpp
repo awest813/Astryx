@@ -25,6 +25,8 @@
 #include <cassert>
 #include <cstring>
 
+#include <SDL_timer.h>
+
 #include "external/glm/gtc/type_ptr.hpp"
 #include "external/glm/gtc/matrix_transform.hpp"
 #include "external/glm/gtx/matrix_decompose.hpp"
@@ -663,6 +665,8 @@ void ModelNode::renderGeometryNormal(Mesh &mesh) {
 	bool additiveBlending = false;
 	bool additiveHasAlpha = false;
 	bool punchThrough     = false;
+	bool isDecal          = false;
+	std::vector<size_t> cycledUnits;
 
 	for (size_t t = 0; t < mesh.data->textures.size(); t++) {
 		TextureMan.activeTexture(t);
@@ -670,13 +674,32 @@ void ModelNode::renderGeometryNormal(Mesh &mesh) {
 
 		if (!mesh.data->textures[t].empty()) {
 			const Graphics::Aurora::Texture &texture = mesh.data->textures[t].getTexture();
-			const TXI::Blending blending = texture.getTXI().getFeatures().blending;
-			if (blending == TXI::kBlendingAdditive) {
+			const TXI::Features &feat = texture.getTXI().getFeatures();
+			if (feat.blending == TXI::kBlendingAdditive) {
 				additiveBlending = true;
 				if (texture.hasAlpha())
 					additiveHasAlpha = true;
-			} else if (blending == TXI::kBlendingPunchThrough) {
+			} else if (feat.blending == TXI::kBlendingPunchThrough) {
 				punchThrough = true;
+			}
+			if (t == 0 && feat.decal)
+				isDecal = true;
+
+			if (feat.procedureType.equalsIgnoreCase("cycle") && feat.numX > 0 && feat.numY > 0) {
+				const uint32_t totalFrames = static_cast<uint32_t>(feat.numX) * static_cast<uint32_t>(feat.numY);
+				const float rate = (feat.fps > 0.0f) ? feat.fps : 10.0f;
+				const uint32_t frame = static_cast<uint32_t>(SDL_GetTicks() * 0.001f * rate) % totalFrames;
+				const uint32_t col = frame % feat.numX;
+				const uint32_t row = (feat.numY - 1) - (frame / feat.numX);
+				glMatrixMode(GL_TEXTURE);
+				glPushMatrix();
+				glLoadIdentity();
+				glTranslatef(static_cast<float>(col) / static_cast<float>(feat.numX),
+				             static_cast<float>(row) / static_cast<float>(feat.numY), 0.0f);
+				glScalef(1.0f / static_cast<float>(feat.numX),
+				         1.0f / static_cast<float>(feat.numY), 1.0f);
+				glMatrixMode(GL_MODELVIEW);
+				cycledUnits.push_back(t);
 			}
 		}
 	}
@@ -684,7 +707,8 @@ void ModelNode::renderGeometryNormal(Mesh &mesh) {
 	if (mesh.data->textures.empty())
 		glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
 
-	bool isSkybox = _name.toLower().contains("sky") ||
+	bool isSkybox = mesh.isBackgroundGeometry ||
+	                _name.toLower().contains("sky") ||
 	                (_model && _model->getName().toLower().contains("sky"));
 	if (!isSkybox && !mesh.data->textures.empty() && !mesh.data->textures[0].empty())
 		isSkybox = mesh.data->textures[0].getName().toLower().contains("sky");
@@ -695,6 +719,15 @@ void ModelNode::renderGeometryNormal(Mesh &mesh) {
 			glDisable(GL_FOG);
 	}
 
+	if (isDecal) {
+		glEnable(GL_POLYGON_OFFSET_FILL);
+		glPolygonOffset(-1.0f, -1.0f);
+	}
+
+	const bool customAlpha = (mesh.alpha > 0.0f && mesh.alpha < 0.999f);
+	if (customAlpha)
+		glColor4f(1.0f, 1.0f, 1.0f, CLIP(mesh.alpha, 0.0f, 1.0f));
+
 	if (additiveBlending) {
 		glDepthMask(GL_FALSE);
 		glBlendFunc(additiveHasAlpha ? GL_SRC_ALPHA : GL_SRC_COLOR, GL_ONE);
@@ -704,8 +737,21 @@ void ModelNode::renderGeometryNormal(Mesh &mesh) {
 
 	mesh.data->rawMesh->renderImmediate();
 
+	if (customAlpha)
+		glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+
+	if (isDecal)
+		glDisable(GL_POLYGON_OFFSET_FILL);
+
 	if (wasFog)
 		glEnable(GL_FOG);
+
+	for (size_t unit : cycledUnits) {
+		TextureMan.activeTexture(unit);
+		glMatrixMode(GL_TEXTURE);
+		glPopMatrix();
+		glMatrixMode(GL_MODELVIEW);
+	}
 
 	for (size_t t = 0; t < mesh.data->textures.size(); t++) {
 		TextureMan.activeTexture(t);
@@ -827,7 +873,7 @@ void ModelNode::render(RenderPass pass) {
 
 	// Render the node's geometry
 
-	bool isTransparent = mesh && mesh->isTransparent;
+	bool isTransparent = mesh && (mesh->isTransparent || (mesh->alpha > 0.0f && mesh->alpha < 0.999f));
 	bool shouldRender = doRender && renderableMesh(mesh);
 	if (((pass == kRenderPassOpaque)      &&  isTransparent) ||
 	    ((pass == kRenderPassTransparent) && !isTransparent))
