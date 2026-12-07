@@ -45,6 +45,7 @@
 #include <vector>
 
 #include "external/glm/vec3.hpp"
+#include "external/glm/mat3x3.hpp"
 
 #include "src/common/ustring.h"
 
@@ -132,6 +133,7 @@ struct MinigameFollower {
 	glm::vec3 position { 0.0f };     ///< World position (fed by the runtime).
 	glm::vec3 lastPosition { 0.0f }; ///< World position the frame before.
 	glm::vec3 forward { 0.0f, 1.0f, 0.0f };
+	glm::mat3 orientation { 1.0f };  ///< World orientation of its models (fed by the runtime).
 	bool hasPosition { false };
 
 	std::vector<MinigameGunBank> gunBanks;
@@ -177,6 +179,7 @@ struct MinigameHit {
 	MinigameObject *subject { nullptr };
 	MinigameObject *other { nullptr };
 	MinigameBullet bullet;
+	bool bump { false }; ///< kFollowerHitFollower: the player bumped into an enemy (DoBumping).
 };
 
 /** An enemy gun bank that has the player in its sights and may fire. */
@@ -253,17 +256,41 @@ public:
 	void step(float dt);
 
 	/** Where a player or enemy is in the world, and where it faces. */
-	void setFollowerPose(MinigameObject &object, const glm::vec3 &position, const glm::vec3 &forward);
+	void setFollowerPose(MinigameObject &object, const glm::vec3 &position, const glm::vec3 &forward,
+	                     const glm::mat3 &orientation = glm::mat3(1.0f));
 	/** An obstacle's world bounding box. */
 	void setObstacleBounds(size_t index, const glm::vec3 &min, const glm::vec3 &max);
 
-	/** Find new contacts: player against obstacles and enemies, bullets against targets. */
+	/** Find new contacts: player against obstacles and enemies, bullets against targets.
+	 *
+	 *  With DoBumping, a swoop player that runs into an enemy is pushed out
+	 *  of it (KotOR.js DoFollowerHitCheck, up to three passes); triggers are
+	 *  only reported. */
 	std::vector<MinigameHit> detectHits();
 	/** Set the last-event state and run the scripts (or default behaviour) for hits. */
 	void dispatchHits(const std::vector<MinigameHit> &hits);
 
 	/** Enemy gun banks aiming at the player and ready to fire. */
 	std::vector<MinigameFireRequest> getEnemyFireRequests();
+
+	/** Where a player or enemy is aimed at: its position plus its Target_Offset, turned with it. */
+	glm::vec3 getTargetAimPoint(const MinigameFollower &follower) const;
+
+	/** Is the player's aim point within a targeting gun bank's Sensing_Radius
+	 *  of @p origin and, if it has them, inside its Horiz_Spread and
+	 *  Vert_Spread (degrees either side of @p forward)? Banks without a
+	 *  sensing radius don't target. */
+	bool isInSensingRange(const MinigameGunBank &bank, const glm::vec3 &origin, const glm::vec3 &forward) const;
+
+	/** Which way a gun bank's bullet flies from @p origin: an enemy's
+	 *  targeting bank aims at the player's aim point, off by up to its
+	 *  Inaccuracy times the player's radius; anything else fires forward. */
+	glm::vec3 getFireDirection(MinigameObject &shooter, size_t bank, const glm::vec3 &origin);
+
+	/** The direction from @p origin to @p aimPoint moved sideways (across
+	 *  the line of fire) by @p jitter scaled to @p radius. */
+	static glm::vec3 aimWithInaccuracy(const glm::vec3 &origin, glm::vec3 aimPoint,
+	                                   const glm::vec3 &jitter, float radius);
 
 	/** Fire a gun bank, if it's ready. Returns whether a bullet was spawned. */
 	bool fire(MinigameObject &shooter, size_t bank, const glm::vec3 &origin, const glm::vec3 &direction);
@@ -419,6 +446,7 @@ private:
 	 *  the velocity eases towards MovementPerSec in the input's direction. */
 	glm::vec3 _lateralVelocity { 0.0f };
 	glm::vec3 _lastAxis { 0.0f };
+	bool _skipAccel { false }; ///< A bump: no acceleration next frame.
 
 	glm::vec3 _offset { 0.0f };
 	glm::vec3 _tunnelNeg { 0.0f };
@@ -456,6 +484,11 @@ private:
 
 	/** Move the player sideways for @p dt; returns how far. */
 	glm::vec3 steer(const glm::vec3 &axis, float dt);
+
+	/** Bump the player out of the enemies it runs into; triggers are only reported. */
+	void bumpEnemies(std::vector<MinigameHit> &hits);
+	/** The player's side of a bump: slow down, take the enemies' bump damage. */
+	void bumpPlayer(int bumpDamage);
 
 	/** The position used for collisions: flattened onto the track plane in a swoop race. */
 	glm::vec3 collisionPoint(const glm::vec3 &position) const;

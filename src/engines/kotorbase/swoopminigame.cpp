@@ -26,9 +26,12 @@
 #include <cmath>
 
 #include "external/glm/geometric.hpp"
+#include "external/glm/matrix.hpp"
 
 #include "src/common/debug.h"
 #include "src/common/system.h"
+#include "src/common/random.h"
+#include "src/common/maths.h"
 
 #include "src/engines/kotorbase/swoopminigame.h"
 #include "src/engines/kotorbase/objectcontainer.h"
@@ -42,6 +45,9 @@ namespace {
 
 /** KotOR.js turns the turret by 1 radian per second. */
 const float kTurretTurnRate = 57.2957795f;
+
+/** How often the player is pushed out of enemies in a frame (KotOR.js FOLLOWER_HIT_PASSES). */
+const int kBumpPasses = 3;
 
 /** Followers without a Sphere_Radius still collide, with this radius. */
 const float kDefaultSphereRadius = 1.0f;
@@ -183,6 +189,7 @@ void SwoopMinigame::reset() {
 	_movementPerSec  = 6.0f;
 	_lateralVelocity = glm::vec3(0.0f);
 	_lastAxis        = glm::vec3(0.0f);
+	_skipAccel       = false;
 
 	_offset         = glm::vec3(0.0f);
 	_tunnelNeg      = glm::vec3(0.0f);
@@ -458,7 +465,7 @@ void SwoopMinigame::movePlayer(float dt) {
 		// moves towards the maximum, up or down, by the acceleration. The
 		// track's animation carries the player forward; the offset is only
 		// the steering within the tunnel.
-		if (_speed != _maxSpeed) {
+		if (!_skipAccel && (_speed != _maxSpeed)) {
 			const float step = _accelPerSec * dt;
 			if (_speed > _maxSpeed)
 				_speed = std::max(_speed - step, _maxSpeed);
@@ -471,6 +478,8 @@ void SwoopMinigame::movePlayer(float dt) {
 			axis.x -= 1.0f;
 		if (_input.right)
 			axis.x += 1.0f;
+
+		_skipAccel = false;
 
 		offset += steer(axis, dt);
 
@@ -564,7 +573,8 @@ void SwoopMinigame::moveBullets(float dt) {
 	}
 }
 
-void SwoopMinigame::setFollowerPose(MinigameObject &object, const glm::vec3 &position, const glm::vec3 &forward) {
+void SwoopMinigame::setFollowerPose(MinigameObject &object, const glm::vec3 &position, const glm::vec3 &forward,
+                                    const glm::mat3 &orientation) {
 	MinigameFollower *follower = getFollower(&object);
 	if (!follower)
 		return;
@@ -575,6 +585,8 @@ void SwoopMinigame::setFollowerPose(MinigameObject &object, const glm::vec3 &pos
 
 	if (glm::length(forward) > 0.0f)
 		follower->forward = glm::normalize(forward);
+
+	follower->orientation = orientation;
 
 	object.setPosition(position.x, position.y, position.z);
 }
@@ -635,26 +647,8 @@ std::vector<MinigameHit> SwoopMinigame::detectHits() {
 		}
 
 		// KotOR.js only lets the player bump into enemies (and triggers) in a race.
-		if (isSwoop()) {
-			for (std::unique_ptr<MinigameFollower> &enemy : _enemies) {
-				if (!enemy->alive || !enemy->hasPosition)
-					continue;
-
-				const bool touching = segmentHitsSphere(from, to, collisionPoint(enemy->position),
-				                                        radius + followerRadius(*enemy));
-				const MinigameObject *other = enemy->object.get();
-
-				if (!touching) {
-					_player.contacts.erase(other);
-				} else if (_player.contacts.insert(other).second) {
-					MinigameHit hit;
-					hit.type    = MinigameHit::kFollowerHitFollower;
-					hit.subject = _player.object.get();
-					hit.other   = enemy->object.get();
-					hits.push_back(hit);
-				}
-			}
-		}
+		if (isSwoop())
+			bumpEnemies(hits);
 	}
 
 	// Player bullets hit enemies, enemy bullets hit the player.
@@ -694,7 +688,124 @@ std::vector<MinigameHit> SwoopMinigame::detectHits() {
 	return hits;
 }
 
+void SwoopMinigame::bumpEnemies(std::vector<MinigameHit> &hits) {
+	// CSWMiniPlayer::DoFollowerHitCheck, as KotOR.js has it: the player and
+	// an enemy touch if their relative motion this frame passes within the
+	// sum of their radii. A trigger is only reported. Without DoBumping,
+	// enemies are passed through; with it, the player is pushed out of them,
+	// sideways on the bump plane, and the scripts run (on the first pass).
+	const float playerRadius = followerRadius(_player);
+
+	glm::vec3 normal(0.0f);
+	if ((_desc.bumpPlane >= 1) && (_desc.bumpPlane <= 3))
+		normal = _player.orientation[_desc.bumpPlane - 1];
+	if (glm::length(normal) > 0.0f)
+		normal = glm::normalize(normal);
+
+	for (int pass = 0; pass < kBumpPasses; ++pass) {
+		const bool firstPass = pass == 0;
+
+		const glm::vec3 playerFrom = collisionPoint(_player.lastPosition);
+		const glm::vec3 playerTo   = collisionPoint(_player.position);
+
+		glm::vec3 push(0.0f);
+		int count = 0;
+
+		for (std::unique_ptr<MinigameFollower> &enemy : _enemies) {
+			const MinigameObject *other = enemy->object.get();
+			if (!enemy->alive || !enemy->hasPosition || (!enemy->desc.trigger && !_desc.doBumping)) {
+				_player.contacts.erase(other);
+				continue;
+			}
+
+			const glm::vec3 enemyFrom = collisionPoint(enemy->lastPosition);
+			const glm::vec3 enemyTo   = collisionPoint(enemy->position);
+			const float radius = playerRadius + followerRadius(*enemy);
+
+			const bool touching = segmentHitsSphere(playerFrom - enemyFrom, playerTo - enemyTo,
+			                                        glm::vec3(0.0f), radius);
+
+			if (enemy->desc.trigger) {
+				if (!firstPass)
+					continue;
+
+				if (!touching) {
+					_player.contacts.erase(other);
+				} else if (_player.contacts.insert(other).second) {
+					MinigameHit hit;
+					hit.type    = MinigameHit::kFollowerHitFollower;
+					hit.subject = _player.object.get();
+					hit.other   = enemy->object.get();
+					hits.push_back(hit);
+				}
+
+				continue;
+			}
+
+			// A bump is a new collision each time: the push separates them.
+			_player.contacts.erase(other);
+			if (!touching)
+				continue;
+
+			// The enemy, projected onto the bump plane through the player;
+			// the player ends up just outside of it, away from it.
+			const glm::vec3 projected = enemyTo - normal * glm::dot(normal, enemyTo - playerTo);
+
+			glm::vec3 away = playerTo - projected;
+			if (glm::length(away) > 0.0f)
+				away = glm::normalize(away);
+
+			push += projected + away * (radius + 0.1f) - playerTo;
+			++count;
+
+			if (firstPass) {
+				MinigameHit hit;
+				hit.type    = MinigameHit::kFollowerHitFollower;
+				hit.subject = _player.object.get();
+				hit.other   = enemy->object.get();
+				hit.bump    = true;
+				hits.push_back(hit);
+			}
+		}
+
+		if (count == 0)
+			break;
+
+		push /= static_cast<float>(count);
+
+		// The steering offset is in the frame of the player's models.
+		const glm::mat3 toLocal = glm::inverse(_player.orientation);
+		const glm::vec3 before = _offset;
+		setPlayerOffset(_offset + toLocal * push);
+
+		_player.position += _player.orientation * (_offset - before);
+	}
+}
+
+void SwoopMinigame::bumpPlayer(int bumpDamage) {
+	if (!_player.alive || (_player.invulnerability > 0.0f))
+		return;
+
+	// KotOR.js: back to the minimum speed, invulnerable for a while, no
+	// acceleration next frame. The bump damage is only reported to OnDamage
+	// (SWMG_GetLastHPChange); the player's hit points are the script's to take.
+	_speed = _minSpeed;
+	_player.invulnerability = _player.desc.invincePeriod;
+	_skipAccel = true;
+
+	_lastHPChange = -bumpDamage;
+
+	if (_host)
+		_host->playAnimation(*_player.object, kAnimationDamage, false);
+
+	if (!runEvent(*_player.object, kMinigameScriptOnDamage))
+		defaultDamage(*_player.object);
+}
+
 void SwoopMinigame::dispatchHits(const std::vector<MinigameHit> &hits) {
+	bool bumped = false;
+	int bumpDamage = 0;
+
 	for (const MinigameHit &hit : hits) {
 		if (!hit.subject || !_active)
 			continue;
@@ -724,6 +835,24 @@ void SwoopMinigame::dispatchHits(const std::vector<MinigameHit> &hits) {
 				debugC(Common::kDebugEngineLogic, 1, "SWMG: \"%s\" hit follower \"%s\"",
 				       hit.subject->getTag().c_str(), hit.other->getTag().c_str());
 
+				if (hit.bump) {
+					// The enemy takes the player's bump damage, unless invulnerable.
+					MinigameFollower *enemy = getFollower(hit.other);
+					if (enemy && enemy->alive) {
+						if (enemy->invulnerability <= 0.0f) {
+							if (_host)
+								_host->playAnimation(*hit.other, kAnimationDamage, false);
+
+							enemy->hitPoints -= _player.desc.bumpDamage;
+							enemy->invulnerability = enemy->desc.invincePeriod;
+						}
+
+						bumpDamage = std::max(bumpDamage, enemy->desc.bumpDamage);
+					}
+
+					bumped = true;
+				}
+
 				_lastFollowerHit = hit.other;
 				runEvent(*hit.subject, kMinigameScriptOnHitFollower);
 
@@ -741,6 +870,9 @@ void SwoopMinigame::dispatchHits(const std::vector<MinigameHit> &hits) {
 				break;
 		}
 	}
+
+	if (bumped && _active)
+		bumpPlayer(bumpDamage);
 }
 
 std::vector<MinigameFireRequest> SwoopMinigame::getEnemyFireRequests() {
@@ -755,9 +887,8 @@ std::vector<MinigameFireRequest> SwoopMinigame::getEnemyFireRequests() {
 		for (size_t i = 0; i < enemy->gunBanks.size(); ++i) {
 			MinigameGunBank &bank = enemy->gunBanks[i];
 
-			const float range = bank.desc.bullet.speed * bank.desc.bullet.lifespan;
-			bank.targeting = rayHitsSphere(enemy->position, enemy->forward, _player.position,
-			                               followerRadius(_player), range);
+			// Only targeting banks (with a Sensing_Radius) fire on their own (KotOR.js).
+			bank.targeting = isInSensingRange(bank, enemy->position, enemy->forward);
 
 			if (bank.targeting && (bank.fireTimer <= 0.0f)) {
 				MinigameFireRequest request;
@@ -769,6 +900,96 @@ std::vector<MinigameFireRequest> SwoopMinigame::getEnemyFireRequests() {
 	}
 
 	return requests;
+}
+
+glm::vec3 SwoopMinigame::getTargetAimPoint(const MinigameFollower &follower) const {
+	return follower.position + follower.orientation * follower.desc.targetOffset;
+}
+
+bool SwoopMinigame::isInSensingRange(const MinigameGunBank &bank, const glm::vec3 &origin,
+                                     const glm::vec3 &forward) const {
+
+	const float radius = bank.desc.sensingRadius;
+	if ((radius <= 0.0f) || !_player.alive || !_player.hasPosition)
+		return false;
+
+	const glm::vec3 toTarget = getTargetAimPoint(_player) - origin;
+	const float distance = glm::length(toTarget);
+	if (distance > radius)
+		return false;
+
+	// The fire cone; a spread of 0 (or -1) doesn't limit.
+	const float hSpread = bank.desc.horizontalSpread;
+	const float vSpread = bank.desc.verticalSpread;
+	if (((hSpread <= 0.0f) && (vSpread <= 0.0f)) || (glm::length(forward) <= 0.0f) || (distance <= 0.0f))
+		return true;
+
+	const glm::vec3 front = glm::normalize(forward);
+
+	glm::vec3 right = glm::cross(front, glm::vec3(0.0f, 0.0f, 1.0f));
+	if (glm::length(right) < 1e-4f)
+		right = glm::cross(front, glm::vec3(1.0f, 0.0f, 0.0f));
+	right = glm::normalize(right);
+
+	const glm::vec3 up = glm::normalize(glm::cross(right, front));
+	const glm::vec3 direction = toTarget / distance;
+
+	const float ahead = glm::dot(direction, front);
+	if (ahead <= 0.0f)
+		return false;
+
+	if ((hSpread > 0.0f) && (std::fabs(Common::rad2deg(std::atan2(glm::dot(direction, right), ahead))) > hSpread))
+		return false;
+	if ((vSpread > 0.0f) && (std::fabs(Common::rad2deg(std::atan2(glm::dot(direction, up), ahead))) > vSpread))
+		return false;
+
+	return true;
+}
+
+glm::vec3 SwoopMinigame::aimWithInaccuracy(const glm::vec3 &origin, glm::vec3 aimPoint,
+                                           const glm::vec3 &jitter, float radius) {
+
+	glm::vec3 direction = aimPoint - origin;
+	if (glm::length(direction) <= 0.0f)
+		return glm::vec3(0.0f);
+
+	direction = glm::normalize(direction);
+
+	if ((radius > 0.0f) && (glm::length(jitter) > 0.0f)) {
+		glm::vec3 offset = glm::normalize(jitter) * radius;
+		offset -= direction * glm::dot(offset, direction);
+
+		aimPoint += offset;
+		if (glm::length(aimPoint - origin) > 0.0f)
+			direction = glm::normalize(aimPoint - origin);
+	}
+
+	return direction;
+}
+
+glm::vec3 SwoopMinigame::getFireDirection(MinigameObject &shooter, size_t bankIndex, const glm::vec3 &origin) {
+	MinigameFollower *follower = getFollower(&shooter);
+	if (!follower)
+		return glm::vec3(0.0f, 1.0f, 0.0f);
+
+	// KotOR.js FireGunCallback: a targeting bank aims at the player; others
+	// fire along their bullet hook, the follower's forward here.
+	if ((shooter.getMinigameKind() == kMinigameObjectEnemy) && (bankIndex < follower->gunBanks.size()) &&
+	    (follower->gunBanks[bankIndex].desc.sensingRadius > 0.0f) && _player.alive && _player.hasPosition) {
+
+		const float inaccuracy = follower->gunBanks[bankIndex].desc.inaccuracy;
+
+		glm::vec3 jitter(0.0f);
+		if (inaccuracy > 0.0f)
+			jitter = glm::vec3(RNG.getNext(-1.0f, 1.0f), RNG.getNext(-1.0f, 1.0f), RNG.getNext(-1.0f, 1.0f));
+
+		const glm::vec3 direction = aimWithInaccuracy(origin, getTargetAimPoint(_player), jitter,
+		                                              followerRadius(_player) * inaccuracy);
+		if (glm::length(direction) > 0.0f)
+			return direction;
+	}
+
+	return follower->forward;
 }
 
 bool SwoopMinigame::fire(MinigameObject &shooter, size_t bankIndex, const glm::vec3 &origin,

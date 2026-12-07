@@ -29,6 +29,8 @@
 
 #include "gtest/gtest.h"
 
+#include "external/glm/gtc/matrix_transform.hpp"
+
 #include "src/common/memreadstream.h"
 #include "src/common/memwritestream.h"
 
@@ -145,6 +147,9 @@ MinigameDesc makeTurret() {
 	fighter.hitPoints = 15;
 	fighter.maxHitPoints = 15;
 	fighter.gunBanks.push_back(makeGunBank(4, 1.0f, 50.0f, 3.0f));
+	fighter.gunBanks.back().sensingRadius    = 150.0f;
+	fighter.gunBanks.back().horizontalSpread = 30.0f;
+	fighter.gunBanks.back().verticalSpread   = 30.0f;
 	fighter.scripts[kMinigameScriptOnDeath] = "e_death";
 	desc.enemies.push_back(fighter);
 
@@ -763,7 +768,7 @@ GTEST_TEST(SwoopMinigame, fightersShootWhenAimingAtThePlayer) {
 	EXPECT_TRUE(swoop.getEnemyFireRequests().empty());
 	EXPECT_FALSE(swoop.getGunBank(&fighter, 0)->targeting);
 
-	// Too far for its bullets (50/s * 3s).
+	// Farther than its Sensing_Radius.
 	swoop.setFollowerPose(fighter, glm::vec3(0.0f, 200.0f, 0.0f), glm::vec3(0, -1, 0));
 	EXPECT_TRUE(swoop.getEnemyFireRequests().empty());
 
@@ -875,3 +880,220 @@ GTEST_TEST(SwoopMinigame, gunBankAndSoundSettings) {
 }
 
 // '---
+
+/** A race with a racer to bump into, the player at the start of the tunnel. */
+static MinigameDesc makeBumpRace(bool doBumping) {
+	MinigameDesc desc = makeSwoopRace();
+	desc.doBumping = doBumping;
+	desc.player.invincePeriod = 1.0f;
+	desc.player.scripts[kMinigameScriptOnDamage] = "p_damage";
+
+	MinigameFollowerDesc racer = makeFollower("racer", 1.0f);
+	racer.bumpDamage = 3;
+	racer.hitPoints = 10;
+	racer.invincePeriod = 1.0f;
+	racer.scripts[kMinigameScriptOnHitFollower] = "e_hitfollow";
+	desc.enemies.push_back(racer);
+
+	return desc;
+}
+
+GTEST_TEST(SwoopMinigame, bumpingPushesThePlayerAside) {
+	SwoopMinigame &swoop = SwoopMinigame::get();
+	RecordingHost host;
+	swoop.start(makeBumpRace(true), {});
+	swoop.setHost(&host);
+
+	MinigameObject &player = *swoop.getPlayer();
+	MinigameObject &racer  = *swoop.getEnemy(1);
+
+	swoop.setFollowerPose(racer, glm::vec3(0.0f, 100.0f, 0.0f), glm::vec3(0, 1, 0));
+	swoop.setFollowerPose(racer, glm::vec3(0.0f, 100.0f, 0.0f), glm::vec3(0, 1, 0));
+	swoop.setFollowerPose(player, glm::vec3(0.5f, 90.0f, 0.0f), glm::vec3(0, 1, 0));
+	swoop.setFollowerPose(player, glm::vec3(0.5f, 100.0f, 0.0f), glm::vec3(0, 1, 0));
+
+	const int playerHP = swoop.getHitPoints(&player);
+
+	std::vector<MinigameHit> hits = swoop.detectHits();
+	ASSERT_EQ(hits.size(), 1U);
+	EXPECT_EQ(hits[0].type, MinigameHit::kFollowerHitFollower);
+	EXPECT_TRUE(hits[0].bump);
+	EXPECT_EQ(hits[0].other, &racer);
+
+	// Pushed sideways to just outside both radii (and 0.1 more).
+	EXPECT_NEAR(swoop.getPlayerOffset().x, 1.6f, 1e-4f);
+
+	int hpChange = 0;
+	host.behaviours["p_damage"] = [&](MinigameObject &) {
+		hpChange = swoop.getLastHPChange();
+	};
+	swoop.dispatchHits(hits);
+
+	EXPECT_EQ(host.count("p_hitfollow"), 1U);
+	EXPECT_EQ(host.count("e_hitfollow"), 1U);
+	EXPECT_EQ(host.count("p_damage"), 1U);
+
+	// The racer takes the player's bump damage; the player hears of the
+	// racer's, but its hit points are the script's to take.
+	EXPECT_EQ(swoop.getHitPoints(&racer), 5);
+	EXPECT_TRUE(swoop.isInvulnerable(&racer));
+	EXPECT_EQ(hpChange, -3);
+	EXPECT_EQ(swoop.getHitPoints(&player), playerHP);
+	EXPECT_TRUE(swoop.isInvulnerable(&player));
+
+	// Back to the minimum speed, and no acceleration the next frame.
+	EXPECT_FLOAT_EQ(swoop.getSpeed(), 10.0f);
+	swoop.step(0.1f);
+	EXPECT_FLOAT_EQ(swoop.getSpeed(), 10.0f);
+	swoop.step(0.1f);
+	EXPECT_GT(swoop.getSpeed(), 10.0f);
+
+	// Bumped again while invulnerable: pushed, but no more damage.
+	swoop.setFollowerPose(player, glm::vec3(0.5f, 100.0f, 0.0f), glm::vec3(0, 1, 0));
+	hits = swoop.detectHits();
+	ASSERT_EQ(hits.size(), 1U);
+	swoop.dispatchHits(hits);
+	EXPECT_EQ(swoop.getHitPoints(&racer), 5);
+	EXPECT_EQ(host.count("p_damage"), 1U);
+
+	swoop.setHost(nullptr);
+}
+
+GTEST_TEST(SwoopMinigame, withoutBumpingRacersArePassedThrough) {
+	SwoopMinigame &swoop = SwoopMinigame::get();
+	RecordingHost host;
+	swoop.start(makeBumpRace(false), {});
+	swoop.setHost(&host);
+
+	MinigameObject &player = *swoop.getPlayer();
+	MinigameObject &racer  = *swoop.getEnemy(1);
+
+	swoop.setFollowerPose(racer, glm::vec3(0.0f, 100.0f, 0.0f), glm::vec3(0, 1, 0));
+	swoop.setFollowerPose(player, glm::vec3(0.5f, 90.0f, 0.0f), glm::vec3(0, 1, 0));
+	swoop.setFollowerPose(player, glm::vec3(0.5f, 100.0f, 0.0f), glm::vec3(0, 1, 0));
+
+	EXPECT_TRUE(swoop.detectHits().empty());
+	EXPECT_FLOAT_EQ(swoop.getPlayerOffset().x, 0.0f);
+
+	swoop.setHost(nullptr);
+}
+
+GTEST_TEST(SwoopMinigame, bumpingOnTheBumpPlane) {
+	SwoopMinigame &swoop = SwoopMinigame::get();
+	MinigameDesc desc = makeBumpRace(true);
+	desc.bumpPlane = 1; // The plane across the player's X axis.
+	desc.player.tunnelNeg.y = -3.0f;
+	desc.player.tunnelPos.y =  3.0f;
+	swoop.start(desc, {});
+
+	MinigameObject &player = *swoop.getPlayer();
+	MinigameObject &racer  = *swoop.getEnemy(1);
+
+	// The player turned 90 degrees: its sideways (X) axis is world +Y.
+	const glm::mat3 turned(glm::rotate(glm::mat4(1.0f), 1.5707963f, glm::vec3(0, 0, 1)));
+
+	swoop.setFollowerPose(racer, glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(-1, 0, 0));
+	swoop.setFollowerPose(player, glm::vec3(1.0f, 0.5f, 0.0f), glm::vec3(-1, 0, 0), turned);
+	swoop.setFollowerPose(player, glm::vec3(1.0f, 0.5f, 0.0f), glm::vec3(-1, 0, 0), turned);
+
+	ASSERT_EQ(swoop.detectHits().size(), 1U);
+
+	// The racer is moved onto that plane (world y 0.5, level with the
+	// player), so the push is straight along world X: 2.1 from the racer,
+	// 1.1 further. In the player's turned frame, world X is its -Y.
+	EXPECT_NEAR(swoop.getPlayerOffset().x,  0.0f, 1e-4f);
+	EXPECT_NEAR(swoop.getPlayerOffset().y, -1.1f, 1e-4f);
+}
+
+GTEST_TEST(SwoopMinigame, targetOffsetAndInaccuracy) {
+	SwoopMinigame &swoop = SwoopMinigame::get();
+
+	MinigameDesc desc = makeTurret();
+	desc.player.targetOffset = glm::vec3(1.0f, 0.0f, 0.0f);
+	swoop.start(desc, {});
+
+	MinigameObject &player  = *swoop.getPlayer();
+	MinigameObject &fighter = *swoop.getEnemy(0);
+
+	// The offset turns with the player.
+	const glm::mat3 turned(glm::rotate(glm::mat4(1.0f), 1.5707963f, glm::vec3(0, 0, 1)));
+	swoop.setFollowerPose(player, glm::vec3(0.0f, 0.0f, 10.0f), glm::vec3(-1, 0, 0), turned);
+
+	const glm::vec3 aim = swoop.getTargetAimPoint(swoop.getPlayerState());
+	EXPECT_NEAR(aim.x, 0.0f, 1e-5f);
+	EXPECT_NEAR(aim.y, 1.0f, 1e-5f);
+	EXPECT_NEAR(aim.z, 10.0f, 1e-5f);
+
+	// A targeting bank fires at the aim point, not where the fighter faces.
+	swoop.setFollowerPose(fighter, glm::vec3(0.0f, 41.0f, 10.0f), glm::vec3(0.2f, -1, 0));
+	const glm::vec3 direction = swoop.getFireDirection(fighter, 0, glm::vec3(0.0f, 41.0f, 10.0f));
+	EXPECT_NEAR(direction.x, 0.0f, 1e-5f);
+	EXPECT_NEAR(direction.y, -1.0f, 1e-5f);
+	EXPECT_NEAR(direction.z, 0.0f, 1e-5f);
+
+	// Inaccuracy moves the aim across the line of fire, by radius * Inaccuracy.
+	const glm::vec3 jittered = SwoopMinigame::aimWithInaccuracy(glm::vec3(0.0f), glm::vec3(0.0f, 10.0f, 0.0f),
+	                                                            glm::vec3(1.0f, 1.0f, 0.0f), 2.0f);
+	const glm::vec3 expected = glm::normalize(glm::vec3(1.41421356f, 10.0f, 0.0f));
+	EXPECT_NEAR(jittered.x, expected.x, 1e-5f);
+	EXPECT_NEAR(jittered.y, expected.y, 1e-5f);
+	EXPECT_NEAR(jittered.z, 0.0f, 1e-5f);
+
+	swoop.getGunBank(&fighter, 0)->desc.inaccuracy = 0.5f;
+	for (int i = 0; i < 20; ++i) {
+		const glm::vec3 shot = swoop.getFireDirection(fighter, 0, glm::vec3(0.0f, 41.0f, 10.0f));
+		// The player's radius is 1: within 0.5 of the aim point, 40 away.
+		const float off = glm::length(glm::cross(shot, glm::vec3(0, -1, 0))) * 40.0f;
+		EXPECT_LE(off, 0.5f + 1e-3f);
+	}
+}
+
+GTEST_TEST(SwoopMinigame, onlyTargetingBanksFireOnTheirOwn) {
+	SwoopMinigame &swoop = SwoopMinigame::get();
+
+	MinigameDesc desc = makeTurret();
+	desc.enemies[0].gunBanks[0].sensingRadius = 0.0f;
+	swoop.start(desc, {});
+
+	MinigameObject &player  = *swoop.getPlayer();
+	MinigameObject &fighter = *swoop.getEnemy(0);
+
+	swoop.setFollowerPose(player, glm::vec3(0.0f), glm::vec3(0, 1, 0));
+	swoop.setFollowerPose(fighter, glm::vec3(0.0f, 40.0f, 0.0f), glm::vec3(1, 0, 0));
+
+	// Facing the player or not, it doesn't fire by itself.
+	EXPECT_TRUE(swoop.getEnemyFireRequests().empty());
+	swoop.setFollowerPose(fighter, glm::vec3(0.0f, 40.0f, 0.0f), glm::vec3(0, -1, 0));
+	EXPECT_TRUE(swoop.getEnemyFireRequests().empty());
+
+	// Fired by a script, it shoots straight ahead.
+	swoop.setFollowerPose(fighter, glm::vec3(0.0f, 40.0f, 0.0f), glm::vec3(1, 0, 0));
+	const glm::vec3 direction = swoop.getFireDirection(fighter, 0, glm::vec3(0.0f, 40.0f, 0.0f));
+	EXPECT_FLOAT_EQ(direction.x, 1.0f);
+	EXPECT_FLOAT_EQ(direction.y, 0.0f);
+}
+
+GTEST_TEST(SwoopMinigame, enemyAnimationEvents) {
+	SwoopMinigame &swoop = SwoopMinigame::get();
+	RecordingHost host;
+
+	MinigameDesc desc = makeTurret();
+	desc.enemies[0].scripts[kMinigameScriptOnAnimEvent] = "e_animevent";
+	swoop.start(desc, {});
+	swoop.setHost(&host);
+
+	MinigameObject &fighter = *swoop.getEnemy(0);
+
+	Common::UString seen;
+	host.behaviours["e_animevent"] = [&](MinigameObject &self) {
+		seen = self.getTag() + ":" + swoop.getLastEvent() + ":" + swoop.getLastEventModelName();
+	};
+
+	EXPECT_TRUE(swoop.onAnimEvent(fighter, "custom_strafe", "fighter"));
+	EXPECT_EQ(seen, fighter.getTag() + ":strafe:fighter");
+	EXPECT_FALSE(swoop.onAnimEvent(fighter, "snd_engine", "fighter"));
+	EXPECT_EQ(host.count("e_animevent"), 1U);
+
+	swoop.setHost(nullptr);
+}
+

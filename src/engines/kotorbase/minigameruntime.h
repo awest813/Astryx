@@ -140,6 +140,8 @@ private:
 	/** Place a follower's models and tell the simulation where it is. */
 	void placeFollower(FollowerModels &follower, float dt, bool isPlayer);
 	void placeBullets();
+	/** Run the OnAnimEvent of a follower for its track's and models' events. */
+	void routeAnimationEvents(FollowerModels &follower);
 	void placeCamera();
 	void applyPerspective();
 

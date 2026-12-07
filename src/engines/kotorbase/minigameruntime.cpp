@@ -267,9 +267,10 @@ void MinigameRuntime::loadFollower(FollowerModels &follower, const MinigameFollo
 			if (isPlayer && (_minigame.getType() == kMinigameTypeSwoop)) {
 				follower.trackRate = _minigame.getTrackRate();
 				follower.track->setAnimationSpeed(follower.trackRate);
-				// Its events ("custom_*") run the player's OnAnimEvent.
-				follower.track->setAnimationEventsEnabled(true);
 			}
+
+			// Its events ("custom_*") run the follower's OnAnimEvent.
+			follower.track->setAnimationEventsEnabled(true);
 		}
 	}
 
@@ -284,9 +285,8 @@ void MinigameRuntime::loadFollower(FollowerModels &follower, const MinigameFollo
 		if (!partModel.model)
 			continue;
 
-		// The player's models' events run its OnAnimEvent too (KotOR.js).
-		if (isPlayer)
-			partModel.model->setAnimationEventsEnabled(true);
+		// The models' events run the follower's OnAnimEvent too (KotOR.js).
+		partModel.model->setAnimationEventsEnabled(true);
 
 		// KotOR.js hides a model that is the camera model.
 		if (!desc.camera.equalsIgnoreCase(part.model))
@@ -402,24 +402,11 @@ void MinigameRuntime::update(float dt) {
 		if (_minigame.isActive())
 			_minigame.onTrackLoop(*follower);
 
-	// The animation events of the swoop's track and the player's models.
-	if (_player.object) {
-		std::vector<Graphics::Aurora::Model *> sources;
-		if (_player.track)
-			sources.push_back(_player.track.get());
-		for (PartModel &part : _player.parts)
-			if (part.model)
-				sources.push_back(part.model.get());
-
-		for (Graphics::Aurora::Model *source : sources) {
-			std::vector<Graphics::Aurora::Model::FiredAnimationEvent> events;
-			source->takeAnimationEvents(events);
-
-			for (const Graphics::Aurora::Model::FiredAnimationEvent &event : events)
-				if (_minigame.isActive())
-					_minigame.onAnimEvent(*_player.object, event.name, source->getName());
-		}
-	}
+	// The animation events of the followers' tracks and models.
+	routeAnimationEvents(_player);
+	for (std::unique_ptr<FollowerModels> &enemy : _enemies)
+		if (enemy)
+			routeAnimationEvents(*enemy);
 
 	// Enemies fire when the player is in their sights.
 	std::map<MinigameObject *, std::vector<size_t>> enemyShots;
@@ -543,7 +530,29 @@ void MinigameRuntime::placeFollower(FollowerModels &follower, float dt, bool isP
 	}
 
 	const glm::vec3 forward = glm::mat3(follower.container) * glm::vec3(0.0f, 1.0f, 0.0f);
-	_minigame.setFollowerPose(*follower.object, translation(follower.container), forward);
+	_minigame.setFollowerPose(*follower.object, translation(follower.container), forward,
+	                          glm::mat3(follower.container));
+}
+
+void MinigameRuntime::routeAnimationEvents(FollowerModels &follower) {
+	if (!follower.object)
+		return;
+
+	std::vector<Graphics::Aurora::Model *> sources;
+	if (follower.track)
+		sources.push_back(follower.track.get());
+	for (PartModel &part : follower.parts)
+		if (part.model)
+			sources.push_back(part.model.get());
+
+	for (Graphics::Aurora::Model *source : sources) {
+		std::vector<Graphics::Aurora::Model::FiredAnimationEvent> events;
+		source->takeAnimationEvents(events);
+
+		for (const Graphics::Aurora::Model::FiredAnimationEvent &event : events)
+			if (_minigame.isActive())
+				_minigame.onAnimEvent(*follower.object, event.name, source->getName());
+	}
 }
 
 void MinigameRuntime::placeBullets() {
@@ -677,7 +686,7 @@ void MinigameRuntime::fireGuns(FollowerModels &follower, MinigameObject &shooter
 		const glm::vec3 muzzle = getMuzzle(follower, bank);
 		GfxMan.unlockFrame();
 
-		if (!_minigame.fire(shooter, bank, muzzle, state->forward))
+		if (!_minigame.fire(shooter, bank, muzzle, _minigame.getFireDirection(shooter, bank, muzzle)))
 			continue;
 
 		fired = true;

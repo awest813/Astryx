@@ -107,22 +107,34 @@ new way:
   100 and moves towards `Maximum_Speed` by (max − min) / `Accel_Secs` a
   second; steering eases up to `MovementPerSec` (default 6) at
   `LateralAccel` (default 60) and back down when let go. The
-  `custom_*` animation events of its track and models run the player's
-  `OnAnimEvent`
+  `custom_*` animation events of a follower's track and models run its
+  `OnAnimEvent`, the enemies' too
   (`SWMG_GetLastEvent` is the rest of the name). In KotOR I, W and S
   don't run `OnAccelerate`/`OnBrake` (KotOR II's gears do); fire runs
   `OnFire`. The turret
   turns at 1 rad/s inside its tunnel (degrees) and fires its gun banks;
-  enemies ride their track's first animation, fire when aiming at the
-  player, and `OnTrackLoop` runs each time it loops. Assumptions to check:
+  enemies ride their track's first animation and `OnTrackLoop` runs each
+  time it loops. As KotOR.js, only an enemy gun bank with a
+  `Sensing_Radius` fires by itself: when the player's aim point (its
+  position plus `Target_Offset`, turned with it) is within that radius
+  and inside `Horiz_Spread`/`Vert_Spread` degrees of the enemy's facing;
+  it shoots at that point, off by up to the player's radius ×
+  `Inaccuracy`. Other banks fire straight ahead, and only when scripts
+  fire them. With `DoBumping`, a swoop that runs into a racer is pushed
+  out of it (on the `Bump_Plane`, up to three passes a frame): the racer
+  takes the player's `Bump_Damage` and turns invulnerable, both
+  `OnHitFollower`s run, and the player, unless invulnerable, drops to its
+  minimum speed, misses a frame's acceleration and runs `OnDamage` with
+  `SWMG_GetLastHPChange` the racer's bump damage (its hit points are the
+  script's to take). Without `DoBumping` racers are passed through;
+  triggers only run `OnHitFollower`. Assumptions to check:
   the player `OnHeartbeat` runs **every frame** (as KotOR.js); swoop
   collisions are flat (X/Y only) — obstacles by their model's bounding box,
   enemies/triggers (the likely finish line) by `Sphere_Radius` (1.0 if 0);
   the camera is the `Camera` model's `camerahook`, else a chase camera;
-  `Start_Offset` places the swoop. Not done: `Target_Offset`,
-  `UseInertia`'s track keys, bumping (`DoBumping`), gun
-  spread/inaccuracy, enemies' animation events, and a swoop HUD (KotOR.js
-  has none either). The race ends only when its scripts leave the module.
+  `Start_Offset` places the swoop; a targeting gun's model doesn't turn
+  towards the player (its bullets do aim). Not done: `UseInertia`'s track
+  keys, and a swoop HUD (KotOR.js has none either). The race ends only when its scripts leave the module.
 - **Pazaak** follows KotOR.js' rules (a 40-card main deck that lasts the
   match, four side cards dealt from a ten-card side deck, bust checked at
   the end of the turn, auto-stand on 20 or nine cards, first to three sets,
