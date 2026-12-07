@@ -95,6 +95,8 @@ public:
 	void showCursor(bool show);
 	/** Set position to the cursor. */
 	void setCursorPosition(int x, int y);
+	/** Does the window have the keyboard and mouse focus? */
+	bool hasInputFocus() const;
 
 	void beginScene();
 	void endScene();

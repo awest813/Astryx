@@ -318,7 +318,8 @@ void PazaakGUI::callbackActive(Widget &widget) {
 			_negative[index] = !_negative[index];
 	} else if (tag.beginsWith("BTN_PLRSIDE")) {
 		const int index = atoi(tag.c_str() + 11);
-		if ((index < 0) || (index >= PazaakGame::kHandSize))
+		if ((index < 0) || (index >= PazaakGame::kHandSize) ||
+		    (static_cast<size_t>(index) >= _game.getTable(PazaakGame::kSidePlayer).hand.size()))
 			return;
 
 		// Wasting a side card on a low total: warned, but it's played.
@@ -351,6 +352,9 @@ void PazaakGUI::callbackKeyInput(const Events::Key &key, const Events::EventType
 
 	if (dialog.getAccepted())
 		_returnCode = kReturnCodeForfeit;
+
+	// The opponent doesn't play on while the player is asked.
+	_lastTime = EventMan.getTimestamp();
 }
 
 } // End of namespace KotOR

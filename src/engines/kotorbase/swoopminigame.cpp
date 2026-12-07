@@ -43,8 +43,8 @@ namespace KotORBase {
 
 namespace {
 
-/** KotOR.js turns the turret by 1 radian per second. */
-const float kTurretTurnRate = 57.2957795f;
+/** Mouse movement, in pixels a frame, that counts as a full axis (KotOR.js MG_MOUSE_POLL_SCALE). */
+const float kMousePollScale = 20.0f;
 
 /** How often the player is pushed out of enemies in a frame (KotOR.js FOLLOWER_HIT_PASSES). */
 const int kBumpPasses = 3;
@@ -151,11 +151,21 @@ bool rayHitsSphere(const glm::vec3 &origin, const glm::vec3 &direction,
 	return glm::dot(d, d) <= radius * radius;
 }
 
-float clampToTunnel(float value, float neg, float pos, bool infinite) {
-	if (infinite || (pos <= neg))
-		return value;
+float clampToTunnel(float value, float origin, float neg, float pos, bool infinite, bool wrapDegrees) {
+	if (infinite) {
+		if (!wrapDegrees)
+			return value;
 
-	return std::max(neg, std::min(pos, value));
+		value = std::fmod(value, 360.0f);
+		return (value < 0.0f) ? (value + 360.0f) : value;
+	}
+
+	if (value > (origin + pos))
+		return origin + pos;
+	if (value < (origin + neg))
+		return origin + neg;
+
+	return value;
 }
 
 // '---
@@ -180,6 +190,7 @@ void SwoopMinigame::reset() {
 	_nextBulletID = 1;
 
 	_input = MinigameInput();
+	_mouseMotion = glm::vec2(0.0f);
 
 	_lateralAccel = 0.0f;
 	_speed        = 0.0f;
@@ -485,25 +496,45 @@ void SwoopMinigame::movePlayer(float dt) {
 		offset += steer(axis, dt);
 
 	} else if (_desc.type == kMinigameTypeTurret) {
-		// Up/down pitch around X, left/right turn around Z.
-		const float turn = kTurretTurnRate * dt;
-
-		float vertical = 0.0f;
-		if (_input.up && !_input.down)
-			vertical = turn;
-		else if (_input.down && !_input.up)
-			vertical = -turn;
+		// KotOR.js MiniGame.updateAxis: the turret turns with the same
+		// easing as a swoop steers (MovementPerSec in degrees a second),
+		// left/right around Z and up/down around X.
+		float horizontal = 0.0f, vertical = 0.0f;
+		if (_input.left)
+			horizontal -= 1.0f;
+		if (_input.right)
+			horizontal += 1.0f;
+		if (_input.up)
+			vertical += 1.0f;
+		if (_input.down)
+			vertical -= 1.0f;
 
 		if (_reverseVertical)
 			vertical = -vertical;
 
-		offset.x += vertical;
+		offset += steer(glm::vec3(vertical, 0.0f, -horizontal), dt);
 
-		if (_input.left && !_input.right)
-			offset.z += turn;
-		else if (_input.right && !_input.left)
-			offset.z -= turn;
+		// KotOR.js MiniGame.updateMouse: up to MovementPerSec along the
+		// ARE's mouse axes (1/2/3: X/Y/Z, negative: reversed).
+		auto clampAxis = [](float v) { return std::max(-1.0f, std::min(1.0f, v / kMousePollScale)); };
+
+		const float mouseX = clampAxis(_mouseMotion.x);
+		const float mouseY = clampAxis(_mouseMotion.y) * (_reverseVertical ? -1.0f : 1.0f);
+		const float scale  = _movementPerSec * dt;
+
+		auto applyMouse = [&](int axis, float amount) {
+			const int which = std::abs(axis);
+			if ((which < 1) || (which > 3) || (amount == 0.0f))
+				return;
+
+			offset[which - 1] -= ((axis < 0) ? -amount : amount) * scale;
+		};
+
+		applyMouse(_desc.mouseAxisX * (_desc.mouseFlipX ? -1 : 1), mouseX);
+		applyMouse(_desc.mouseAxisY * (_desc.mouseFlipY ? -1 : 1), mouseY);
 	}
+
+	_mouseMotion = glm::vec2(0.0f);
 
 	setPlayerOffset(offset);
 }
@@ -1229,8 +1260,8 @@ void SwoopMinigame::checkDeath(MinigameFollower &follower) {
 
 void SwoopMinigame::setPlayerOffset(const glm::vec3 &offset) {
 	for (int axis = 0; axis < 3; ++axis)
-		_offset[axis] = clampToTunnel(offset[axis], _tunnelNeg[axis], _tunnelPos[axis],
-		                              _tunnelInfinite[axis] != 0.0f);
+		_offset[axis] = clampToTunnel(offset[axis], _origin[axis], _tunnelNeg[axis], _tunnelPos[axis],
+		                              _tunnelInfinite[axis] != 0.0f, _desc.type == kMinigameTypeTurret);
 }
 
 void SwoopMinigame::setTunnelPos(const glm::vec3 &bound) {
@@ -1246,10 +1277,6 @@ void SwoopMinigame::setTunnelNeg(const glm::vec3 &bound) {
 void SwoopMinigame::setTunnelInfinite(const glm::vec3 &infinite) {
 	_tunnelInfinite = infinite;
 	setPlayerOffset(_offset);
-}
-
-float SwoopMinigame::getTurretTurnRate() {
-	return kTurretTurnRate;
 }
 
 void SwoopMinigame::setPlayerInvincibility(float seconds) {

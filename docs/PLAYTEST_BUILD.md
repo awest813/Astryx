@@ -112,7 +112,12 @@ new way:
   (`SWMG_GetLastEvent` is the rest of the name). In KotOR I, W and S
   don't run `OnAccelerate`/`OnBrake` (KotOR II's gears do); fire runs
   `OnFire`. The turret
-  turns at 1 rad/s inside its tunnel (degrees) and fires its gun banks;
+  turns with the same easing, up to `MovementPerSec` (default 90) degrees
+  a second, inside its tunnel. Up aims up; the "reverse minigame Y axis"
+  option flips it. KotOR.js's keys aim down, but its stick aims up. The
+  mouse aims too, along the ARE's `Mouse` axes (KotOR.js: 20 pixels a
+  frame is a full axis, and the cursor is held in the middle of the
+  window). The turret fires its gun banks;
   enemies ride their track's first animation and `OnTrackLoop` runs each
   time it loops. As KotOR.js, only an enemy gun bank with a
   `Sensing_Radius` fires by itself: when the player's aim point (its
@@ -132,7 +137,9 @@ new way:
   collisions are flat (X/Y only) — obstacles by their model's bounding box,
   enemies/triggers (the likely finish line) by `Sphere_Radius` (1.0 if 0);
   the camera is the `Camera` model's `camerahook`, else a chase camera;
-  `Start_Offset` places the swoop; a targeting gun's model doesn't turn
+  `Start_Offset` places the swoop, and the tunnel is around it
+  (KotOR.js KeepInTunnel). An empty tunnel axis holds still; a turret's
+  infinite axis goes round 360°. a targeting gun's model doesn't turn
   towards the player (its bullets do aim). With `UseInertia`, a change in
   the track hook's velocity (less its part across the `Bump_Plane`) carries
   the swoop the other way in its tunnel, so it drifts out of bends. This

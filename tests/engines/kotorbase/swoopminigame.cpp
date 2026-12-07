@@ -135,6 +135,7 @@ MinigameDesc makeSwoopRace() {
 MinigameDesc makeTurret() {
 	MinigameDesc desc;
 	desc.type = kMinigameTypeTurret;
+	desc.movementPerSec = 90.0f; // The ARE default for a turret.
 
 	desc.player = makeFollower("turret", 1.0f);
 	desc.player.hitPoints = 50;
@@ -357,11 +358,20 @@ GTEST_TEST(SwoopMinigameGeometry, rayHitsSphere) {
 }
 
 GTEST_TEST(SwoopMinigameGeometry, clampToTunnel) {
-	EXPECT_FLOAT_EQ(clampToTunnel( 5.0f, -2.0f, 2.0f, false),  2.0f);
-	EXPECT_FLOAT_EQ(clampToTunnel(-5.0f, -2.0f, 2.0f, false), -2.0f);
-	EXPECT_FLOAT_EQ(clampToTunnel( 5.0f, -2.0f, 2.0f, true ),  5.0f);
-	// An empty tunnel doesn't lock the axis.
-	EXPECT_FLOAT_EQ(clampToTunnel( 5.0f,  0.0f, 0.0f, false),  5.0f);
+	EXPECT_FLOAT_EQ(clampToTunnel( 5.0f, 0.0f, -2.0f, 2.0f, false),  2.0f);
+	EXPECT_FLOAT_EQ(clampToTunnel(-5.0f, 0.0f, -2.0f, 2.0f, false), -2.0f);
+	EXPECT_FLOAT_EQ(clampToTunnel( 5.0f, 0.0f, -2.0f, 2.0f, true ),  5.0f);
+
+	// Around the origin (the start offset).
+	EXPECT_FLOAT_EQ(clampToTunnel( 5.0f, 2.0f, -2.0f, 2.0f, false),  4.0f);
+	EXPECT_FLOAT_EQ(clampToTunnel(-1.0f, 2.0f, -2.0f, 2.0f, false),  0.0f);
+
+	// An empty tunnel holds the axis at the origin (KotOR.js KeepInTunnel).
+	EXPECT_FLOAT_EQ(clampToTunnel( 5.0f, 1.0f,  0.0f, 0.0f, false),  1.0f);
+
+	// A turret's infinite axis goes round.
+	EXPECT_FLOAT_EQ(clampToTunnel( 370.0f, 0.0f, 0.0f, 0.0f, true, true),  10.0f);
+	EXPECT_FLOAT_EQ(clampToTunnel( -10.0f, 0.0f, 0.0f, 0.0f, true, true), 350.0f);
 }
 
 // '---
@@ -479,7 +489,8 @@ GTEST_TEST(SwoopMinigame, steeringHasInertia) {
 	EXPECT_NEAR(swoop.getLateralSpeed(), 6.0f, 0.05f);
 	for (int i = 0; i < 30; ++i)
 		swoop.step(1.0f / 60.0f);
-	EXPECT_FLOAT_EQ(swoop.getPlayerOffset().x, 3.0f);
+	// The tunnel is around the start offset: 1 + 3.
+	EXPECT_FLOAT_EQ(swoop.getPlayerOffset().x, 4.0f);
 
 	// Let go, and it slows to a halt.
 	swoop.setInput(MinigameInput());
@@ -496,11 +507,11 @@ GTEST_TEST(SwoopMinigame, steeringHasInertia) {
 	EXPECT_LT(swoop.getLateralSpeed(), -1.0f);
 	swoop.step(2.0f);
 	EXPECT_NEAR(swoop.getLateralSpeed(), -6.0f, 0.05f);
-	EXPECT_FLOAT_EQ(swoop.getPlayerOffset().x, -3.0f);
+	EXPECT_FLOAT_EQ(swoop.getPlayerOffset().x, -2.0f);
 
 	// Scripts move the walls; the player is pushed back inside.
 	swoop.setTunnelNeg(glm::vec3(-0.5f, 0.0f, 0.0f));
-	EXPECT_FLOAT_EQ(swoop.getPlayerOffset().x, -0.5f);
+	EXPECT_FLOAT_EQ(swoop.getPlayerOffset().x, 0.5f);
 
 	swoop.setTunnelInfinite(glm::vec3(1.0f, 0.0f, 0.0f));
 	swoop.setPlayerOffset(glm::vec3(-10.0f, swoop.getPlayerOffset().y, 0.0f));
@@ -670,27 +681,65 @@ GTEST_TEST(SwoopMinigame, turretRotatesWithinTheTunnel) {
 	SwoopMinigame &swoop = SwoopMinigame::get();
 	swoop.start(makeTurret(), {});
 
-	const float rate = SwoopMinigame::getTurretTurnRate();
-
+	// Up aims up (+X), left turns left (+Z), easing in (KotOR.js MiniGame.updateAxis).
 	MinigameInput input;
 	input.up = true;
 	input.left = true;
 	swoop.setInput(input);
-	swoop.step(0.5f);
-	EXPECT_FLOAT_EQ(swoop.getPlayerOffset().x, rate * 0.5f);
-	EXPECT_FLOAT_EQ(swoop.getPlayerOffset().z, rate * 0.5f);
+	swoop.step(0.1f);
+	const glm::vec3 first = swoop.getPlayerOffset();
+	EXPECT_GT(first.x, 0.0f);
+	EXPECT_GT(first.z, 0.0f);
 
-	swoop.step(2.0f);
+	swoop.step(0.1f);
+	EXPECT_GT(swoop.getPlayerOffset().x - first.x, first.x);
+
+	// Never faster than MovementPerSec (90 degrees a second).
+	for (int i = 0; i < 4; ++i)
+		swoop.step(0.1f);
+	EXPECT_LE(swoop.getPlayerOffset().x, 90.0f * 0.6f);
+
+	for (int i = 0; i < 50; ++i)
+		swoop.step(0.1f);
 	EXPECT_FLOAT_EQ(swoop.getPlayerOffset().x, 45.0f);
 	EXPECT_FLOAT_EQ(swoop.getPlayerOffset().z, 90.0f);
 
+	// Reversed, up aims down: once the turn the other way has slowed down
+	// (the wall doesn't stop it, KotOR.js KeepInTunnel).
 	swoop.setReverseVerticalInput(true);
-	swoop.step(0.1f);
-	EXPECT_FLOAT_EQ(swoop.getPlayerOffset().x, 45.0f - rate * 0.1f);
+	for (int i = 0; i < 20; ++i)
+		swoop.step(0.1f);
+	EXPECT_LT(swoop.getPlayerOffset().x, 45.0f);
 	swoop.setReverseVerticalInput(false);
 
 	// The turret doesn't drive forward.
 	EXPECT_FLOAT_EQ(swoop.getPlayerOffset().y, 0.0f);
+}
+
+GTEST_TEST(SwoopMinigame, turretAimsWithTheMouse) {
+	SwoopMinigame &swoop = SwoopMinigame::get();
+
+	MinigameDesc desc = makeTurret();
+	desc.mouseAxisX = 3; // Sideways turns around Z...
+	desc.mouseAxisY = 1; // ...up and down around X.
+	swoop.start(desc, {});
+
+	// 20 pixels a frame or more is a full axis: MovementPerSec * dt.
+	swoop.setMouseMotion(40.0f, 10.0f);
+	swoop.step(0.1f);
+	EXPECT_FLOAT_EQ(swoop.getPlayerOffset().z, -9.0f);
+	EXPECT_FLOAT_EQ(swoop.getPlayerOffset().x, -4.5f);
+
+	// Used up by the step.
+	swoop.step(0.1f);
+	EXPECT_FLOAT_EQ(swoop.getPlayerOffset().z, -9.0f);
+
+	// FlipAxisY.
+	desc.mouseFlipY = true;
+	swoop.start(desc, {});
+	swoop.setMouseMotion(0.0f, 10.0f);
+	swoop.step(0.1f);
+	EXPECT_FLOAT_EQ(swoop.getPlayerOffset().x, 4.5f);
 }
 
 GTEST_TEST(SwoopMinigame, turretShootsDownAFighter) {

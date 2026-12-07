@@ -239,9 +239,9 @@ MinigameFollowerDesc MinigameDesc::parseFollower(const Aurora::GFF3Struct &gff) 
 	                               readFloat(gff, { "TunnelZPos" }));
 	follower.tunnelInfinite = readVector(gff, { "TunnelInfinite", "Tunnellnfinite" });
 
-	follower.startOffset  = glm::vec3(readFloat(gff, "Start_Offset_X"),
-	                                  readFloat(gff, "Start_Offset_Y"),
-	                                  readFloat(gff, "Start_Offset_Z"));
+	follower.startOffset  = glm::vec3(readFloat(gff, { "Start_Offset_X", "XOrigin" }),
+	                                  readFloat(gff, { "Start_Offset_Y", "YOrigin" }),
+	                                  readFloat(gff, { "Start_Offset_Z", "ZOrigin" }));
 	follower.targetOffset = glm::vec3(readFloat(gff, "Target_Offset_X"),
 	                                  readFloat(gff, "Target_Offset_Y"),
 	                                  readFloat(gff, "Target_Offset_Z"));

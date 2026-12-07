@@ -40,6 +40,7 @@
 #include "src/aurora/lytfile.h"
 
 #include "src/graphics/graphics.h"
+#include "src/graphics/windowman.h"
 #include "src/graphics/camera.h"
 
 #include "src/graphics/aurora/model.h"
@@ -70,8 +71,9 @@ namespace {
 const char *const kNodeModelHook  = "modelhook";
 /** The camera node of a player's camera model (KotOR.js FollowerCamera). */
 const char *const kNodeCameraHook = "camerahook";
-/** Where a gun bank's bullets leave the gun model (KotOR.js ModuleMGGunBank). */
-const char *const kNodeBulletHook = "bullethook0";
+/** Where a gun bank's bullets leave the gun model (KotOR.js MiniGameGunBank): "bullethook0", else "bullethook". */
+const char *const kNodeBulletHook  = "bullethook0";
+const char *const kNodeBulletHook2 = "bullethook";
 
 /** Enemies idle in this animation while alive (KotOR.js ModuleMGEnemy.update). */
 const char *const kAnimationReady = "ready_01";
@@ -377,7 +379,16 @@ void MinigameRuntime::update(float dt) {
 		return;
 
 	_minigame.setInput(_input);
+	_minigame.setMouseMotion(_mouseMotion.x, _mouseMotion.y);
+	_mouseMotion = glm::vec2(0.0f);
 	_minigame.step(dt);
+
+	// A turret aims with the mouse: keep the cursor in the middle of the
+	// window (KotOR.js recenters it every frame), so it never hits an edge.
+	if ((_minigame.getType() == kMinigameTypeTurret) && WindowMan.hasInputFocus()) {
+		WindowMan.setCursorPosition(WindowMan.getWindowWidth() / 2, WindowMan.getWindowHeight() / 2);
+		_mouseCentered = true;
+	}
 
 	if (_accelerateRequested) {
 		_accelerateRequested = false;
@@ -673,7 +684,10 @@ glm::vec3 MinigameRuntime::getMuzzle(FollowerModels &follower, size_t bank) {
 		if ((angle != 0.0f) && ((ax != 0.0f) || (ay != 0.0f) || (az != 0.0f)))
 			gunWorld = glm::rotate(gunWorld, Common::deg2rad(angle), glm::vec3(ax, ay, az));
 
-		if (const Graphics::Aurora::ModelNode *hook = gun.getNode(kNodeBulletHook))
+		const Graphics::Aurora::ModelNode *hook = gun.getNode(kNodeBulletHook);
+		if (!hook)
+			hook = gun.getNode(kNodeBulletHook2);
+		if (hook)
 			return translation(gunWorld * composeNodeTransform(*hook));
 
 		return glm::vec3(x, y, z);
@@ -718,6 +732,17 @@ bool MinigameRuntime::handleEvent(const Events::Event &event) {
 
 		case Events::kEventKeyUp:
 			return handleKey(event, false);
+
+		case Events::kEventMouseMove:
+			// The move that put the cursor in the middle isn't the player's.
+			if (_mouseCentered && (event.motion.x == WindowMan.getWindowWidth() / 2) &&
+			    (event.motion.y == WindowMan.getWindowHeight() / 2)) {
+				_mouseCentered = false;
+				return true;
+			}
+
+			_mouseMotion += glm::vec2(event.motion.xrel, event.motion.yrel);
+			return true;
 
 		case Events::kEventMouseDown:
 			if (event.button.button == SDL_BUTTON_LEFT) {
@@ -833,6 +858,11 @@ void MinigameRuntime::onDeath(MinigameObject &object) {
 
 	// The track stops (KotOR.js ModuleMGEnemy.update).
 	models->trackMoving = false;
+	if (models->track) {
+		GfxMan.lockFrame();
+		models->track->setAnimationSpeed(0.0f);
+		GfxMan.unlockFrame();
+	}
 
 	if (object.getMinigameKind() == kMinigameObjectEnemy) {
 		float linger = kDeadEnemyLinger;

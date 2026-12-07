@@ -37,6 +37,7 @@
 #include <memory>
 #include <vector>
 
+#include "external/glm/vec2.hpp"
 #include "external/glm/vec3.hpp"
 #include "external/glm/mat4x4.hpp"
 
@@ -122,6 +123,8 @@ private:
 	std::map<uint32_t, std::unique_ptr<Graphics::Aurora::Model>> _bullets;
 
 	MinigameInput _input;
+	glm::vec2 _mouseMotion { 0.0f }; ///< Mouse movement since the last frame, in pixels.
+	bool _mouseCentered { false };   ///< The cursor was put in the middle of the window.
 	bool _firing { false };
 	bool _accelerateRequested { false };
 	bool _brakeRequested { false };

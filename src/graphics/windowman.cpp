@@ -376,6 +376,10 @@ void WindowManager::setCursorPosition(int x, int y) {
 	SDL_WarpMouseInWindow(_window, x, y);
 }
 
+bool WindowManager::hasInputFocus() const {
+	return _window && ((SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS) != 0);
+}
+
 void WindowManager::beginScene() {
 	ImGui_ImplSDL2_NewFrame(_window);
 

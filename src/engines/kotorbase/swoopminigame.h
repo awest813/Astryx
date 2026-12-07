@@ -44,6 +44,7 @@
 #include <set>
 #include <vector>
 
+#include "external/glm/vec2.hpp"
 #include "external/glm/vec3.hpp"
 #include "external/glm/mat3x3.hpp"
 
@@ -201,8 +202,9 @@ bool segmentHitsBox(const glm::vec3 &a, const glm::vec3 &b,
 bool rayHitsSphere(const glm::vec3 &origin, const glm::vec3 &direction,
                    const glm::vec3 &center, float radius, float range);
 
-/** Clamp a value into the tunnel [neg, pos], unless infinite or the tunnel is empty (pos <= neg). */
-float clampToTunnel(float value, float neg, float pos, bool infinite);
+/** KeepInTunnel (KotOR.js): clamp a value into [origin + neg, origin + pos]. An
+ *  infinite axis isn't clamped; if @p wrapDegrees (a turret's), it's kept within [0, 360). */
+float clampToTunnel(float value, float origin, float neg, float pos, bool infinite, bool wrapDegrees = false);
 
 // '---
 
@@ -372,8 +374,9 @@ public:
 	void setPlayerOrigin(const glm::vec3 &origin) { _origin = origin; }
 	const glm::vec3 &getPlayerOrigin() const { return _origin; }
 
-	/** Turret rotation speed, degrees per second. */
-	static float getTurretTurnRate();
+	/** The mouse moved this far (in pixels) since the last step: a turret aims with it. */
+	void setMouseMotion(float dx, float dy) { _mouseMotion = glm::vec2(dx, dy); }
+
 	void setReverseVerticalInput(bool reverse) { _reverseVertical = reverse; }
 
 	/** Player invincibility: seconds left of it. */
@@ -441,6 +444,7 @@ private:
 	uint32_t _nextBulletID { 1 };
 
 	MinigameInput _input;
+	glm::vec2 _mouseMotion { 0.0f };
 	bool _reverseVertical { false };
 
 	float _lateralAccel { 0.0f };
