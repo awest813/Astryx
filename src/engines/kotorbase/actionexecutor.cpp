@@ -701,8 +701,35 @@ void ActionExecutor::executeAttackObject(Action &action, const ExecutionContext 
 		return;
 	}
 
-	float x, y, _;
-	action.object->getPosition(x, y, _);
+	float x, y, z;
+	action.object->getPosition(x, y, z);
+
+	// Jedi Guardian Force Jump: leap directly to melee range when initiating
+	// a lightsaber attack against a creature 10m-25m away with line of sight.
+	if (action.choreographyFlags <= 0 && !ctx.creature->isInCombat() &&
+	    ctx.creature->hasLightsaberEquipped() &&
+	    (ctx.creature->hasFeat(kFeatForceJump) ||
+	     ctx.creature->hasFeat(kFeatForceJumpAdvanced) ||
+	     ctx.creature->hasFeat(kFeatForceJumpMastery)) &&
+	    ObjectContainer::toCreature(action.object)) {
+		float cx, cy, cz;
+		ctx.creature->getPosition(cx, cy, cz);
+		const glm::vec2 delta(x - cx, y - cy);
+		const float dist = glm::length(delta);
+		if (dist >= 10.0f && dist <= 25.0f && ctx.area && ctx.area->hasLineOfSight(ctx.creature, action.object)) {
+			const glm::vec2 dir = delta / dist;
+			const float stopDist = MAX(ctx.creature->getMaxAttackRange() * 0.75f, 1.25f);
+			const glm::vec2 land = glm::vec2(x, y) - dir * stopDist;
+			const float landZ = ctx.area->evaluateElevation(land.x, land.y);
+			ctx.creature->setPosition(land.x, land.y, landZ);
+			ctx.creature->makeLookAt(x, y);
+			ctx.creature->playAnimation("fjump", false);
+			Object *target = action.object;
+			ctx.creature->popAction();
+			ctx.creature->startCombat(target, ctx.area->_module->getNextCombatRound());
+			return;
+		}
+	}
 
 	const float range = ctx.creature->getMaxAttackRange() +
 	                    (ObjectContainer::toSituated(action.object) ? BashRules::kExtraReach : 0.0f);
@@ -1030,7 +1057,7 @@ bool ActionExecutor::castSpell(const Action &action, const ExecutionContext &ctx
 		return false;
 	}
 
-	int saveDC = 10 + caster->getHitDice() + caster->getAbilityModifier(kAbilityWisdom);
+	int saveDC = caster->getForcePowerSaveDC();
 	bool harmful = spell ? spell->hostile : false;
 
 	// Hostile targeted powers need line of sight past closed doors (before spending FP).

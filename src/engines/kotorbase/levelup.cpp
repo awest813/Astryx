@@ -241,8 +241,12 @@ void applyLevelUp(Creature &creature) {
 	info.incrementClassLevel(pcClass);
 	grantClassFeats(info, pcClass);
 
-	const int hpGain = hpGainOnLevelUp(pcClass,
-	                                   info.getAbilityModifier(kAbilityConstitution));
+	int hpGain = hpGainOnLevelUp(pcClass,
+	                             info.getAbilityModifier(kAbilityConstitution));
+	if (info.hasFeat(kFeatMasterToughness))
+		hpGain += 2;
+	else if (info.hasFeat(kFeatToughness))
+		hpGain += 1;
 	creature.setMaxHitPoints(creature.getMaxHitPoints() + hpGain);
 	creature.setCurrentHitPoints(creature.getMaxHitPoints());
 

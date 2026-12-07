@@ -439,7 +439,25 @@ enum FeatID {
 	kFeatImprovedFlurry              =  91,
 	kFeatImprovedRapidShot           =  92,
 	kFeatImprovedToughness           = 123,
-	kFeatMasterToughness             = 124
+	kFeatMasterToughness             = 124,
+	kFeatForceFocus                  =  88,
+	kFeatForceFocusAdvanced          =  89,
+	kFeatForceFocusMastery           =  90,
+	kFeatForceImmunityFear           =  98,
+	kFeatForceImmunityStun           =  99,
+	kFeatForceImmunityParalysis      = 100,
+	kFeatForceJump                   = 101,
+	kFeatForceJumpAdvanced           = 102,
+	kFeatForceJumpMastery            = 103,
+	kFeatScoundrelsLuck              = 104,
+	kFeatImprovedScoundrelsLuck      = 105,
+	kFeatMasterScoundrelsLuck        = 106,
+	kFeatJediSense                   = 107,
+	kFeatKnightSense                 = 108,
+	kFeatMasterSense                 = 109,
+	kFeatDueling                     = 113,
+	kFeatImprovedDueling             = 114,
+	kFeatMasterDueling               = 115
 };
 
 enum CameraMode {

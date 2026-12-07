@@ -349,10 +349,10 @@ ItemActionResult useInventoryItem(Creature &target, Creature &inventoryOwner, co
 			return result;
 		}
 
-		// No script: the built-in effects.
+		// No script: the built-in effects (with Treat Injury bonus).
 		if (heal > 0) {
-
-			target.applyEffect(Effect(kKotOREffectHeal, heal));
+			const int treatBonus = MAX(0, target.getSkillRank(kSkillTreatInjury));
+			target.applyEffect(Effect(kKotOREffectHeal, heal + treatBonus));
 			inventoryOwner.getCreatureInfo().removeInventoryItem(tag, 1);
 			if (module)
 				module->playSound("gui_actuse");

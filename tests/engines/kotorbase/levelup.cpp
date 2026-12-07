@@ -83,8 +83,30 @@ using Engines::KotORBase::forcePowerClassColumn;
 using Engines::KotORBase::getSelectableForcePowers;
 using Engines::KotORBase::getFeatDisplayName;
 using Engines::KotORBase::kAbilityStrength;
+using Engines::KotORBase::kAbilityDexterity;
+using Engines::KotORBase::kAbilityConstitution;
 using Engines::KotORBase::kSkillRepair;
 using Engines::KotORBase::kFeatToughness;
+using Engines::KotORBase::kFeatJediSense;
+using Engines::KotORBase::kFeatMasterSense;
+using Engines::KotORBase::kFeatScoundrelsLuck;
+using Engines::KotORBase::kFeatConditioning;
+using Engines::KotORBase::kFeatMasterConditioning;
+using Engines::KotORBase::kFeatSniperShot;
+using Engines::KotORBase::kFeatForceFocus;
+using Engines::KotORBase::kFeatForceFocusAdvanced;
+using Engines::KotORBase::kFeatForceFocusMastery;
+using Engines::KotORBase::kFeatForceImmunityFear;
+using Engines::KotORBase::kFeatForceImmunityStun;
+using Engines::KotORBase::kFeatForceImmunityParalysis;
+using Engines::KotORBase::kImmunityTypeFear;
+using Engines::KotORBase::kImmunityTypeStun;
+using Engines::KotORBase::kImmunityTypeParalysis;
+using Engines::KotORBase::kClassJediSentinel;
+using Engines::KotORBase::kSavingThrowFortitude;
+using Engines::KotORBase::Class;
+using Engines::KotORBase::applyLevelUp;
+using Engines::KotORBase::getCombatFeatModifiers;
 
 namespace {
 
@@ -536,5 +558,89 @@ TEST(LevelUpHelpers, ProgressionTablesFallBackWithoutGameData) {
 	EXPECT_EQ(getSelectableForcePowers(jedi), (std::vector<uint32_t>{ 2, 3, 4, 5, 6 }));
 
 	EXPECT_EQ(getFeatDisplayName(kFeatToughness), "Toughness");
+}
+
+TEST(LevelUpHelpers, AllThreeJediClassesGrantForcePointsAndJediDefense) {
+	for (Class jediClass : { kClassJediGuardian, kClassJediSentinel, kClassJediConsular }) {
+		TestCreature pc;
+		pc.getCreatureInfo().incrementClassLevel(kClassSoldier);
+		pc.getCreatureInfo().setAbilityScore(kAbilityWisdom, 14);
+		pc.getCreatureInfo().setAbilityScore(kAbilityCharisma, 12);
+
+		applyJediClass(pc, jediClass);
+
+		EXPECT_TRUE(pc.getCreatureInfo().isJedi());
+		EXPECT_EQ(pc.getCreatureInfo().getClassLevel(jediClass), 1);
+		EXPECT_TRUE(pc.hasFeat(kFeatJediDefense));
+		EXPECT_GT(pc.getMaxForcePoints(), 0);
+		EXPECT_EQ(pc.getForcePoints(), pc.getMaxForcePoints());
+	}
+}
+
+TEST(LevelUpHelpers, PassiveCombatFeatsAffectACAndSaves) {
+	TestCreature c;
+	c.getCreatureInfo().incrementClassLevel(kClassSoldier);
+	c.getCreatureInfo().setAbilityScore(kAbilityDexterity, 10);
+	c.getCreatureInfo().setAbilityScore(kAbilityConstitution, 10);
+
+	const int baseAC = c.getAC();
+	c.getCreatureInfo().addFeat(kFeatJediSense);
+	EXPECT_EQ(c.getAC(), baseAC + 2);
+	c.getCreatureInfo().addFeat(kFeatMasterSense);
+	EXPECT_EQ(c.getAC(), baseAC + 6);
+	c.getCreatureInfo().addFeat(kFeatScoundrelsLuck);
+	EXPECT_EQ(c.getAC(), baseAC + 8);
+
+	const int baseFort = c.getSavingThrowBonus(kSavingThrowFortitude);
+	c.getCreatureInfo().addFeat(kFeatConditioning);
+	EXPECT_EQ(c.getSavingThrowBonus(kSavingThrowFortitude), baseFort + 1);
+	c.getCreatureInfo().addFeat(kFeatMasterConditioning);
+	EXPECT_EQ(c.getSavingThrowBonus(kSavingThrowFortitude), baseFort + 3);
+
+	EXPECT_EQ(getCombatFeatModifiers(kFeatSniperShot).armorClass, -5);
+}
+
+TEST(LevelUpHelpers, ToughnessGrantsBonusHPOnLevelUp) {
+	TestCreature normal;
+	normal.getCreatureInfo().incrementClassLevel(kClassSoldier);
+	normal.getCreatureInfo().setAbilityScore(kAbilityConstitution, 10);
+	normal.setMaxHitPoints(20);
+
+	TestCreature tough;
+	tough.getCreatureInfo().incrementClassLevel(kClassSoldier);
+	tough.getCreatureInfo().setAbilityScore(kAbilityConstitution, 10);
+	tough.getCreatureInfo().addFeat(kFeatToughness);
+	tough.setMaxHitPoints(20);
+
+	applyLevelUp(normal);
+	applyLevelUp(tough);
+
+	EXPECT_EQ(tough.getMaxHitPoints(), normal.getMaxHitPoints() + 1);
+}
+
+TEST(LevelUpHelpers, JediConsularForceFocusAndSentinelImmunities) {
+	TestCreature consular;
+	consular.getCreatureInfo().incrementClassLevel(kClassJediConsular);
+	consular.getCreatureInfo().setAbilityScore(kAbilityWisdom, 14);   // +2
+	consular.getCreatureInfo().setAbilityScore(kAbilityCharisma, 12); // +1
+	// Base DC = 5 + 1 (level) + 2 (WIS) + 1 (CHA) = 9
+	EXPECT_EQ(consular.getForcePowerSaveDC(), 9);
+	consular.getCreatureInfo().addFeat(kFeatForceFocus);
+	EXPECT_EQ(consular.getForcePowerSaveDC(), 11);
+	consular.getCreatureInfo().addFeat(kFeatForceFocusAdvanced);
+	EXPECT_EQ(consular.getForcePowerSaveDC(), 13);
+	consular.getCreatureInfo().addFeat(kFeatForceFocusMastery);
+	EXPECT_EQ(consular.getForcePowerSaveDC(), 15);
+
+	TestCreature sentinel;
+	EXPECT_FALSE(sentinel.isImmune(kImmunityTypeFear));
+	EXPECT_FALSE(sentinel.isImmune(kImmunityTypeStun));
+	EXPECT_FALSE(sentinel.isImmune(kImmunityTypeParalysis));
+	sentinel.getCreatureInfo().addFeat(kFeatForceImmunityFear);
+	sentinel.getCreatureInfo().addFeat(kFeatForceImmunityStun);
+	sentinel.getCreatureInfo().addFeat(kFeatForceImmunityParalysis);
+	EXPECT_TRUE(sentinel.isImmune(kImmunityTypeFear));
+	EXPECT_TRUE(sentinel.isImmune(kImmunityTypeStun));
+	EXPECT_TRUE(sentinel.isImmune(kImmunityTypeParalysis));
 }
 

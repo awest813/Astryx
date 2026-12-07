@@ -38,6 +38,7 @@
 #include "src/engines/kotorbase/effect.h"
 #include "src/engines/kotorbase/game.h"
 #include "src/engines/kotorbase/item.h"
+#include "src/engines/kotorbase/levelup.h"
 #include "src/engines/kotorbase/location.h"
 #include "src/engines/kotorbase/module.h"
 #include "src/engines/kotorbase/object.h"
@@ -269,18 +270,17 @@ void Functions::addMultiClass(Aurora::NWScript::FunctionContext &ctx) {
 	if (info.getClassLevel(newClass) > 0)
 		return;
 
-	info.incrementClassLevel(newClass);
 	if (isJediClass(newClass)) {
-		// Grant core Jedi level-1 feats if missing (Force Sensitivity, Lightsaber, Jedi Defense).
-		static const uint32_t kJediBaseFeats[] = { 13, 91, 94 };
-		for (uint32_t feat : kJediBaseFeats) {
-			if (!info.hasFeat(feat))
-				info.addFeat(feat);
-		}
+		// Grants full retail feat.2da level-1 Jedi feats (Force Jump / Immunity / Focus,
+		// Jedi Sense, Lightsaber Proficiency, Jedi Defense) and refreshes Force Points.
+		applyJediClass(*creature, newClass);
+	} else {
+		info.incrementClassLevel(newClass);
+		const int maxFP = creature->computeMaxForcePoints();
+		creature->setMaxForcePoints(maxFP);
+		creature->setForcePoints(maxFP);
 	}
-	const int maxFP = creature->computeMaxForcePoints();
-	creature->setMaxForcePoints(maxFP);
-	creature->setForcePoints(maxFP);
+
 	// Dantooine k_pdan_makejedi follows AddMultiClass with ShowLevelUpGUI().
 	_game->getModule().setForceNextLevelUp(true);
 }

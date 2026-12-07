@@ -232,6 +232,14 @@ int Creature::getSavingThrowBonus(SavingThrow type) const {
 	if ((type >= kSavingThrowFortitude) && (type <= kSavingThrowWill))
 		bonus += _savingThrowModifiers[type + 1];
 
+	// Conditioning (+1 / +2 / +3 to all saving throws).
+	if (_info.hasFeat(kFeatMasterConditioning))
+		bonus += 3;
+	else if (_info.hasFeat(kFeatImprovedConditioning))
+		bonus += 2;
+	else if (_info.hasFeat(kFeatConditioning))
+		bonus += 1;
+
 	return bonus;
 }
 
@@ -1063,6 +1071,37 @@ int Creature::getAC() const {
 	const Item *armor = getEquipedItem(kInventorySlotBody);
 	if (armor)
 		ac += armor->getACBonus();
+
+	// Dueling (+1 / +2 / +3 Defense when wielding a single one-handed weapon).
+	const Item *rightWeapon = getEquipedItem(kInventorySlotRightWeapon);
+	const Item *leftWeapon = getEquipedItem(kInventorySlotLeftWeapon);
+	if (rightWeapon && !leftWeapon) {
+		const WeaponWield w = rightWeapon->getWeaponWield();
+		if (w != kWeaponWieldStaff && w != kWeaponWieldRifle && w != kWeaponWieldHeavy) {
+			if (_info.hasFeat(kFeatMasterDueling))
+				ac += 3;
+			else if (_info.hasFeat(kFeatImprovedDueling))
+				ac += 2;
+			else if (_info.hasFeat(kFeatDueling))
+				ac += 1;
+		}
+	}
+
+	// Jedi Sense (+2 / +4 / +6 Defense) and Scoundrel's Luck (+2 / +4 / +6 Defense).
+	if (_info.hasFeat(kFeatMasterSense))
+		ac += 6;
+	else if (_info.hasFeat(kFeatKnightSense))
+		ac += 4;
+	else if (_info.hasFeat(kFeatJediSense))
+		ac += 2;
+
+	if (_info.hasFeat(kFeatMasterScoundrelsLuck))
+		ac += 6;
+	else if (_info.hasFeat(kFeatImprovedScoundrelsLuck))
+		ac += 4;
+	else if (_info.hasFeat(kFeatScoundrelsLuck))
+		ac += 2;
+
 	ac += _armorClassModifier;
 	return ac;
 }
@@ -1321,7 +1360,29 @@ void Creature::addSpellImmunity(int spellId) {
 }
 
 bool Creature::isImmune(int immunityType) const {
-	return _immunities.find(immunityType) != _immunities.end();
+	if (_immunities.find(immunityType) != _immunities.end())
+		return true;
+
+	// Jedi Sentinel passive Force Immunity feats.
+	if (immunityType == kImmunityTypeFear && _info.hasFeat(kFeatForceImmunityFear))
+		return true;
+	if (immunityType == kImmunityTypeStun && _info.hasFeat(kFeatForceImmunityStun))
+		return true;
+	if (immunityType == kImmunityTypeParalysis && _info.hasFeat(kFeatForceImmunityParalysis))
+		return true;
+
+	return false;
+}
+
+int Creature::getForcePowerSaveDC() const {
+	int dc = 5 + getHitDice() + getAbilityModifier(kAbilityWisdom) + getAbilityModifier(kAbilityCharisma);
+	if (_info.hasFeat(kFeatForceFocusMastery))
+		dc += 6;
+	else if (_info.hasFeat(kFeatForceFocusAdvanced))
+		dc += 4;
+	else if (_info.hasFeat(kFeatForceFocus))
+		dc += 2;
+	return dc;
 }
 
 bool Creature::isImmuneToSpell(int spellId) const {
@@ -2277,12 +2338,15 @@ void Creature::executeAttack(Object *target,
 			featThreatRange += feat.threatRange;
 		}
 	}
-	// Weapon Focus / Specialization bonuses.
+	// Weapon Focus / Specialization, Dueling, and Two-Weapon Fighting bonuses/penalties.
 	if (rightWeapon || leftWeapon) {
 		if (ranged) {
-			if (_info.hasFeat(kFeatWeaponFocusBlaster) || _info.hasFeat(kFeatWeaponFocusBlasterRifle))
+			const bool heavy = rightWeapon && rightWeapon->getWeaponWield() == kWeaponWieldHeavy;
+			if (heavy ? _info.hasFeat(kFeatWeaponFocusHeavyWeapons)
+			          : (_info.hasFeat(kFeatWeaponFocusBlaster) || _info.hasFeat(kFeatWeaponFocusBlasterRifle)))
 				featAttackMod += 1;
-			if (_info.hasFeat(kFeatWeaponSpecializationBlaster) || _info.hasFeat(kFeatWeaponSpecializationBlasterRifle))
+			if (heavy ? _info.hasFeat(kFeatWeaponSpecializationHeavyWeapons)
+			          : (_info.hasFeat(kFeatWeaponSpecializationBlaster) || _info.hasFeat(kFeatWeaponSpecializationBlasterRifle)))
 				featDamageMod += 2;
 		} else if (hasLightsaberEquipped()) {
 			if (_info.hasFeat(kFeatWeaponFocusLightsaber))
@@ -2294,6 +2358,33 @@ void Creature::executeAttack(Object *target,
 				featAttackMod += 1;
 			if (_info.hasFeat(kFeatWeaponSpecializationMelee))
 				featDamageMod += 2;
+		}
+
+		// Dueling (+1 / +2 / +3 attack when wielding a single one-handed weapon).
+		if (rightWeapon && !leftWeapon) {
+			const WeaponWield w = rightWeapon->getWeaponWield();
+			if (w != kWeaponWieldStaff && w != kWeaponWieldRifle && w != kWeaponWieldHeavy) {
+				if (_info.hasFeat(kFeatMasterDueling))
+					featAttackMod += 3;
+				else if (_info.hasFeat(kFeatImprovedDueling))
+					featAttackMod += 2;
+				else if (_info.hasFeat(kFeatDueling))
+					featAttackMod += 1;
+			}
+		}
+
+		// Two-Weapon Fighting penalty when dual-wielding or wielding a double-bladed weapon.
+		const bool dualWielding = (rightWeapon && leftWeapon) ||
+			(rightWeapon && rightWeapon->getWeaponWield() == kWeaponWieldStaff);
+		if (dualWielding) {
+			if (_info.hasFeat(kFeatMasterTwoWeapon))
+				featAttackMod -= 0;
+			else if (_info.hasFeat(kFeatImprovedTwoWeapon))
+				featAttackMod -= 2;
+			else if (_info.hasFeat(kFeatTwoWeaponFighting))
+				featAttackMod -= 4;
+			else
+				featAttackMod -= 6;
 		}
 	}
 	// Full attack bonus = BAB - iterative penalty + ability mod + feats.
@@ -2438,9 +2529,26 @@ void Creature::executeAttack(Object *target,
 				return;
 			}
 		}
-		// Damage resistance, damage reduction and Force shields.
+		// Damage resistance, damage reduction, Improved Toughness (-2), and Force shields.
+		if (targetCreature->getCreatureInfo().hasFeat(kFeatImprovedToughness))
+			damage = MAX(1, damage - 2);
 		damage = targetCreature->absorbDamage(damage, damageType);
 		targetCreature->recordDamageTaken(damage, damageType, this);
+
+		// Critical Strike / Sniper Shot stun on hit (Fortitude save DC = level + STR/INT mod).
+		const bool isCritStrike = (activeFeat == kFeatCriticalStrike ||
+		                           activeFeat == kFeatImprovedCriticalStrike ||
+		                           activeFeat == kFeatMasterCriticalStrike);
+		const bool isSniperShot = (activeFeat == kFeatSniperShot ||
+		                           activeFeat == kFeatImprovedSniperShot ||
+		                           activeFeat == kFeatMasterSniperShot);
+		if ((isCritStrike || isSniperShot) &&
+		    !targetCreature->isImmune(kImmunityTypeStun) &&
+		    !targetCreature->isImmune(kImmunityTypeMindSpells)) {
+			const int dc = getHitDice() + getAbilityModifier(isCritStrike ? kAbilityStrength : kAbilityIntelligence);
+			if (!targetCreature->rollSavingThrow(kSavingThrowFortitude, dc))
+				targetCreature->applyEffect(kEffectStun, 6.0f);
+		}
 	}
 	if (_assuredHit)
 		_assuredHit = false;
@@ -2979,6 +3087,7 @@ CombatFeatModifiers getCombatFeatModifiers(int feat) {
 		case kFeatMasterSniperShot:
 			// The ranged Critical Strike.
 			mods.ranged = true;
+			mods.armorClass = -5;
 			mods.threatRange = (feat == kFeatSniperShot) ? 1 : ((feat == kFeatImprovedSniperShot) ? 2 : 3);
 			break;
 		default:

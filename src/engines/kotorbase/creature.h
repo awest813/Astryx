@@ -185,6 +185,8 @@ public:
 	bool rollSavingThrow(SavingThrow type, int dc);
 	/** Get the total bonus for the specified saving throw, with effects. */
 	int getSavingThrowBonus(SavingThrow type) const;
+	/** Force Power save DC: 5 + level + WIS mod + CHA mod + Force Focus (+2/+4/+6). */
+	int getForcePowerSaveDC() const;
 
 	// Combat AI
 	/** Built-in fallback AI for scripted encounters. Force users are run by
