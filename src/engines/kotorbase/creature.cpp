@@ -57,6 +57,8 @@
 #include "src/sound/sound.h"
 
 #include "src/engines/kotorbase/creature.h"
+#include "src/engines/kotorbase/feedbackoptions.h"
+#include "src/engines/kotorbase/module.h"
 #include "src/engines/kotorbase/effect.h"
 #include "src/engines/kotorbase/item.h"
 #include "src/engines/kotorbase/itemusability.h"
@@ -208,7 +210,8 @@ bool Creature::rollSavingThrow(SavingThrow type,
                                int dc) {
 	int d20 = RNG.getNext(1, 21);
 	int bonus = getSavingThrowBonus(type);
-	bool success = (d20 + bonus >= dc);
+	// d20 rules: natural 20 always succeeds, natural 1 always fails.
+	bool success = (d20 == 20) || ((d20 != 1) && (d20 + bonus >= dc));
 	debugC(Common::kDebugEngineLogic, 1, "Saving Throw (%d): d20(%d) + bonus(%d) = %d vs DC %d -> %s", (int) type, d20, bonus, d20 + bonus, dc, success ? "SUCCESS" : "FAILED");
 	return success;
 }
@@ -268,7 +271,7 @@ float Creature::getWalkRate() const {
 }
 
 float Creature::getRunRate() const {
-	return _runRate;
+	return _stealthMode ? _walkRate : _runRate;
 }
 
 int Creature::getSkillRank(Skill skill) const {
@@ -564,7 +567,7 @@ void Creature::getModelState(uint32_t &state, uint8_t &textureVariation) {
 }
 
 void Creature::getPartModels(PartModels &parts, uint32_t state, uint8_t textureVariation) {
-	const Aurora::TwoDARow &appearance = TwoDAReg.get2DA("appearance").getRow(_appearance);
+	const Aurora::TwoDARow &appearance = TwoDAReg.get2DA("appearance").getRow(getAppearanceType());
 	_modelType = appearance.getString("modeltype");
 	if (_modelType == "B") {
 		parts.body = appearance.getString(Common::UString("model") + state);
@@ -959,15 +962,28 @@ Item *Creature::addScriptItem(const Common::UString &tag) {
 Item *Creature::findInventoryItemByTag(const Common::UString &tag) const {
 	// Search equipped items first
 	for (const auto &kv : _equipment) {
-		if (kv.second && kv.second->getTag() == tag)
+		if (kv.second && (kv.second->getTag().equalsIgnoreCase(tag) ||
+		                  kv.second->getTemplateResRef().equalsIgnoreCase(tag)))
 			return kv.second.get();
 	}
 	// Search live script items in inventory
 	for (const auto &item : _scriptItems) {
-		if (item && item->getTag() == tag)
+		if (item && (item->getTag().equalsIgnoreCase(tag) ||
+		             item->getTemplateResRef().equalsIgnoreCase(tag)))
 			return item.get();
 	}
 	return nullptr;
+}
+
+bool Creature::removeScriptItem(Item *item, Common::UString &templateResRef) {
+	for (auto it = _scriptItems.begin(); it != _scriptItems.end(); ++it) {
+		if (it->get() == item) {
+			templateResRef = (*it)->getTemplateResRef();
+			_scriptItems.erase(it);
+			return true;
+		}
+	}
+	return false;
 }
 
 std::vector<Creature::ItemPower> Creature::getEquippedItemPowers() const {
@@ -2264,6 +2280,13 @@ void Creature::executeAttack(Object *target,
 		int deflectTotal = deflectD20 + deflectBonus;
 		if (deflectTotal >= attackRoll) {
 			debugC(Common::kDebugEngineLogic, 1, "DEFLECTED: Blaster bolt from \"%s\" deflected by \"%s\" (Deflect %d vs Attack %d)", _tag.c_str(), targetCreature->getTag().c_str(), deflectTotal, attackRoll);
+			if (Module *mod = area ? area->getModule() : nullptr) {
+				const Common::UString aName = _name.empty() ? _tag : _name;
+				const Common::UString tName = target->getName().empty() ? target->getTag() : target->getName();
+				mod->addMessage(Common::String::format("%s -> %s: Deflected (%d vs %d)", aName.c_str(), tName.c_str(), deflectTotal, attackRoll));
+				if (isFeedbackEnabled(kFeedbackFloatingNumbers))
+					mod->showFloatingText(target, "Deflected");
+			}
 			// Trigger a deflect animation if possible
 			targetCreature->playAnimation("g8g1", false, 0.4f);
 			recordAttackResult(kAttackResultMiss, weaponUsed);
@@ -2278,6 +2301,13 @@ void Creature::executeAttack(Object *target,
 		hit = true;
 	if (!hit) {
 		debugC(Common::kDebugEngineLogic, 1, "Object \"%s\" missed \"%s\" (d20=%d bab=%d abMod=%d feat=%d effect=%d total=%d vs AC %d)", _tag.c_str(), target->getTag().c_str(), d20, bab + babPenalty, abMod, featAttackMod, _attackModifier, attackRoll, targetAC);
+		if (Module *mod = area ? area->getModule() : nullptr) {
+			const Common::UString aName = _name.empty() ? _tag : _name;
+			const Common::UString tName = target->getName().empty() ? target->getTag() : target->getName();
+			mod->addMessage(Common::String::format("%s -> %s: Miss (%d + %d = %d vs AC %d)", aName.c_str(), tName.c_str(), d20, attackBonus, attackRoll, targetAC));
+			if (isFeedbackEnabled(kFeedbackFloatingNumbers))
+				mod->showFloatingText(target, "Miss");
+		}
 		recordAttackResult(kAttackResultMiss, weaponUsed);
 		return;
 	}
@@ -2389,6 +2419,16 @@ void Creature::executeAttack(Object *target,
 		hp = minHp;
 	target->setCurrentHitPoints(hp);
 	debugC(Common::kDebugEngineLogic, 1, "Object \"%s\" was %shit by \"%s\" (d20=%d bab=%d abMod=%d effect=%d total=%d vs AC %d), %d dmg, %d/%d HP", target->getTag().c_str(), isCrit ? "CRITICALLY " : "", _tag.c_str(), d20, bab + babPenalty, abMod, _attackModifier, attackRoll, targetAC, damage, hp, target->getMaxHitPoints());
+	if (Module *mod = area ? area->getModule() : nullptr) {
+		const Common::UString aName = _name.empty() ? _tag : _name;
+		const Common::UString tName = target->getName().empty() ? target->getTag() : target->getName();
+		mod->addMessage(Common::String::format("%s -> %s: %s (%d + %d = %d vs AC %d) for %d dmg",
+			aName.c_str(), tName.c_str(), isCrit ? "Critical Hit" : "Hit",
+			d20, attackBonus, attackRoll, targetAC, damage));
+		if (isFeedbackEnabled(kFeedbackFloatingNumbers))
+			mod->showFloatingText(target, isCrit ? Common::String::format("Crit -%d", damage)
+			                                     : Common::String::format("-%d", damage));
+	}
 	// A Min1HP target left at 1 HP is still alive: no kill bookkeeping.
 	if (hp <= 0) {
 		cancelCombat();
@@ -3094,15 +3134,16 @@ void Creature::updatePresentation(float dt, Area *area) {
 }
 
 void Creature::loadAppearanceSounds() {
-	if (_appearanceSoundsFor == _appearance)
+	const uint32_t appearanceId = getAppearanceType();
+	if (_appearanceSoundsFor == appearanceId)
 		return;
 
-	_appearanceSoundsFor = _appearance;
+	_appearanceSoundsFor = appearanceId;
 	_footstepType = -1;
 	_sizeCategory = 3;
 
 	try {
-		const Aurora::TwoDARow &row = TwoDAReg.get2DA("appearance").getRow(_appearance);
+		const Aurora::TwoDARow &row = TwoDAReg.get2DA("appearance").getRow(appearanceId);
 
 		if (!row.empty("footsteptype"))
 			_footstepType = row.getInt("footsteptype");
@@ -3374,11 +3415,27 @@ void Creature::equipMostDamagingRanged() {
 		equipItem(bestItem->getTag(), kInventorySlotRightWeapon);
 }
 
+uint32_t Creature::getAppearanceType() const {
+	auto body = _equipment.find(kInventorySlotBody);
+	if (body != _equipment.end() && body->second) {
+		const int disguise = body->second->getDisguiseAppearance();
+		if (disguise >= 0)
+			return static_cast<uint32_t>(disguise);
+	}
+	for (const auto &kv : _equipment) {
+		if (kv.second) {
+			const int disguise = kv.second->getDisguiseAppearance();
+			if (disguise >= 0)
+				return static_cast<uint32_t>(disguise);
+		}
+	}
+	return _appearance;
+}
+
 void Creature::setAppearanceType(uint32_t appearance) {
 	_appearance = appearance;
-	// In a full engine this would trigger a model reload/rebind.
-	// For script parity, we update the state so subsequent calls
-	// to GetAppearanceType return the correct disguised value.
+	if (_model)
+		loadEquippedModel();
 }
 
 void Creature::setStealthMode(bool stealth) {

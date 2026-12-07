@@ -43,8 +43,10 @@ protected:
 
 private:
 	void fillMessages();
+	void updateModeUI();
 
 	KotORBase::Module *_module { nullptr };
+	bool _showDialog { false };
 };
 
 } // End of namespace KotOR

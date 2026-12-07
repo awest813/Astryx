@@ -90,7 +90,8 @@ void GUI::populateCharacterSheet(Creature &creature) {
 	setStatPair("LBL_WILL_VAL", "WILL_VAL_LBL", Common::composeString(will));
 
 	const Common::UString xp = Common::composeString(creature.getCurrentXP());
-	setStatPairMany((const char *const[]){ "LBL_XP_VAL", "XP_VAL_LBL", "LBL_XP", "LBL_EXPERIENCE_STAT" }, 4, xp);
+	static const char *const kXPLabels[] = { "LBL_XP_VAL", "XP_VAL_LBL", "LBL_XP", "LBL_EXPERIENCE_STAT" };
+	setStatPairMany(kXPLabels, 4, xp);
 
 	// XP for the next level (exptable.2da); blank at the level cap.
 	const int neededXP = levelUpThreshold(creature.getHitDice());
@@ -100,8 +101,8 @@ void GUI::populateCharacterSheet(Creature &creature) {
 	if (info.isJedi()) {
 		const Common::UString forcePoints = Common::composeString(creature.getForcePoints())
 		                                  + "/" + Common::composeString(creature.getMaxForcePoints());
-		setStatPairMany((const char *const[]){ "LBL_FORCE_VAL", "FORCE_VAL_LBL", "FP_VAL_LBL", "LBL_FORCE" }, 4,
-			forcePoints);
+		static const char *const kForceLabels[] = { "LBL_FORCE_VAL", "FORCE_VAL_LBL", "FP_VAL_LBL", "LBL_FORCE" };
+		setStatPairMany(kForceLabels, 4, forcePoints);
 	}
 
 	setWidgetText("LBL_BAB_VAL", Common::composeString(creature.getBAB()));

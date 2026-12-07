@@ -355,6 +355,16 @@ int Item::getTextureVariation() const {
 	return _textureVariation;
 }
 
+int Item::getDisguiseAppearance() const {
+	// itempropdef.2da row 59 = Disguise (subtyperesref = appearance.2da).
+	static const int kItemPropertyDisguise = 59;
+	for (const auto &prop : _properties) {
+		if (prop.type == kItemPropertyDisguise && prop.subtype >= 0)
+			return prop.subtype;
+	}
+	return -1;
+}
+
 const Common::UString Item::getIcon() const {
 	int variation = (_modelVariation == 0) ? _textureVariation : _modelVariation;
 	if (variation == 0)

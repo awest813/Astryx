@@ -66,6 +66,7 @@ class Situated;
 class Creature;
 class Item;
 class Placeable;
+class Store;
 class Encounter;
 class WorldVisualEffects;
 class Pathfinding;
@@ -96,6 +97,9 @@ public:
 	/** The area's own Unescapable flag (ARE), before any SetAreaUnescapable. */
 	bool isUnescapable() const { return _unescapable; }
 	/** Get the first map point. */
+	/** Return the module this area belongs to. */
+	Module *getModule() const { return _module; }
+
 	void getMapPoint1(float &x, float &y);
 	/** Get the second map point. */
 	void getMapPoint2(float &x, float &y);
@@ -192,6 +196,8 @@ public:
 	Item *spawnDroppedItem(const Common::UString &tag, float x, float y, float z);
 	/** Create a placeable from its blueprint (CreateObject). */
 	Placeable *spawnPlaceable(const Common::UString &templateResRef, float x, float y, float z, float facing);
+	/** Create a store from its UTM blueprint (CreateObject). */
+	Store *spawnStore(const Common::UString &templateResRef, float x, float y, float z);
 	/** Lay a mine of traps.2da row @p trapType at @p position, set by @p setter: a
 	 *  trap trigger of the setter's faction (it goes off for their enemies), that
 	 *  the party knows about. It's kept when the party leaves and comes back. */
@@ -239,10 +245,16 @@ public:
 	// Camera style
 
 	struct CameraStyle {
-		float distance { 0.0f };
-		float pitch { 0.0f };
-		float height { 0.0f };
-		float viewAngle { 0.0f };
+		float distance { 3.2f };
+		float pitch { 83.0f };
+		float height { 0.45f };
+		float viewAngle { 55.0f };
+		float speed { 20.0f };
+		float rotation { 180.0f };
+		float flTiltSpeed { 12.0f };
+		float flRotateSpeed { 25.0f };
+		float flLookUp { 30.0f };
+		float flLookDown { 30.0f };
 	};
 
 	const Area::CameraStyle &getCameraStyle() const;
@@ -425,6 +437,7 @@ private:
 	void loadSounds    (const Aurora::GFF3List &list);
 	void loadTriggers  (const Aurora::GFF3List &list);
 	void loadEncounters(const Aurora::GFF3List &list);
+	void loadStores    (const Aurora::GFF3List &list);
 	void loadCameras   (const Aurora::GFF3List &list);
 
 	// Highlight / active helpers

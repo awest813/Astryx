@@ -105,6 +105,8 @@ public:
 
 	int getBodyVariation() const;
 	int getTextureVariation() const;
+	/** Appearance.2da row from a Disguise item property (itempropdef row 59), or -1. */
+	int getDisguiseAppearance() const;
 	const Common::UString getIcon() const;
 	const Common::UString getModelName() const;
 

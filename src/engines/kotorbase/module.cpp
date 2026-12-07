@@ -179,6 +179,7 @@ void Module::resetSessionState() {
 	_areaObjectSaves.clear();
 	_exploredMaps.clear();
 	_messages.clear();
+	_dialogMessages.clear();
 	_pazaakCollection.reset();
 	_journal.clear();
 	_journalQuestXP.clear();
@@ -1926,7 +1927,7 @@ std::vector<MapPin> Module::collectMapPins() const {
 		float y = 0.0f;
 		float z = 0.0f;
 		waypoint->getPosition(x, y, z);
-		pins.push_back({ x, y });
+		pins.push_back({ x, y, waypoint->getMapNote() });
 	}
 
 	return pins;
@@ -2473,10 +2474,11 @@ static int getPazaakCardOfTemplate(const Common::UString &tag) {
 	int card = kPazaakCardInvalid;
 	try {
 		Item item(tag);
-		// As KotOR.js has it: the model variation is the card's number.
+		// Retail KotOR I Pazaak card UTIs (g_i_pazcard_001..018) store 1-based
+		// ModelVariation values 1..18 (1..6 = +1..+6, 7..12 = -1..-6, 13..18 = +/-1..+/-6).
 		if ((item.getBaseItem() == kBaseItemPazaakCard) &&
-		    (item.getModelVariation() >= 0) && (item.getModelVariation() < kPazaakCardCount))
-			card = item.getModelVariation();
+		    (item.getModelVariation() >= 1) && (item.getModelVariation() <= kPazaakCardCount))
+			card = item.getModelVariation() - 1;
 	} catch (...) {
 	}
 
@@ -3257,7 +3259,7 @@ void Module::setGlobalBoolean(const Common::UString &id, bool value) {
 }
 
 bool Module::getGlobalBoolean(const Common::UString &id) const {
-	std::map<Common::UString, bool>::const_iterator iter = _globalBooleans.find(id);
+	auto iter = _globalBooleans.find(id);
 	if (iter != _globalBooleans.end())
 		return iter->second;
 	else
@@ -3269,7 +3271,7 @@ void Module::setGlobalNumber(const Common::UString &id, int value) {
 }
 
 int Module::getGlobalNumber(const Common::UString &id) const {
-	std::map<Common::UString, int>::const_iterator iter = _globalNumbers.find(id);
+	auto iter = _globalNumbers.find(id);
 	if (iter != _globalNumbers.end())
 		return iter->second;
 	else
@@ -3515,6 +3517,17 @@ void Module::addMessage(const Common::UString &text) {
 		return;
 
 	_messages.push_back(text);
+	if (_messages.size() > 200)
+		_messages.erase(_messages.begin());
+}
+
+void Module::addDialogMessage(const Common::UString &text) {
+	if (text.empty())
+		return;
+
+	_dialogMessages.push_back(text);
+	if (_dialogMessages.size() > 200)
+		_dialogMessages.erase(_dialogMessages.begin());
 }
 
 void Module::setReturnDestinationModule(const Common::UString &module) {
@@ -4295,6 +4308,7 @@ void Module::loadState(const Aurora::GFF3Struct &gff) {
 	}
 
 	_messages.clear();
+	_dialogMessages.clear();
 	if (gff.hasField("Messages")) {
 		for (const auto &entry : gff.getList("Messages")) {
 			if (!entry)

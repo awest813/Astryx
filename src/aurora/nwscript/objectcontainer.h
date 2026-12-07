@@ -89,7 +89,7 @@ public:
 	Object *getObject(const iterator &t) { return *t; }
 };
 
-class SearchTagMap : public SearchRange< std::multimap<Common::UString, Object *> > {
+class SearchTagMap : public SearchRange< std::multimap<Common::UString, Object *, Common::UString::iless> > {
 public:
 	SearchTagMap(const type &m, const Common::UString &tag) : SearchRange<type>(m.equal_range(tag)) { }
 	~SearchTagMap() { }

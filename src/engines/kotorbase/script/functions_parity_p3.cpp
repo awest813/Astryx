@@ -359,7 +359,26 @@ void Functions::setCurrentStealthXP(Aurora::NWScript::FunctionContext &ctx) {
 
 void Functions::getNumStackedItems(Aurora::NWScript::FunctionContext &ctx) {
 	Item *item = ObjectContainer::toItem(ctx.getParams()[0].getObject());
-	ctx.getReturn() = item ? item->getStackSize() : 0;
+	if (!item) {
+		ctx.getReturn() = 0;
+		return;
+	}
+
+	const Common::UString &tmpl = item->getTemplateResRef();
+	if (Area *area = _game->getModule().getCurrentArea()) {
+		for (Creature *c : area->getCreatures()) {
+			if (!c)
+				continue;
+			if (c->findInventoryItemByTag(item->getTag()) == item ||
+			    c->findInventoryItemByTag(tmpl) == item) {
+				const int count = _game->getModule().getInventoryOf(*c).countItems(tmpl);
+				ctx.getReturn() = (count > 0) ? count : item->getStackSize();
+				return;
+			}
+		}
+	}
+
+	ctx.getReturn() = item->getStackSize();
 }
 
 void Functions::getCreatureSize(Aurora::NWScript::FunctionContext &ctx) {
@@ -549,6 +568,17 @@ void Functions::createItemOnFloor(Aurora::NWScript::FunctionContext &ctx) {
 	if (stackSize <= 0)
 		stackSize = 1;
 
+	Area *area = _game->getModule().getCurrentArea();
+	if (area && loc && !resRef.empty()) {
+		float x = 0.0f, y = 0.0f, z = 0.0f;
+		loc->getPosition(x, y, z);
+		if (Item *dropped = area->spawnDroppedItem(resRef, x, y, z)) {
+			dropped->setStackSize(stackSize);
+			ctx.getReturn() = static_cast<Aurora::NWScript::Object *>(dropped);
+			return;
+		}
+	}
+
 	Creature *pc = _game->getModule().getPC();
 	if (!pc) {
 		ctx.getReturn() = static_cast<Aurora::NWScript::Object *>(nullptr);
@@ -557,7 +587,6 @@ void Functions::createItemOnFloor(Aurora::NWScript::FunctionContext &ctx) {
 
 	pc->getInventory().addItem(resRef, stackSize);
 	Item *item = pc->addScriptItem(resRef);
-	(void)loc;
 	ctx.getReturn() = item ? static_cast<Aurora::NWScript::Object *>(item)
 	                       : static_cast<Aurora::NWScript::Object *>(nullptr);
 }

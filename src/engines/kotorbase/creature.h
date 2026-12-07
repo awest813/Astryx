@@ -259,6 +259,8 @@ public:
 	Item *addScriptItem(const Common::UString &tag);
 	/** Find a live Item by tag in script items or equipment. Returns nullptr if not found. */
 	Item *findInventoryItemByTag(const Common::UString &tag) const;
+	/** Remove a live script Item if owned by this creature; outputs its template resref. */
+	bool removeScriptItem(Item *item, Common::UString &templateResRef);
 
 	/** A spell an item lets the creature cast. */
 	struct ItemPower {
@@ -541,8 +543,8 @@ public:
 	/** Return true if the creature has the specified Force power. */
 	bool hasForcePower(uint32_t power) const;
 
-	// Appearance and Stealth (Tatooine parity)
-	uint32_t getAppearanceType() const { return _appearance; }
+	// Appearance and Stealth (Taris/Tatooine disguise parity)
+	uint32_t getAppearanceType() const;
 	void setAppearanceType(uint32_t appearance);
 
 	bool getStealthMode() const { return _stealthMode; }

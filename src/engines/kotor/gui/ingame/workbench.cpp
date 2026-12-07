@@ -46,7 +46,15 @@ WorkbenchMenu::WorkbenchMenu(KotORBase::Module &module, ::Engines::Console *cons
 		_selectedUpgradeIndex(-1),
 		_selectedSlot(0) {
 
-	load("workbench");
+	try {
+		load("upgradeitems");
+	} catch (...) {
+		try {
+			load("upgrade");
+		} catch (...) {
+			load("workbench");
+		}
+	}
 	addBackground(KotORBase::kBackgroundTypeMenu);
 }
 
@@ -214,12 +222,12 @@ void WorkbenchMenu::applyUpgrade(const Common::UString &upgradeTag, int slot) {
 void WorkbenchMenu::callbackActive(Widget &widget) {
 	const Common::UString &tag = widget.getTag();
 
-	if (tag == "BTN_EXIT") {
+	if (tag == "BTN_BACK" || tag == "BTN_EXIT") {
 		_returnCode = 1;
 		return;
 	}
 
-	if (tag == "BTN_ASSEMBLE") {
+	if (tag == "BTN_ASSEMBLE" || tag == "BTN_UPGRADEITEM") {
 		if (_selectedUpgradeIndex < 0 || _selectedUpgradeIndex >= (int)_upgradeTags.size()) {
 			setWidgetText("LBL_MESSAGE", "Select an upgrade part first.");
 			return;

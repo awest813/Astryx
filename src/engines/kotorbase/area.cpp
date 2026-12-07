@@ -58,6 +58,7 @@
 #include "src/engines/kotorbase/room.h"
 #include "src/engines/kotorbase/creature.h"
 #include "src/engines/kotorbase/placeable.h"
+#include "src/engines/kotorbase/store.h"
 #include "src/engines/kotorbase/door.h"
 #include "src/engines/kotorbase/waypoint.h"
 #include "src/engines/kotorbase/trigger.h"
@@ -824,6 +825,22 @@ void Area::loadCameraStyle(uint32_t id) {
 	_cameraStyle.pitch = row.getFloat("pitch");
 	_cameraStyle.height = row.getFloat("height");
 	_cameraStyle.viewAngle = row.getFloat("viewangle");
+	if (_cameraStyle.viewAngle <= 1.0f)
+		_cameraStyle.viewAngle = 55.0f;
+
+	const float speed = row.getFloat("speed");
+	_cameraStyle.speed = (speed > 0.0f) ? speed : 20.0f;
+	const float rotation = row.getFloat("rotation");
+	_cameraStyle.rotation = (rotation > 0.0f) ? rotation : 180.0f;
+
+	const float flTilt = row.getFloat("fl_tiltspeed");
+	_cameraStyle.flTiltSpeed = (flTilt > 0.0f) ? flTilt : 12.0f;
+	const float flRot = row.getFloat("fl_rotatespeed");
+	_cameraStyle.flRotateSpeed = (flRot > 0.0f) ? flRot : 25.0f;
+	const float flUp = row.getFloat("fl_lookup");
+	_cameraStyle.flLookUp = (flUp > 0.0f) ? flUp : 30.0f;
+	const float flDown = row.getFloat("fl_lookdown");
+	_cameraStyle.flLookDown = (flDown > 0.0f) ? flDown : 30.0f;
 }
 
 void Area::loadGIT(const Aurora::GFF3Struct &git) {
@@ -847,6 +864,9 @@ void Area::loadGIT(const Aurora::GFF3Struct &git) {
 
 	if (git.hasField("TriggerList"))
 		loadTriggers(git.getList("TriggerList"));
+
+	if (git.hasField("StoreList"))
+		loadStores(git.getList("StoreList"));
 
 	if (git.hasField("Camera List"))
 		loadCameras(git.getList("Camera List"));
@@ -1011,6 +1031,25 @@ void Area::loadPlaceables(const Aurora::GFF3List &list) {
 			_staticWalkmeshes[obj] = walkmesh;
 		}
 	}
+}
+
+void Area::loadStores(const Aurora::GFF3List &list) {
+	for (auto &store : list) {
+		if (store) {
+			loadObject(std::make_unique<Store>(*store));
+
+			Store *obj = static_cast<Store *>(_objects.back().get());
+			obj->setPersistent(true);
+		}
+	}
+}
+
+Store *Area::spawnStore(const Common::UString &templateResRef, float x, float y, float z) {
+	std::unique_ptr<Store> store = std::make_unique<Store>(templateResRef);
+	store->setPosition(x, y, z);
+	Store *ptr = store.get();
+	loadObject(std::move(store));
+	return ptr;
 }
 
 void Area::loadDoors(const Aurora::GFF3List &list) {
@@ -2096,8 +2135,33 @@ void Area::processPendingDestruction() {
 
 		const bool owned = std::any_of(_objects.begin(), _objects.end(),
 				[object](const std::unique_ptr<Object> &o) { return o.get() == object; });
-		if (owned)
+		if (owned) {
 			removeObject(object);
+		} else if (Item *item = ObjectContainer::toItem(object)) {
+			// DestroyObject on a script Item owned by a Creature or Placeable
+			// removes one stack unit from its owner's inventory.
+			bool destroyed = false;
+			Common::UString templateResRef;
+			for (Creature *c : _creatures) {
+				if (c && c->removeScriptItem(item, templateResRef)) {
+					if (!templateResRef.empty())
+						_module->getInventoryOf(*c).removeItem(templateResRef, 1);
+					destroyed = true;
+					break;
+				}
+			}
+			if (!destroyed) {
+				for (Situated *situated : _situatedObjects) {
+					if (Placeable *p = ObjectContainer::toPlaceable(situated)) {
+						if (p->removeScriptItem(item, templateResRef)) {
+							if (!templateResRef.empty())
+								p->getInventory().removeItem(templateResRef, 1);
+							break;
+						}
+					}
+				}
+			}
+		}
 	}
 }
 

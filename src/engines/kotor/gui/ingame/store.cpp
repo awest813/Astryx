@@ -22,7 +22,14 @@
  *  The ingame store GUI.
  */
 
+#include "src/common/string.h"
+#include "src/common/strutil.h"
+
+#include "src/aurora/talkman.h"
+
 #include "src/graphics/graphics.h"
+
+#include "src/engines/odyssey/button.h"
 #include "src/engines/odyssey/listbox.h"
 #include "src/engines/odyssey/label.h"
 
@@ -43,26 +50,60 @@ StoreGUI::StoreGUI(KotORBase::Module &module, KotORBase::Store &store, ::Engines
 		_module(module),
 		_store(store) {
 
-	load("storepnl");
+	try {
+		load("store");
+	} catch (...) {
+		load("storepnl");
+	}
 
 	addBackground(KotORBase::kBackgroundTypeMenu);
 
-	Odyssey::WidgetListBox *lbStore = getListBox("LB_STORE_ITEMS");
-	if (lbStore) {
-		lbStore->setItemWidgetFactoryFunction([](Engines::GUI &gui, const Common::UString &tag) { return new KotORBase::WidgetInventoryItem(gui, tag); });
+	if (Odyssey::WidgetListBox *lbStore = getShopListBox()) {
+		lbStore->setItemWidgetFactoryFunction([](Engines::GUI &gui, const Common::UString &tag) {
+			return new KotORBase::WidgetInventoryItem(gui, tag);
+		});
+		lbStore->setHideScrollbar(false);
 		lbStore->createItemWidgets(8);
 	}
 
-	Odyssey::WidgetListBox *lbPlayer = getListBox("LB_PLAYER_ITEMS");
-	if (lbPlayer) {
-		lbPlayer->setItemWidgetFactoryFunction([](Engines::GUI &gui, const Common::UString &tag) { return new KotORBase::WidgetInventoryItem(gui, tag); });
+	if (Odyssey::WidgetListBox *lbPlayer = getPlayerListBox()) {
+		lbPlayer->setItemWidgetFactoryFunction([](Engines::GUI &gui, const Common::UString &tag) {
+			return new KotORBase::WidgetInventoryItem(gui, tag);
+		});
+		lbPlayer->setHideScrollbar(false);
 		lbPlayer->createItemWidgets(8);
 	}
 
+	if (Odyssey::WidgetListBox *lbDesc = getListBox("LB_DESCRIPTION")) {
+		lbDesc->setHideScrollbar(false);
+		lbDesc->createItemWidgets(1);
+	}
+
+	const int buySellFlag = _store.getBuySellFlag();
+	if (buySellFlag == KotORBase::Store::kSellOnly)
+		_sellMode = true;
+	else
+		_sellMode = false;
+
 	fillStoreInventory();
 	fillPlayerInventory();
-	
+	updateModeUI();
 	updatePrice();
+}
+
+StoreGUI::~StoreGUI() {
+}
+
+Odyssey::WidgetListBox *StoreGUI::getShopListBox() {
+	if (Odyssey::WidgetListBox *lb = getListBox("LB_SHOPITEMS"))
+		return lb;
+	return getListBox("LB_STORE_ITEMS");
+}
+
+Odyssey::WidgetListBox *StoreGUI::getPlayerListBox() {
+	if (Odyssey::WidgetListBox *lb = getListBox("LB_INVITEMS"))
+		return lb;
+	return getListBox("LB_PLAYER_ITEMS");
 }
 
 const Common::UString *StoreGUI::getTag(const std::vector<Common::UString> &tags, int index) {
@@ -72,146 +113,223 @@ const Common::UString *StoreGUI::getTag(const std::vector<Common::UString> &tags
 	return &tags[index];
 }
 
-void StoreGUI::updatePrice() {
-	Odyssey::WidgetLabel *lblPrice = getLabel("LBL_TRANSACTION_PRICE");
-	if (!lblPrice) return;
+void StoreGUI::updateModeUI() {
+	Odyssey::WidgetListBox *lbShop = getListBox("LB_SHOPITEMS");
+	Odyssey::WidgetListBox *lbInv = getListBox("LB_INVITEMS");
+	if (lbShop && lbInv) {
+		if (_sellMode) {
+			lbShop->hide();
+			lbInv->show();
+		} else {
+			lbInv->hide();
+			lbShop->show();
+		}
+	}
 
-	Odyssey::WidgetListBox *lbStore = getListBox("LB_STORE_ITEMS");
-	Odyssey::WidgetListBox *lbPlayer = getListBox("LB_PLAYER_ITEMS");
-	if (!lbStore || !lbPlayer) return;
+	if (Odyssey::WidgetLabel *lbl = getLabel("LBL_BUYSELL"))
+		lbl->setText(_sellMode ? "Sell" : "Buy");
+
+	if (Odyssey::WidgetButton *btnExamine = getButton("BTN_Examine")) {
+		if (_store.getBuySellFlag() == KotORBase::Store::kBuyAndSell) {
+			btnExamine->show();
+			btnExamine->setText(_sellMode ? "Buy" : "Sell");
+		} else {
+			btnExamine->hide();
+		}
+	}
+
+	if (Odyssey::WidgetButton *btnAccept = getButton("BTN_Accept"))
+		btnAccept->setText(_sellMode ? "Sell" : "Buy");
+
+	_pricedStoreIdx = -2;
+	_pricedPlayerIdx = -2;
+}
+
+void StoreGUI::updatePrice() {
+	Odyssey::WidgetListBox *lbStore = getShopListBox();
+	Odyssey::WidgetListBox *lbPlayer = getPlayerListBox();
 
 	KotORBase::Creature *pc = _module.getPC();
-	if (!pc) return;
+	if (!pc)
+		return;
 
-	int selectedStoreIdx = lbStore->getSelectedIndex();
-	int selectedPlayerIdx = lbPlayer->getSelectedIndex();
+	const int selectedStoreIdx = lbStore ? lbStore->getSelectedIndex() : -1;
+	const int selectedPlayerIdx = lbPlayer ? lbPlayer->getSelectedIndex() : -1;
 
-	// This runs every frame; only reload the item when the selection changed.
 	if (selectedStoreIdx == _pricedStoreIdx && selectedPlayerIdx == _pricedPlayerIdx)
 		return;
 
 	_pricedStoreIdx = selectedStoreIdx;
 	_pricedPlayerIdx = selectedPlayerIdx;
 
-	// Charisma-based price modifiers (1.0 +/- 0.05 per mod point)
-	float chaMod = pc->getCreatureInfo().getAbilityModifier(KotORBase::kAbilityCharisma) * 0.05f;
-	float buyMultiplier = 1.0f - chaMod;
-	float sellMultiplier = 1.0f + chaMod;
+	const Common::UString *activeTag = _sellMode
+		? getTag(_playerTags, selectedPlayerIdx)
+		: getTag(_storeTags, selectedStoreIdx);
 
-	const Common::UString *storeTag = getTag(_storeTags, selectedStoreIdx);
-	const Common::UString *playerTag = getTag(_playerTags, selectedPlayerIdx);
+	// Fallback if both lists are visible (legacy layout) and the other has selection.
+	bool selling = _sellMode;
+	if (!activeTag && !getListBox("LB_SHOPITEMS")) {
+		if (const Common::UString *t = getTag(_storeTags, selectedStoreIdx)) {
+			activeTag = t;
+			selling = false;
+		} else if (const Common::UString *t2 = getTag(_playerTags, selectedPlayerIdx)) {
+			activeTag = t2;
+			selling = true;
+		}
+	}
+
+	Common::UString costText = "0";
+	Common::UString stockText = "0";
+	Common::UString descText;
+
+	if (activeTag) {
+		try {
+			KotORBase::Item item(*activeTag);
+			const int price = selling ? _store.getSellPrice(item, *pc) : _store.getBuyPrice(item, *pc);
+			costText = Common::composeString(price);
+
+			if (!selling && _store.isItemInfinite(*activeTag)) {
+				const Common::UString inf = TalkMan.getString(41951);
+				stockText = inf.empty() ? "Infinite" : inf;
+			} else {
+				const uint32_t count = selling
+					? pc->getInventory().countItems(*activeTag)
+					: _store.getInventory().countItems(*activeTag);
+				stockText = Common::composeString(count);
+			}
+
+			descText = item.getDescription();
+			if (descText.empty())
+				descText = item.getName();
+
+			if (Odyssey::WidgetLabel *lblLegacy = getLabel("LBL_TRANSACTION_PRICE")) {
+				lblLegacy->setText(Common::String::format("%s: %d Credits", selling ? "Sell" : "Buy", price));
+			}
+		} catch (Common::Exception &e) {
+			printException(e, "WARNING: ");
+		}
+	}
+
+	if (Odyssey::WidgetLabel *lblCost = getLabel("LBL_COST_VALUE"))
+		lblCost->setText(costText);
+
+	if (Odyssey::WidgetLabel *lblStock = getLabel("LBL_STOCK_VALUE"))
+		lblStock->setText(stockText);
+
+	if (Odyssey::WidgetListBox *lbDesc = getListBox("LB_DESCRIPTION")) {
+		lbDesc->removeAllItems();
+		if (!descText.empty())
+			lbDesc->addItem(descText);
+		lbDesc->refreshItemWidgets();
+	}
+}
+
+void StoreGUI::buySelectedItem() {
+	Odyssey::WidgetListBox *lbStore = getShopListBox();
+	KotORBase::Creature *pc = _module.getPC();
+	const Common::UString *selected = lbStore ? getTag(_storeTags, lbStore->getSelectedIndex()) : nullptr;
+	if (!selected || !pc)
+		return;
+
+	const Common::UString itemTag = *selected;
 
 	try {
-		if (storeTag) {
-			// Calculate Buy Price
-			KotORBase::Item item(*storeTag);
+		KotORBase::Item item(itemTag);
+		const int price = _store.getBuyPrice(item, *pc);
 
-			int basePrice = _store.getBuyPrice(item, *pc);
-			int finalPrice = static_cast<int>(basePrice * buyMultiplier);
-
-			lblPrice->setText(Common::String::format("Buy: %d Credits (Cha Disc: %d%%)",
-			                  finalPrice, static_cast<int>(chaMod * 100)));
-			lblPrice->setTextColor(0.0f, 0.8f, 1.0f, 1.0f); // Teal
+		if (pc->getInventory().getGold() < static_cast<uint32_t>(price))
 			return;
-		}
 
-		if (playerTag) {
-			// Calculate Sell Price
-			KotORBase::Item item(*playerTag);
+		pc->getInventory().addGold(-price);
+		_store.getInventory().addGold(price);
 
-			int basePrice = _store.getSellPrice(item, *pc);
-			int finalPrice = static_cast<int>(basePrice * sellMultiplier);
+		pc->getInventory().addItem(itemTag, 1);
+		if (!_store.isItemInfinite(itemTag))
+			_store.getInventory().removeItem(itemTag, 1);
+		_module.collectPazaakCards();
 
-			lblPrice->setText(Common::String::format("Sell: %d Credits (Cha Bonus: %d%%)",
-			                  finalPrice, static_cast<int>(chaMod * 100)));
-			lblPrice->setTextColor(1.0f, 0.6f, 0.0f, 1.0f); // Orange
-			return;
-		}
+		fillStoreInventory();
+		fillPlayerInventory();
+		updatePrice();
 	} catch (Common::Exception &e) {
 		printException(e, "WARNING: ");
 	}
-
-	lblPrice->setText("Select an item to trade");
-	lblPrice->setTextColor(0.7f, 0.7f, 0.7f, 1.0f); // Grey
 }
 
-StoreGUI::~StoreGUI() {
+void StoreGUI::sellSelectedItem() {
+	Odyssey::WidgetListBox *lbPlayer = getPlayerListBox();
+	KotORBase::Creature *pc = _module.getPC();
+	const Common::UString *selected = lbPlayer ? getTag(_playerTags, lbPlayer->getSelectedIndex()) : nullptr;
+	if (!selected || !pc)
+		return;
+
+	const Common::UString itemTag = *selected;
+
+	try {
+		KotORBase::Item item(itemTag);
+		const int price = _store.getSellPrice(item, *pc);
+
+		pc->getInventory().addGold(price);
+		_store.getInventory().addItem(itemTag, 1);
+		pc->getInventory().removeItem(itemTag, 1);
+
+		fillStoreInventory();
+		fillPlayerInventory();
+		updatePrice();
+	} catch (Common::Exception &e) {
+		printException(e, "WARNING: ");
+	}
 }
 
 void StoreGUI::callbackActive(::Engines::Widget &widget) {
 	const Common::UString &tag = widget.getTag();
 
-	if (tag == "BTN_EXIT") {
+	if (tag == "BTN_Cancel" || tag == "BTN_EXIT") {
 		_returnCode = 1;
 		return;
 	}
 
+	if (tag == "BTN_Examine") {
+		if (_store.getBuySellFlag() != KotORBase::Store::kBuyAndSell)
+			return;
+		_sellMode = !_sellMode;
+		updateModeUI();
+		updatePrice();
+		return;
+	}
+
+	if (tag == "BTN_Accept") {
+		if (_sellMode)
+			sellSelectedItem();
+		else
+			buySelectedItem();
+		return;
+	}
+
 	if (tag == "BTN_BUY") {
-		Odyssey::WidgetListBox *lbStore = getListBox("LB_STORE_ITEMS");
-		KotORBase::Creature *pc = _module.getPC();
-		const Common::UString *selected = lbStore ? getTag(_storeTags, lbStore->getSelectedIndex()) : nullptr;
-		if (!selected || !pc) return;
-
-		const Common::UString itemTag = *selected;
-
-		try {
-			KotORBase::Item item(itemTag);
-
-			float buyMultiplier = 1.0f - (pc->getCreatureInfo().getAbilityModifier(KotORBase::kAbilityCharisma) * 0.05f);
-			int price = static_cast<int>(_store.getBuyPrice(item, *pc) * buyMultiplier);
-
-			if (pc->getInventory().getGold() >= (uint32_t)price) {
-				pc->getInventory().addGold(-price);
-				_store.getInventory().addGold(price);
-
-				pc->getInventory().addItem(itemTag, 1);
-				_store.getInventory().removeItem(itemTag, 1);
-
-				fillStoreInventory();
-				fillPlayerInventory();
-				updatePrice();
-			}
-		} catch (Common::Exception &e) {
-			printException(e, "WARNING: ");
-		}
+		buySelectedItem();
 		return;
 	}
 
 	if (tag == "BTN_SELL") {
-		Odyssey::WidgetListBox *lbPlayer = getListBox("LB_PLAYER_ITEMS");
-		KotORBase::Creature *pc = _module.getPC();
-		const Common::UString *selected = lbPlayer ? getTag(_playerTags, lbPlayer->getSelectedIndex()) : nullptr;
-		if (!selected || !pc) return;
+		sellSelectedItem();
+		return;
+	}
 
-		const Common::UString itemTag = *selected;
-
-		try {
-			KotORBase::Item item(itemTag);
-
-			float sellMultiplier = 1.0f + (pc->getCreatureInfo().getAbilityModifier(KotORBase::kAbilityCharisma) * 0.05f);
-			int price = static_cast<int>(_store.getSellPrice(item, *pc) * sellMultiplier);
-
-			_store.getInventory().addGold(-price);
-			pc->getInventory().addGold(price);
-
-			_store.getInventory().addItem(itemTag, 1);
-			pc->getInventory().removeItem(itemTag, 1);
-
-			fillStoreInventory();
-			fillPlayerInventory();
-			updatePrice();
-		} catch (Common::Exception &e) {
-			printException(e, "WARNING: ");
-		}
+	if (tag.beginsWith("LB_SHOPITEMS") || tag.beginsWith("LB_INVITEMS") ||
+	    tag.beginsWith("LB_STORE_ITEMS") || tag.beginsWith("LB_PLAYER_ITEMS")) {
+		_pricedStoreIdx = -2;
+		_pricedPlayerIdx = -2;
+		updatePrice();
 		return;
 	}
 }
 
 void StoreGUI::fillStoreInventory() {
-	Odyssey::WidgetListBox *lbStore = getListBox("LB_STORE_ITEMS");
-	if (!lbStore) return;
+	Odyssey::WidgetListBox *lbStore = getShopListBox();
+	if (!lbStore)
+		return;
 
-	// Keep the selection on the same row if it still exists after the refill.
 	const int previousSelection = lbStore->getSelectedIndex();
 	lbStore->removeAllItems();
 	lbStore->selectItem(-1);
@@ -223,27 +341,30 @@ void StoreGUI::fillStoreInventory() {
 			lbStore->addItem(Common::String::format("%s|%s|%u",
 				item.getName().c_str(), item.getIcon().c_str(), group.second.count));
 			_storeTags.push_back(group.second.tag);
-		} catch (...) {}
+		} catch (...) {
+		}
 	}
 
 	if (previousSelection >= 0 && previousSelection < static_cast<int>(_storeTags.size()))
 		lbStore->selectItemByIndex(previousSelection);
-	
-	Odyssey::WidgetLabel *lblStoreCredits = getLabel("LBL_STORE_CREDITS");
-	if (lblStoreCredits)
+	else if (!_storeTags.empty())
+		lbStore->selectItemByIndex(0);
+
+	if (Odyssey::WidgetLabel *lblStoreCredits = getLabel("LBL_STORE_CREDITS"))
 		lblStoreCredits->setText(Common::String::format("%u", _store.getInventory().getGold()));
 
 	lbStore->refreshItemWidgets();
 }
 
 void StoreGUI::fillPlayerInventory() {
-	Odyssey::WidgetListBox *lbPlayer = getListBox("LB_PLAYER_ITEMS");
-	if (!lbPlayer) return;
+	Odyssey::WidgetListBox *lbPlayer = getPlayerListBox();
+	if (!lbPlayer)
+		return;
 
 	KotORBase::Creature *pc = _module.getPC();
-	if (!pc) return;
+	if (!pc)
+		return;
 
-	// Keep the selection on the same row if it still exists after the refill.
 	const int previousSelection = lbPlayer->getSelectedIndex();
 	lbPlayer->removeAllItems();
 	lbPlayer->selectItem(-1);
@@ -255,32 +376,25 @@ void StoreGUI::fillPlayerInventory() {
 			lbPlayer->addItem(Common::String::format("%s|%s|%u",
 				item.getName().c_str(), item.getIcon().c_str(), group.second.count));
 			_playerTags.push_back(group.second.tag);
-		} catch (...) {}
+		} catch (...) {
+		}
 	}
 
 	if (previousSelection >= 0 && previousSelection < static_cast<int>(_playerTags.size()))
 		lbPlayer->selectItemByIndex(previousSelection);
+	else if (!_playerTags.empty())
+		lbPlayer->selectItemByIndex(0);
 
-	Odyssey::WidgetLabel *lblPCCredits = getLabel("LBL_PC_CREDITS");
-	if (lblPCCredits)
-		lblPCCredits->setText(Common::String::format("%u", pc->getInventory().getGold()));
+	const Common::UString goldText = Common::String::format("%u", pc->getInventory().getGold());
+	if (Odyssey::WidgetLabel *lblPCCredits = getLabel("LBL_CREDITS_VALUE"))
+		lblPCCredits->setText(goldText);
+	if (Odyssey::WidgetLabel *lblLegacyCredits = getLabel("LBL_PC_CREDITS"))
+		lblLegacyCredits->setText(goldText);
 
 	lbPlayer->refreshItemWidgets();
 }
 
 void StoreGUI::callbackRun() {
-	Odyssey::WidgetListBox *lbStore = getListBox("LB_STORE_ITEMS");
-	Odyssey::WidgetListBox *lbPlayer = getListBox("LB_PLAYER_ITEMS");
-
-	// Mutual exclusivity: if you select an item in one grid, deselect the other.
-	if (lbStore->isHovered() || lbPlayer->isHovered()) {
-		if (lbStore->isHovered() && lbPlayer->getSelectedIndex() >= 0) {
-			lbPlayer->selectItem(-1);
-		} else if (lbPlayer->isHovered() && lbStore->getSelectedIndex() >= 0) {
-			lbStore->selectItem(-1);
-		}
-	}
-
 	updatePrice();
 }
 

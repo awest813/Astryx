@@ -22,8 +22,18 @@
  *  Store object in KotOR games.
  */
 
+#include <algorithm>
+#include <memory>
+
+#include "src/common/error.h"
+#include "src/common/util.h"
+
 #include "src/aurora/gff3file.h"
 #include "src/aurora/gff3writer.h"
+#include "src/aurora/resman.h"
+
+#include "src/engines/aurora/util.h"
+
 #include "src/engines/kotorbase/store.h"
 #include "src/engines/kotorbase/item.h"
 #include "src/engines/kotorbase/creature.h"
@@ -32,10 +42,66 @@ namespace Engines {
 
 namespace KotORBase {
 
-Store::Store() : Object(kObjectTypeStore), _markUp(100), _markDown(50) {
+Store::Store() : Object(kObjectTypeStore) {
+}
+
+Store::Store(const Aurora::GFF3Struct &store) : Object(kObjectTypeStore) {
+	const Common::UString resRef = store.getString("ResRef");
+	if (!resRef.empty())
+		loadTemplate(resRef);
+
+	const float x = static_cast<float>(store.getDouble("XPosition"));
+	const float y = static_cast<float>(store.getDouble("YPosition"));
+	const float z = static_cast<float>(store.getDouble("ZPosition"));
+	setPosition(x, y, z);
+}
+
+Store::Store(const Common::UString &resRef) : Object(kObjectTypeStore) {
+	if (!resRef.empty())
+		loadTemplate(resRef);
 }
 
 Store::~Store() {
+}
+
+void Store::loadTemplate(const Common::UString &resRef) {
+	std::unique_ptr<Aurora::GFF3File> utm(loadOptionalGFF3(resRef, Aurora::kFileTypeUTM, MKTAG('U', 'T', 'M', ' ')));
+	if (!utm) {
+		warning("Store::loadTemplate(): Could not load UTM \"%s\"", resRef.c_str());
+		_tag = resRef;
+		return;
+	}
+
+	loadFromUTM(utm->getTopLevel());
+	if (_tag.empty())
+		_tag = resRef;
+}
+
+void Store::loadFromUTM(const Aurora::GFF3Struct &utm) {
+	_tag = utm.getString("Tag", _tag);
+	_name = utm.getString("LocName", _name);
+	_markUp = utm.getSint("MarkUp", 100);
+	_markDown = utm.getSint("MarkDown", 50);
+
+	const int flag = utm.getSint("BuySellFlag", kBuyAndSell);
+	_buySellFlag = (flag >= kBuyOnly && flag <= kBuyAndSell) ? flag : kBuyAndSell;
+
+	if (utm.hasField("ItemList")) {
+		const Aurora::GFF3List &items = utm.getList("ItemList");
+		for (const Aurora::GFF3Struct *entry : items) {
+			if (!entry)
+				continue;
+
+			const Common::UString itemRes = entry->getString("InventoryRes");
+			if (itemRes.empty())
+				continue;
+
+			const bool infinite = entry->getBool("Infinite", false);
+			_inventory.addItem(itemRes, 1);
+			if (infinite)
+				_infiniteItems.insert(itemRes);
+		}
+	}
 }
 
 Inventory &Store::getInventory() {
@@ -62,52 +128,82 @@ void Store::setMarkDown(int markDown) {
 	_markDown = markDown;
 }
 
+int Store::getBuySellFlag() const {
+	return _buySellFlag;
+}
+
+void Store::setBuySellFlag(int flag) {
+	if (flag >= kBuyOnly && flag <= kBuyAndSell)
+		_buySellFlag = flag;
+}
+
+bool Store::isItemInfinite(const Common::UString &tag) const {
+	return _infiniteItems.find(tag) != _infiniteItems.end();
+}
+
+void Store::setItemInfinite(const Common::UString &tag, bool infinite) {
+	if (infinite)
+		_infiniteItems.insert(tag);
+	else
+		_infiniteItems.erase(tag);
+}
+
 void Store::setBonusMarks(int bonusMarkUp, int bonusMarkDown) {
-	_bonusMarkUp   = bonusMarkUp;
-	_bonusMarkDown = bonusMarkDown;
+	_bonusMarkUp   = std::max(-100, std::min(100, bonusMarkUp));
+	_bonusMarkDown = std::max(-100, std::min(100, bonusMarkDown));
 }
 
-int Store::getBuyPrice(const Item &item, const Creature &pc) const {
-	int cost = item.getCost();
-
-	// Default KOTOR logic: MarkUp / 100.
-	// Persuade bonus: -1% price per rank of persuade (max 20%).
-	int persuadeRank = const_cast<Creature &>(pc).getSkillRank(kSkillPersuade);
-	int discount = std::min(persuadeRank, 20);
-
-	int markUp = _markUp + _bonusMarkUp;
-	int price = (cost * (markUp - discount)) / 100;
-	return std::max(price, 1);
+int Store::getBuyPrice(const Item &item, const Creature &UNUSED(pc)) const {
+	// Original KotOR / KotOR.js MenuStore: floor((MarkUp + bonusMarkUp) * cost / 100).
+	const int markUp = std::max(0, _markUp + _bonusMarkUp);
+	const int price = (item.getCost() * markUp) / 100;
+	return std::max(price, 0);
 }
 
-int Store::getSellPrice(const Item &item, const Creature &pc) const {
-	int cost = item.getCost();
-
-	// Default KOTOR logic: MarkDown / 100.
-	// Persuade bonus: +1% price per rank of persuade (max 20%).
-	int persuadeRank = const_cast<Creature &>(pc).getSkillRank(kSkillPersuade);
-	int bonus = std::min(persuadeRank, 20);
-
-	int markDown = _markDown + _bonusMarkDown;
-	int price = (cost * (markDown + bonus)) / 100;
-	return std::max(price, 1);
+int Store::getSellPrice(const Item &item, const Creature &UNUSED(pc)) const {
+	// Original KotOR / KotOR.js MenuStore: floor((MarkDown + bonusMarkDown) * cost / 100).
+	const int markDown = std::max(0, _markDown + _bonusMarkDown);
+	const int price = (item.getCost() * markDown) / 100;
+	return std::max(price, 0);
 }
 
 void Store::saveState(Aurora::GFF3WriterStruct &gff) const {
 	Object::saveState(gff);
 	gff.addSint32("MarkUp", _markUp);
 	gff.addSint32("MarkDown", _markDown);
+	gff.addSint32("BuySellFlag", _buySellFlag);
 
 	Aurora::GFF3WriterListPtr itemList = gff.addList("ItemList");
 	_inventory.save(*itemList);
+
+	Aurora::GFF3WriterListPtr infList = gff.addList("InfiniteList");
+	for (const Common::UString &tag : _infiniteItems)
+		infList->addStruct()->addExoString("Tag", tag);
 }
 
 void Store::loadState(const Aurora::GFF3Struct &gff) {
-	_markUp = gff.getSint("MarkUp", 100);
-	_markDown = gff.getSint("MarkDown", 50);
+	Object::loadState(gff);
+	_markUp = gff.getSint("MarkUp", _markUp);
+	_markDown = gff.getSint("MarkDown", _markDown);
+
+	const int flag = gff.getSint("BuySellFlag", _buySellFlag);
+	if (flag >= kBuyOnly && flag <= kBuyAndSell)
+		_buySellFlag = flag;
 
 	if (gff.hasField("ItemList")) {
+		_inventory.removeAllItems();
 		_inventory.read(gff.getList("ItemList"));
+	}
+
+	if (gff.hasField("InfiniteList")) {
+		_infiniteItems.clear();
+		for (const Aurora::GFF3Struct *entry : gff.getList("InfiniteList")) {
+			if (entry) {
+				const Common::UString tag = entry->getString("Tag");
+				if (!tag.empty())
+					_infiniteItems.insert(tag);
+			}
+		}
 	}
 }
 

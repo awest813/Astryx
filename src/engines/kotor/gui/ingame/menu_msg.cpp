@@ -24,6 +24,8 @@
 
 #include "src/aurora/talkman.h"
 
+#include "src/engines/odyssey/button.h"
+#include "src/engines/odyssey/label.h"
 #include "src/engines/odyssey/listbox.h"
 
 #include "src/engines/kotorbase/module.h"
@@ -45,27 +47,62 @@ void MenuMessages::setModule(KotORBase::Module *module) {
 void MenuMessages::show() {
 	KotORBase::GUI::show();
 	fillMessages();
+	updateModeUI();
+}
+
+void MenuMessages::updateModeUI() {
+	Odyssey::WidgetListBox *lbMessages = getListBox("LB_MESSAGES");
+	Odyssey::WidgetListBox *lbDialog = getListBox("LB_DIALOG");
+
+	if (lbMessages && lbDialog) {
+		if (_showDialog) {
+			lbMessages->hide();
+			lbDialog->show();
+		} else {
+			lbDialog->hide();
+			lbMessages->show();
+		}
+	}
+
+	if (Odyssey::WidgetButton *btnShow = getButton("BTN_SHOW"))
+		btnShow->setText(_showDialog ? "Show Feedback" : "Show Dialog");
+
+	if (Odyssey::WidgetLabel *lblTitle = getLabel("LBL_MESSAGES"))
+		lblTitle->setText(_showDialog ? "Dialog" : "Feedback");
 }
 
 void MenuMessages::fillMessages() {
-	Odyssey::WidgetListBox *list = getListBox("LB_MESSAGES");
-	if (!list)
-		list = getListBox("LIST_MESSAGES");
-	if (!list)
-		return;
+	Odyssey::WidgetListBox *lbFeedback = getListBox("LB_MESSAGES");
+	if (!lbFeedback)
+		lbFeedback = getListBox("LIST_MESSAGES");
 
-	list->createItemWidgets(10); // No-op once created.
-	list->removeAllItems();
+	if (lbFeedback) {
+		lbFeedback->createItemWidgets(10); // No-op once created.
+		lbFeedback->removeAllItems();
 
-	if (_module) {
-		const std::vector<Common::UString> &messages = _module->getMessages();
-		for (const auto &message : messages)
-			list->addItem(message);
+		if (_module) {
+			const std::vector<Common::UString> &messages = _module->getMessages();
+			for (const auto &message : messages)
+				lbFeedback->addItem(message);
+		}
+
+		lbFeedback->refreshItemWidgets();
 	}
 
-	list->refreshItemWidgets();
+	if (Odyssey::WidgetListBox *lbDialog = getListBox("LB_DIALOG")) {
+		lbDialog->createItemWidgets(10); // No-op once created.
+		lbDialog->removeAllItems();
 
-	if (list->isEmpty()) {
+		if (_module) {
+			const std::vector<Common::UString> &dialogMessages = _module->getDialogMessages();
+			for (const auto &message : dialogMessages)
+				lbDialog->addItem(message);
+		}
+
+		lbDialog->refreshItemWidgets();
+	}
+
+	if (lbFeedback && lbFeedback->isEmpty()) {
 		const Common::UString &empty = TalkMan.getString(399);
 		setWidgetText("LBL_MESSAGE", empty.empty() ? "No messages." : empty);
 	} else {
@@ -76,10 +113,17 @@ void MenuMessages::fillMessages() {
 void MenuMessages::callbackActive(Widget &widget) {
 	const Common::UString &tag = widget.getTag();
 
-	if (tag == "LB_MESSAGES" || tag == "LIST_MESSAGES" || tag.beginsWith("LB_MESSAGES")) {
+	if (tag == "BTN_SHOW") {
+		_showDialog = !_showDialog;
+		updateModeUI();
+		return;
+	}
+
+	if (tag == "LB_MESSAGES" || tag == "LIST_MESSAGES" || tag.beginsWith("LB_MESSAGES") ||
+	    tag == "LB_DIALOG" || tag.beginsWith("LB_DIALOG")) {
 		Odyssey::WidgetListBox *list = dynamic_cast<Odyssey::WidgetListBox *>(&widget);
 		if (!list)
-			list = getListBox("LB_MESSAGES");
+			list = _showDialog ? getListBox("LB_DIALOG") : getListBox("LB_MESSAGES");
 		if (!list)
 			list = getListBox("LIST_MESSAGES");
 		if (list) {
@@ -90,7 +134,7 @@ void MenuMessages::callbackActive(Widget &widget) {
 		return;
 	}
 
-	if (widget.getTag() == "BTN_EXIT") {
+	if (tag == "BTN_EXIT") {
 		_returnCode = 1;
 		return;
 	}

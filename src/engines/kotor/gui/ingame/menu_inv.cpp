@@ -62,6 +62,14 @@ MenuInventory::MenuInventory(KotORBase::Module &module, Console *console) :
 		lbItems->setSoundSelectItem("gui_actuse");
 		lbItems->createItemWidgets(8);
 	}
+
+	Odyssey::WidgetListBox *lbDesc = getListBox("LB_DESCRIPTION");
+	if (!lbDesc)
+		lbDesc = getListBox("LB_DESC");
+	if (lbDesc) {
+		lbDesc->setHideScrollbar(false);
+		lbDesc->createItemWidgets(1);
+	}
 }
 
 void MenuInventory::show() {
@@ -160,7 +168,10 @@ void MenuInventory::showItemDescription(int index) {
 		const Common::UString &desc = item.getDescription();
 		setWidgetText("LBL_DESC", desc.empty() ? item.getName() : desc);
 
-		if (Odyssey::WidgetListBox *lbDesc = getListBox("LB_DESC")) {
+		Odyssey::WidgetListBox *lbDesc = getListBox("LB_DESCRIPTION");
+		if (!lbDesc)
+			lbDesc = getListBox("LB_DESC");
+		if (lbDesc) {
 			lbDesc->removeAllItems();
 			lbDesc->addItem(desc.empty() ? item.getName() : desc);
 			lbDesc->refreshItemWidgets();
@@ -181,11 +192,11 @@ void MenuInventory::updateCreditsLabel() {
 		return;
 
 	const Common::UString credits = Common::composeString(pc->getInventory().getGold());
-	if (Odyssey::WidgetLabel *lbl = getLabel("LBL_CREDITS"))
-		lbl->setText(credits);
-	if (Odyssey::WidgetLabel *lbl = getLabel("LBL_PC_CREDITS"))
-		lbl->setText(credits);
 	if (Odyssey::WidgetLabel *lbl = getLabel("LBL_CREDITS_VALUE"))
+		lbl->setText(credits);
+	else if (Odyssey::WidgetLabel *lbl = getLabel("LBL_PC_CREDITS"))
+		lbl->setText(credits);
+	else if (Odyssey::WidgetLabel *lbl = getLabel("LBL_CREDITS"))
 		lbl->setText(credits);
 }
 
@@ -333,8 +344,13 @@ void MenuInventory::callbackActive(Widget &widget) {
 		fillItems();
 		return;
 	}
-	if (tag == "BTN_CAT_MISC" || tag == "BTN_QUESTITEMS") {
+	if (tag == "BTN_CAT_MISC") {
 		_category = kCategoryMisc;
+		fillItems();
+		return;
+	}
+	if (tag == "BTN_QUESTITEMS") {
+		_category = (_category == kCategoryMisc) ? kCategoryAll : kCategoryMisc;
 		fillItems();
 		return;
 	}

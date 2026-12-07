@@ -95,6 +95,10 @@ public:
 	using Functions::random;
 	using Functions::vectorNormalize;
 	using Functions::vectorToAngle;
+	using Functions::getTimeHour;
+	using Functions::getTimeMinute;
+	using Functions::getTimeSecond;
+	using Functions::getTimeMillisecond;
 };
 
 struct NativeFixture {
@@ -318,4 +322,28 @@ GTEST_TEST(KotORNWScriptNatives, vectorToAngleMatchesGetFacingRange) {
 	EXPECT_NEAR(callVectorToAngle( 0.0f,  1.0f),  90.0f, 0.001f);
 	EXPECT_NEAR(callVectorToAngle(-1.0f,  0.0f), 180.0f, 0.001f);
 	EXPECT_NEAR(callVectorToAngle( 0.0f, -1.0f), 270.0f, 0.001f);
+}
+
+GTEST_TEST(KotORNWScriptNatives, timeComponentsWrapToClockRanges) {
+	NativeFixture f;
+	auto callInt = [&](const char *name, void (TestFunctions::*fn)(FunctionContext &)) {
+		FunctionContext ctx(name);
+		ctx.setSignature(Signature { kTypeInt });
+		(f.functions.*fn)(ctx);
+		return ctx.getReturn().getInt();
+	};
+
+	const int h  = callInt("GetTimeHour",        &TestFunctions::getTimeHour);
+	const int m  = callInt("GetTimeMinute",      &TestFunctions::getTimeMinute);
+	const int s  = callInt("GetTimeSecond",      &TestFunctions::getTimeSecond);
+	const int ms = callInt("GetTimeMillisecond", &TestFunctions::getTimeMillisecond);
+
+	EXPECT_GE(h, 0);
+	EXPECT_LT(h, 24);
+	EXPECT_GE(m, 0);
+	EXPECT_LT(m, 60);
+	EXPECT_GE(s, 0);
+	EXPECT_LT(s, 60);
+	EXPECT_GE(ms, 0);
+	EXPECT_LT(ms, 1000);
 }

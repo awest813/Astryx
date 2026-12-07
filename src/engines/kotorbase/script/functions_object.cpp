@@ -41,6 +41,7 @@
 #include "src/engines/kotorbase/types.h"
 #include "src/engines/kotorbase/object.h"
 #include "src/engines/kotorbase/placeable.h"
+#include "src/engines/kotorbase/store.h"
 #include "src/engines/kotorbase/situated.h"
 #include "src/engines/kotorbase/trigger.h"
 #include "src/engines/kotorbase/module.h"
@@ -384,19 +385,11 @@ void Functions::getWaypointByTag(Aurora::NWScript::FunctionContext &ctx) {
 }
 
 void Functions::getItemInSlot(Aurora::NWScript::FunctionContext &ctx) {
-	Creature *creature = 0;
+	ctx.getReturn() = static_cast<Aurora::NWScript::Object *>(nullptr);
 
-	Aurora::NWScript::Object *object = ctx.getParams()[1].getObject();
-	if (object)
-		creature = ObjectContainer::toCreature(object);
-	else
-		creature = _game->getModule().getPC();
-
-	if (!creature) {
-		warning("Functions::getItemInSlot(): invalid creature");
-		ctx.getReturn() = static_cast<Aurora::NWScript::Object *>(nullptr);
+	Creature *creature = ObjectContainer::toCreature(getParamObject(ctx, 1));
+	if (!creature)
 		return;
-	}
 
 	int slot = ctx.getParams()[0].getInt();
 	Item *item = creature->getEquipedItem(static_cast<InventorySlot>(slot));
@@ -564,37 +557,96 @@ void Functions::getItemPossessor(Aurora::NWScript::FunctionContext &ctx) {
 void Functions::getItemPossessedBy(Aurora::NWScript::FunctionContext &ctx) {
 	ctx.getReturn() = static_cast<Aurora::NWScript::Object *>(nullptr);
 
-	Creature *creature = ObjectContainer::toCreature(getParamObject(ctx, 0));
-	if (!creature)
+	Object *owner = ObjectContainer::toObject(getParamObject(ctx, 0));
+	if (!owner)
 		return;
 
 	const Common::UString &tag = ctx.getParams()[1].getString();
+	if (tag.empty())
+		return;
 
-	// Equipped items first
-	for (int slot = 0; slot < kInventorySlotMAX; ++slot) {
-		Item *equipped = creature->getEquipedItem(static_cast<InventorySlot>(slot));
-		if (equipped && (equipped->getTag() == tag)) {
-			ctx.getReturn() = equipped;
-			return;
+	if (Creature *creature = ObjectContainer::toCreature(owner)) {
+		// Equipped items first
+		for (int slot = 0; slot < kInventorySlotMAX; ++slot) {
+			Item *equipped = creature->getEquipedItem(static_cast<InventorySlot>(slot));
+			if (equipped && (equipped->getTag().equalsIgnoreCase(tag) ||
+			                 equipped->getTemplateResRef().equalsIgnoreCase(tag))) {
+				ctx.getReturn() = equipped;
+				return;
+			}
 		}
+
+		// Then the inventory, which is keyed by template, not tag. Hand out a live
+		// Item object for scripting, but only while its template is still carried:
+		// the live object of an item since used up (HealingDone's medpack) must not
+		// make it look possessed. Its tag may differ from the template.
+		const Inventory &inventory = _game->getModule().getInventoryOf(*creature);
+		if (Item *live = creature->findInventoryItemByTag(tag)) {
+			if (inventory.countItems(live->getTemplateResRef()) > 0) {
+				ctx.getReturn() = live;
+				return;
+			}
+		}
+
+		if (inventory.countItems(tag) > 0) {
+			if (Item *item = creature->addScriptItem(tag)) {
+				ctx.getReturn() = item;
+				return;
+			}
+		}
+
+		// Case-insensitive fallback over carried templates (and UTI Tag != ResRef).
+		for (const auto &entry : inventory.getItems()) {
+			if (entry.second.count <= 0)
+				continue;
+			if (entry.second.tag.equalsIgnoreCase(tag)) {
+				if (Item *item = creature->addScriptItem(entry.second.tag)) {
+					ctx.getReturn() = item;
+					return;
+				}
+			} else if (Item *item = creature->addScriptItem(entry.second.tag)) {
+				if (item->getTag().equalsIgnoreCase(tag)) {
+					ctx.getReturn() = item;
+					return;
+				}
+			}
+		}
+		return;
 	}
 
-	// Then the inventory, which is keyed by template, not tag. Hand out a live
-	// Item object for scripting, but only while its template is still carried:
-	// the live object of an item since used up (HealingDone's medpack) must not
-	// make it look possessed. Its tag may differ from the template.
-	const Inventory &inventory = _game->getModule().getInventoryOf(*creature);
-	if (Item *live = creature->findInventoryItemByTag(tag)) {
-		if (inventory.countItems(live->getTemplateResRef()) > 0) {
-			ctx.getReturn() = live;
-			return;
+	// Placeables (containers) can also possess items — e.g. Taris Upper Sewers
+	// Rancor corpse pile (tar05_corpsepile: GetItemPossessedBy(OBJECT_SELF, "tar05_synthodor")).
+	if (Placeable *placeable = ObjectContainer::toPlaceable(owner)) {
+		const Inventory &inventory = placeable->getInventory();
+		if (Item *live = placeable->findInventoryItemByTag(tag)) {
+			if (inventory.countItems(live->getTemplateResRef()) > 0) {
+				ctx.getReturn() = live;
+				return;
+			}
 		}
-	}
 
-	if (inventory.countItems(tag) > 0) {
-		Item *item = creature->addScriptItem(tag);
-		if (item)
-			ctx.getReturn() = item;
+		if (inventory.countItems(tag) > 0) {
+			if (Item *item = placeable->addScriptItem(tag)) {
+				ctx.getReturn() = item;
+				return;
+			}
+		}
+
+		for (const auto &entry : inventory.getItems()) {
+			if (entry.second.count <= 0)
+				continue;
+			if (entry.second.tag.equalsIgnoreCase(tag)) {
+				if (Item *item = placeable->addScriptItem(entry.second.tag)) {
+					ctx.getReturn() = item;
+					return;
+				}
+			} else if (Item *item = placeable->addScriptItem(entry.second.tag)) {
+				if (item->getTag().equalsIgnoreCase(tag)) {
+					ctx.getReturn() = item;
+					return;
+				}
+			}
+		}
 	}
 }
 
@@ -1161,6 +1213,11 @@ void Functions::createObject(Aurora::NWScript::FunctionContext &ctx) {
 
 	if (objectType & kObjectTypePlaceable) {
 		ctx.getReturn() = static_cast<Aurora::NWScript::Object *>(area->spawnPlaceable(tmpl, x, y, z, facing));
+		return;
+	}
+
+	if (objectType & kObjectTypeStore) {
+		ctx.getReturn() = static_cast<Aurora::NWScript::Object *>(area->spawnStore(tmpl, x, y, z));
 		return;
 	}
 
@@ -1943,7 +2000,8 @@ void Functions::changeFactionByFaction(Aurora::NWScript::FunctionContext &ctx) {
 }
 
 void Functions::getModuleFileName(Aurora::NWScript::FunctionContext &ctx) {
-	ctx.getReturn() = _game->getModule().getName();
+	const Common::UString &resRef = _game->getModule().getResRef();
+	ctx.getReturn() = resRef.empty() ? _game->getModule().getName() : resRef;
 }
 
 void Functions::getReflexAdjustedDamage(Aurora::NWScript::FunctionContext &ctx) {

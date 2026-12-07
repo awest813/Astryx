@@ -90,7 +90,9 @@ void MenuJournal::fillJournal() {
 	if (!_module)
 		return;
 
-	Odyssey::WidgetListBox *list = getListBox("LIST_QUESTS");
+	Odyssey::WidgetListBox *list = getListBox("LB_ITEMS");
+	if (!list)
+		list = getListBox("LIST_QUESTS");
 	if (!list)
 		return;
 
@@ -124,11 +126,15 @@ void MenuJournal::fillJournal() {
 	list->refreshItemWidgets();
 
 	if (list->isEmpty()) {
-		setWidgetText("LBL_QUESTDESC", _category == kCategoryActive ?
+		const Common::UString msg = _category == kCategoryActive ?
 			journalText(395, "No active missions in your log.") :
-			journalText(396, "No completed missions in your log."));
+			journalText(396, "No completed missions in your log.");
+		setWidgetText("LBL_ITEM_DESCRIPTION", msg);
+		setWidgetText("LBL_QUESTDESC", msg);
 	} else {
-		setWidgetText("LBL_QUESTDESC", journalText(397, "Select a mission to review your progress."));
+		const Common::UString msg = journalText(397, "Select a mission to review your progress.");
+		setWidgetText("LBL_ITEM_DESCRIPTION", msg);
+		setWidgetText("LBL_QUESTDESC", msg);
 	}
 }
 
@@ -148,6 +154,7 @@ void MenuJournal::showQuestDescription(int index) {
 			body = journalText(398, "No journal text is available for this objective yet.");
 
 		setQuestPortrait(_module->getJournalQuestEntryPicture(quest, state));
+		setWidgetText("LBL_ITEM_DESCRIPTION", title + "\n\n" + body);
 		setWidgetText("LBL_QUESTDESC", title + "\n\n" + body);
 		return;
 	}
@@ -157,6 +164,7 @@ void MenuJournal::showQuestDescription(int index) {
 		for (const auto &worldEntry : _module->getJournalWorldEntries()) {
 			if (worldEntry.tag == _worldTags[worldIndex]) {
 				const Common::UString title = worldEntryListLabel(worldEntry);
+				setWidgetText("LBL_ITEM_DESCRIPTION", title + "\n\n" + worldEntry.text);
 				setWidgetText("LBL_QUESTDESC", title + "\n\n" + worldEntry.text);
 				return;
 			}
@@ -177,9 +185,17 @@ void MenuJournal::callbackActive(Widget &widget) {
 		fillJournal();
 		return;
 	}
+	if (tag == "BTN_SWAPTEXT") {
+		_category = (_category == kCategoryActive) ? kCategoryCompleted : kCategoryActive;
+		fillJournal();
+		return;
+	}
 
-	if (tag == "LIST_QUESTS" || tag.beginsWith("LIST_QUESTS")) {
+	if (tag == "LB_ITEMS" || tag.beginsWith("LB_ITEMS") ||
+	    tag == "LIST_QUESTS" || tag.beginsWith("LIST_QUESTS")) {
 		Odyssey::WidgetListBox *list = dynamic_cast<Odyssey::WidgetListBox *>(&widget);
+		if (!list)
+			list = getListBox("LB_ITEMS");
 		if (!list)
 			list = getListBox("LIST_QUESTS");
 		if (list)

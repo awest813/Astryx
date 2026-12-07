@@ -158,6 +158,8 @@ static int getTutorialRow(int index) {
 	switch (index) {
 		case 0:
 			return 9;  // Start_Swoop_Race (tar_m03mg)
+		case 1:
+			return 40; // Return_To_Base (tar_m03aa/tar_m04aa, k_ptar_transhelp)
 		case 2:
 			return 42; // Movement_Keys (end_m01aa, k_pend_pctut)
 		default:

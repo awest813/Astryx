@@ -253,10 +253,19 @@ void Functions::barkString(Aurora::NWScript::FunctionContext &ctx) {
 
 	Common::UString text = TalkMan.getString(strRef);
 	if (text.empty())
-		text = Common::String::format("<strref:%u>", strRef);
+		return;
 
-	const Common::UString who = speaker ? speaker->getTag() : Common::UString("(unknown)");
-	warning("BarkString [%s]: %s", who.c_str(), text.c_str());
+	Module &module = _game->getModule();
+	Object *anchor = speaker ? speaker : static_cast<Object *>(module.getPartyLeader());
+	if (anchor)
+		module.showFloatingText(anchor, text);
+
+	const Common::UString speakerName = speaker ? speaker->getName() : Common::UString();
+	module.addDialogMessage(speakerName.empty() ? text : (speakerName + ": " + text));
+
+	const Common::UString &soundRes = TalkMan.getSoundResRef(strRef);
+	if (!soundRes.empty())
+		module.playSound(soundRes);
 }
 
 void Functions::setCustomToken(Aurora::NWScript::FunctionContext &ctx) {

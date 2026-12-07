@@ -23,10 +23,12 @@ protected:
 
 private:
 	KotORBase::Module &_module;
+	int _selectedPlanet { -1 };
 
 	void fillPlanets();
-	Odyssey::WidgetButton *findPlanetButton(const char *tag, int index);
-	void jumpToPlanet(int planetIndex, const Common::UString &targetResRef);
+	void selectPlanet(int planetIndex);
+	Odyssey::WidgetButton *findPlanetButton(const char *retailTag, const char *legacyTag, int index);
+	void acceptSelection();
 };
 
 } // End of namespace KotOR

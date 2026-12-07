@@ -823,6 +823,10 @@ void MinigameRuntime::playAnimation(MinigameObject &object, const Common::UStrin
 	for (PartModel &part : models->parts)
 		if (part.model && part.model->hasAnimation(animation))
 			part.model->playAnimation(animation, true, loop ? -1.0f : 0.0f);
+	if (models->camera && models->camera->hasAnimation(animation))
+		models->camera->playAnimation(animation, true, loop ? -1.0f : 0.0f);
+	if (models->track && models->track->hasAnimation(animation))
+		models->track->playAnimation(animation, true, loop ? -1.0f : 0.0f);
 	GfxMan.unlockFrame();
 }
 
@@ -841,6 +845,10 @@ void MinigameRuntime::removeAnimation(MinigameObject &object, const Common::UStr
 		else
 			part.model->playDefaultAnimation();
 	}
+	if (models->camera && models->camera->hasAnimation(animation))
+		models->camera->playDefaultAnimation();
+	if (models->track && models->track->hasAnimation(animation) && !models->trackAnimation.empty())
+		models->track->playAnimation(models->trackAnimation, true, -1.0f);
 	GfxMan.unlockFrame();
 }
 

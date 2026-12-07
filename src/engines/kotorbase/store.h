@@ -25,10 +25,15 @@
 #ifndef ENGINES_KOTORBASE_STORE_H
 #define ENGINES_KOTORBASE_STORE_H
 
+#include <set>
+
+#include "src/common/ustring.h"
+
 #include "src/engines/kotorbase/object.h"
 #include "src/engines/kotorbase/inventory.h"
 
 namespace Aurora {
+class GFF3Struct;
 class GFF3WriterStruct;
 }
 
@@ -41,10 +46,16 @@ class Creature;
 
 class Store : public Object {
 public:
+	enum BuySellFlag {
+		kBuyOnly    = 1,
+		kSellOnly   = 2,
+		kBuyAndSell = 3
+	};
+
 	Store();
+	explicit Store(const Aurora::GFF3Struct &store);
+	explicit Store(const Common::UString &resRef);
 	~Store();
-
-
 
 	Inventory &getInventory();
 	const Inventory &getInventory() const;
@@ -55,6 +66,12 @@ public:
 	int getMarkDown() const;
 	void setMarkDown(int markDown);
 
+	int getBuySellFlag() const;
+	void setBuySellFlag(int flag);
+
+	bool isItemInfinite(const Common::UString &tag) const;
+	void setItemInfinite(const Common::UString &tag, bool infinite);
+
 	/** Extra percentages for one visit (OpenStore's nBonusMarkUp / nBonusMarkDown). */
 	void setBonusMarks(int bonusMarkUp, int bonusMarkDown);
 
@@ -63,14 +80,19 @@ public:
 	/** Calculate the price at which the store buys an item from the PC. */
 	int getSellPrice(const Item &item, const Creature &pc) const;
 
-	void saveState(Aurora::GFF3WriterStruct &gff) const;
-	void loadState(const Aurora::GFF3Struct &gff);
+	void saveState(Aurora::GFF3WriterStruct &gff) const override;
+	void loadState(const Aurora::GFF3Struct &gff) override;
 
 private:
-	Inventory _inventory;
+	void loadTemplate(const Common::UString &resRef);
+	void loadFromUTM(const Aurora::GFF3Struct &utm);
 
-	int _markUp;   ///< Purchase price multiplier (default 100%).
-	int _markDown; ///< Sale price multiplier (default 50%).
+	Inventory _inventory;
+	std::set<Common::UString, Common::UString::iless> _infiniteItems;
+
+	int _markUp { 100 };     ///< Purchase price multiplier (default 100%).
+	int _markDown { 50 };    ///< Sale price multiplier (default 50%).
+	int _buySellFlag { kBuyAndSell };
 	int _bonusMarkUp { 0 };
 	int _bonusMarkDown { 0 };
 };

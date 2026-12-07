@@ -25,6 +25,8 @@
 #ifndef ENGINES_KOTORBASE_TYPES_H
 #define ENGINES_KOTORBASE_TYPES_H
 
+#include "src/common/ustring.h"
+
 namespace Engines {
 
 namespace KotORBase {
@@ -498,6 +500,7 @@ enum ItemPropertyType {
 struct MapPin {
 	float worldX { 0.0f };
 	float worldY { 0.0f };
+	Common::UString note;
 };
 
 } // End of namespace KotORBase

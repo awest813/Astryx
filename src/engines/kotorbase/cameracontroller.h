@@ -59,6 +59,8 @@ public:
 	bool isFlyCamera() const;
 
 	void toggleFlyCamera();
+	bool isFirstPerson() const { return _firstPerson; }
+	void setFirstPerson(bool enabled);
 
 
 	float getYaw() const;
@@ -184,7 +186,19 @@ private:
 
 	bool _clockwiseMovementWanted { false };
 	bool _counterClockwiseMovementWanted { false };
+	bool _mouseDragActive { false };
+	bool _firstPerson { false };
+	float _firstPersonPitchOffset { 0.0f };
+	float _firstPersonYaw { 0.0f };
+	float _turnVelocity { 0.0f }; ///< Current angular turn rate (rad/s) for smooth accel/decel.
 	bool _dirty { false };
+
+	// Death camera (OG KotOR / KotOR.js FollowerCamera)
+	bool _deathCamActive { false };
+	float _deathYaw { 0.0f };
+	float _deathPitch { 83.0f };
+	float _deathDistance { 3.0f };
+	float _deathHeight { 0.75f };
 
 	// Obstacles
 

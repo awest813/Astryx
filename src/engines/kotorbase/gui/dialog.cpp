@@ -191,9 +191,63 @@ void DialogGUI::callbackKeyInput(const Events::Key &key,
 	}
 }
 
+static void replaceAllTokens(std::string &str, const std::string &from, const std::string &to) {
+	if (from.empty())
+		return;
+	for (size_t pos = 0; (pos = str.find(from, pos)) != std::string::npos; pos += to.size())
+		str.replace(pos, from.size(), to);
+}
+
 void DialogGUI::preprocessEntry(Common::UString &text) {
-	// KotOR uses <CUSTOMxxx> for dynamic tokens
 	std::string stdText = text.toString();
+
+	// Strip developer comments after "##" and stage directions inside "{...}" (as KotOR.js GameMenu).
+	const size_t commentPos = stdText.find("##");
+	if (commentPos != std::string::npos)
+		stdText.erase(commentPos);
+
+	for (size_t open = stdText.find('{'); open != std::string::npos; open = stdText.find('{', open)) {
+		const size_t close = stdText.find('}', open);
+		if (close == std::string::npos)
+			break;
+		stdText.erase(open, close - open + 1);
+	}
+
+	// Substitute PC name and gender tokens.
+	if (Creature *pc = _module.getPC()) {
+		const std::string fullName = pc->getName().toString();
+		std::string firstName = fullName;
+		std::string lastName;
+		const size_t sp = fullName.find(' ');
+		if (sp != std::string::npos) {
+			firstName = fullName.substr(0, sp);
+			lastName = fullName.substr(sp + 1);
+		}
+		replaceAllTokens(stdText, "<FullName>", fullName);
+		replaceAllTokens(stdText, "<FirstName>", firstName);
+		replaceAllTokens(stdText, "<LastName>", lastName);
+
+		const bool female = (pc->getGender() == kGenderFemale);
+		static const struct { const char *token; const char *male; const char *female; } kGenderTokens[] = {
+			{ "<He/She>",         "He",      "She"      }, { "<he/she>",         "he",      "she"      },
+			{ "<Him/Her>",        "Him",     "Her"      }, { "<him/her>",        "him",     "her"      },
+			{ "<His/Her>",        "His",     "Her"      }, { "<his/her>",        "his",     "her"      },
+			{ "<His/Hers>",       "His",     "Hers"     }, { "<his/hers>",       "his",     "hers"     },
+			{ "<Boy/Girl>",       "Boy",     "Girl"     }, { "<boy/girl>",       "boy",     "girl"     },
+			{ "<Brother/Sister>", "Brother", "Sister"   }, { "<brother/sister>", "brother", "sister"   },
+			{ "<Lad/Lass>",       "Lad",     "Lass"     }, { "<lad/lass>",       "lad",     "lass"     },
+			{ "<Lord/Lady>",      "Lord",    "Lady"     }, { "<lord/lady>",      "lord",    "lady"     },
+			{ "<Male/Female>",    "Male",    "Female"   }, { "<male/female>",    "male",    "female"   },
+			{ "<Man/Woman>",      "Man",     "Woman"    }, { "<man/woman>",      "man",     "woman"    },
+			{ "<Master/Mistress>","Master",  "Mistress" }, { "<master/mistress>","master",  "mistress" },
+			{ "<Sir/Madam>",      "Sir",     "Madam"    }, { "<sir/madam>",      "sir",     "madam"    },
+			{ "<Son/Daughter>",   "Son",     "Daughter" }, { "<son/daughter>",   "son",     "daughter" }
+		};
+		for (const auto &g : kGenderTokens)
+			replaceAllTokens(stdText, g.token, female ? g.female : g.male);
+	}
+
+	// KotOR uses <CUSTOMxxx> for dynamic tokens
 	for (size_t pos = 0; (pos = stdText.find("<CUSTOM", pos)) != std::string::npos; ) {
 		size_t end = stdText.find(">", pos);
 		if (end == std::string::npos)
@@ -216,6 +270,13 @@ void DialogGUI::preprocessEntry(Common::UString &text) {
 		stdText.replace(pos, end - pos + 1, replacement.toString());
 		pos += replacement.toString().size();
 	}
+
+	// Trim leading/trailing whitespace left behind after stripping stage directions.
+	while (!stdText.empty() && (stdText.front() == ' ' || stdText.front() == '\t'))
+		stdText.erase(stdText.begin());
+	while (!stdText.empty() && (stdText.back() == ' ' || stdText.back() == '\t'))
+		stdText.pop_back();
+
 	text = stdText;
 }
 
@@ -325,11 +386,15 @@ void DialogGUI::refresh() {
 		playTalkAnimations(_curSpeaker);
 	}
 
-	// A computer terminal keeps the camera where it is.
-	if (!_computer)
+	if (!_computer) {
 		updateCamera(*curEntry, speakerObj, listenerObj);
-	else
+	} else {
 		updateComputerCounters();
+		// Security camera nodes in computer terminals (Endar Spire, Taris Sith/Vulkar Base)
+		// reference a static GIT camera (CameraAngle == kDialogCameraStatic).
+		if (static_cast<int>(curEntry->cameraAngle) == kDialogCameraStatic)
+			_module.setStaticShot(curEntry->cameraID);
+	}
 
 	applyFade(*curEntry);
 	playParticipantAnimations(*curEntry);
@@ -338,6 +403,10 @@ void DialogGUI::refresh() {
 	// Feedback's Subtitles option
 	const bool voiced = (_voice && SoundMan.isValidChannel(*_voice)) || (_sound && SoundMan.isValidChannel(*_sound));
 	setMessage(showsSpeakerLine(isFeedbackEnabled(kFeedbackSubtitles), voiced) ? text : Common::UString());
+	if (!text.empty()) {
+		const Common::UString speakerName = speakerObj ? speakerObj->getName() : Common::UString();
+		_module.addDialogMessage(speakerName.empty() ? text : (speakerName + ": " + text));
+	}
 	_replyIds.clear();
 	Odyssey::WidgetListBox *lbReplies = getListBox("LB_REPLIES");
 	lbReplies->removeAllItems();
@@ -392,8 +461,14 @@ void DialogGUI::updateComputerCounters() {
 	// The party shares the PC's inventory.
 	const Inventory *inventory = leader ? &_module.getInventoryOf(*leader) : nullptr;
 
-	const int spikes = inventory ? inventory->countItems(kComputerSpikeTag) : 0;
-	const int parts  = inventory ? inventory->countItems(kRepairPartTag) : 0;
+	// Retail UTIs use template resrefs g_i_progspike01 / g_i_parts01 with tags
+	// K_COMPUTER_SPIKE / K_REPAIR_PART; Inventory is keyed by template resref.
+	const int spikes = inventory
+		? (inventory->countItems("g_i_progspike01") + inventory->countItems(kComputerSpikeTag))
+		: 0;
+	const int parts  = inventory
+		? (inventory->countItems("g_i_parts01") + inventory->countItems(kRepairPartTag))
+		: 0;
 
 	const int computerUse = leader ? leader->getSkillRank(kSkillComputerUse) : 0;
 	const int repair      = leader ? leader->getSkillRank(kSkillRepair) : 0;

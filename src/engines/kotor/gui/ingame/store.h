@@ -42,7 +42,7 @@ namespace KotOR {
 
 /** The ingame store GUI.
  *
- *  Loads the "storepnl" GUI resource.
+ *  Loads the retail "store" GUI resource.
  */
 class StoreGUI : public KotORBase::GUI {
 public:
@@ -52,6 +52,8 @@ public:
 private:
 	KotORBase::Module &_module;
 	KotORBase::Store  &_store;
+
+	bool _sellMode { false };
 
 	/** Tags of the items actually listed, in list box order. */
 	std::vector<Common::UString> _storeTags;
@@ -63,9 +65,15 @@ private:
 
 	static const Common::UString *getTag(const std::vector<Common::UString> &tags, int index);
 
+	Odyssey::WidgetListBox *getShopListBox();
+	Odyssey::WidgetListBox *getPlayerListBox();
+
+	void updateModeUI();
 	void fillStoreInventory();
 	void fillPlayerInventory();
 	void updatePrice();
+	void buySelectedItem();
+	void sellSelectedItem();
 
 	void callbackActive(Widget &widget);
 	void callbackRun();

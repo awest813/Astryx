@@ -84,6 +84,10 @@ public:
 
 	/** Create or retrieve a live Item object for an inventory tag. */
 	Item *addScriptItem(const Common::UString &tag);
+	/** Find a live script Item by tag or template resref. */
+	Item *findInventoryItemByTag(const Common::UString &tag) const;
+	/** Remove a live script Item if owned by this placeable; outputs its template resref. */
+	bool removeScriptItem(Item *item, Common::UString &templateResRef);
 
 	// Object/cursor interactions
 

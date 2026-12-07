@@ -59,8 +59,10 @@ private:
 	Common::UString _returnQueryMessage;
 	KotORBase::Module *_module { nullptr };
 	std::unique_ptr<Minimap> _areaMap;
+	int _selectedMapNote { 0 };
 
 	void refreshAreaMap();
+	void updateMapNoteLabel();
 
 protected:
 	void callbackActive(Widget &widget);

@@ -294,6 +294,11 @@ public:
 	void addMessage(const Common::UString &text);
 	const std::vector<Common::UString> &getMessages() const { return _messages; }
 
+	void addDialogMessage(const Common::UString &text);
+	const std::vector<Common::UString> &getDialogMessages() const { return _dialogMessages; }
+
+	void showFloatingText(Object *object, const Common::UString &text, float duration = 6.0f);
+
 	/** Module loaded when the area map return button is confirmed. */
 	const Common::UString &getReturnDestinationModule() const { return _returnDestinationModule; }
 	void setReturnDestinationModule(const Common::UString &module);
@@ -578,7 +583,6 @@ protected:
 	void setMapExplored(const Common::UString &resRef, const std::vector<bool> &data);
 	const std::vector<bool> *getMapExplored(const Common::UString &resRef) const;
 
-	void showFloatingText(Object *object, const Common::UString &text, float duration = 6.0f);
 	void exploreAreaFully(Area *area);
 
 	void setCameraTarget(Object *target);
@@ -663,10 +667,10 @@ private:
 
 	// Global values
 
-	std::map<Common::UString, bool> _globalBooleans;
-	std::map<Common::UString, int> _globalNumbers;
-	std::map<Common::UString, Common::UString> _globalStrings;
-	std::map<Common::UString, Location> _globalLocations;
+	std::map<Common::UString, bool, Common::UString::iless> _globalBooleans;
+	std::map<Common::UString, int, Common::UString::iless> _globalNumbers;
+	std::map<Common::UString, Common::UString, Common::UString::iless> _globalStrings;
+	std::map<Common::UString, Location, Common::UString::iless> _globalLocations;
 
 	// Journal: key = quest tag, value = entry ID
 	std::map<Common::UString, uint32_t> _journal;
@@ -677,6 +681,7 @@ private:
 	bool _holdWorldFadeInForDialog { false };
 	uint32_t _noClicksUntil { 0 };
 	std::vector<Common::UString> _messages;
+	std::vector<Common::UString> _dialogMessages;
 	Common::UString _returnDestinationModule { "m12aa" };
 
 	// Area Object Persistence: key = "areaTag:objectTag", value = state

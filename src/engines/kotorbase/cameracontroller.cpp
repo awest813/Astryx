@@ -52,8 +52,21 @@ namespace Engines {
 
 namespace KotORBase {
 
-static const float kRotationSpeed = static_cast<float>(M_PI) / 2.0f;
-static const float kMovementSpeed = 2.0f * static_cast<float>(M_PI);
+// OG KotOR / KotOR.js FollowerCamera constants
+static const float kMovementSpeed        = 6.0f; ///< Distance ease speed (m/s).
+static const float kCameraPersonalSpace  = 0.35f;
+static const float kCameraHitPad         = 0.15f;
+static const float kCameraWallPad        = kCameraPersonalSpace + kCameraHitPad; ///< 0.50 m
+static const float kCameraMinDistance    = 0.35f;
+static const float kDialogWallPad        = 0.35f;
+static const float kDialogMinDistance    = 0.45f;
+static const float kKeyboardAccelDeg     = 500.0f;
+static const float kKeyboardDecelDeg     = 2000.0f;
+static const float kMouseDragSensRad     = 0.006f; ///< Radians per pixel of RMB drag.
+static const float kDeathSpeedYawDeg     = 30.0f;
+static const float kDeathDesiredPitchDeg = 90.0f;
+static const float kDeathDesiredDistance = 3.0f;
+static const float kDeathDesiredHeight   = 0.0f;
 
 CameraController::CameraController(Module *module) : _module(module) {
 }
@@ -64,6 +77,20 @@ bool CameraController::isFlyCamera() const {
 
 void CameraController::toggleFlyCamera() {
 	_flycam = !_flycam;
+	if (_flycam)
+		setFirstPerson(false);
+}
+
+void CameraController::setFirstPerson(bool enabled) {
+	if (_firstPerson == enabled)
+		return;
+	_firstPerson = enabled;
+	if (_firstPerson) {
+		_firstPersonYaw = _yaw;
+		_firstPersonPitchOffset = 0.0f;
+		_mouseDragActive = false;
+	}
+	_dirty = true;
 }
 
 float CameraController::getYaw() const {
@@ -117,19 +144,72 @@ bool CameraController::handleEvent(const Events::Event &e) {
 
 	switch (e.type) {
 		case Events::kEventKeyDown:
+			if (e.key.keysym.scancode == SDL_SCANCODE_CAPSLOCK && !_cinematic) {
+				setFirstPerson(!_firstPerson);
+				return true;
+			}
+			// Moving forward/backward exits first-person look mode cleanly.
+			if (_firstPerson && (e.key.keysym.scancode == SDL_SCANCODE_W ||
+			                     e.key.keysym.scancode == SDL_SCANCODE_S ||
+			                     e.key.keysym.scancode == SDL_SCANCODE_UP ||
+			                     e.key.keysym.scancode == SDL_SCANCODE_DOWN)) {
+				setFirstPerson(false);
+				return false;
+			}
+			[[fallthrough]];
 		case Events::kEventKeyUp:
 			switch (e.key.keysym.scancode) {
 				case SDL_SCANCODE_A:
+				case SDL_SCANCODE_LEFT:
 					_counterClockwiseMovementWanted = (e.type == Events::kEventKeyDown);
 					return true;
 
 				case SDL_SCANCODE_D:
+				case SDL_SCANCODE_RIGHT:
 					_clockwiseMovementWanted = (e.type == Events::kEventKeyDown);
 					return true;
 
 				default:
 					return false;
 			}
+
+		case Events::kEventMouseDown:
+			if (e.button.button == SDL_BUTTON_RIGHT && !_cinematic) {
+				_mouseDragActive = true;
+				return true;
+			}
+			return false;
+
+		case Events::kEventMouseUp:
+			if (e.button.button == SDL_BUTTON_RIGHT && _mouseDragActive) {
+				_mouseDragActive = false;
+				return true;
+			}
+			return false;
+
+		case Events::kEventMouseMove:
+			if (_cinematic)
+				return false;
+			if (_firstPerson) {
+				float flUp = 30.0f, flDown = 30.0f;
+				if (Area *area = _module->getCurrentArea()) {
+					flUp = area->getCameraStyle().flLookUp;
+					flDown = area->getCameraStyle().flLookDown;
+				}
+				_firstPersonYaw -= static_cast<float>(e.motion.xrel) * kMouseDragSensRad;
+				_firstPersonYaw = fmodf(_firstPersonYaw, 2.0f * static_cast<float>(M_PI));
+				_firstPersonPitchOffset -= static_cast<float>(e.motion.yrel) * 0.2f;
+				_firstPersonPitchOffset = CLIP(_firstPersonPitchOffset, -flDown, flUp);
+				_dirty = true;
+				return true;
+			}
+			if (_mouseDragActive && e.motion.xrel != 0) {
+				_yaw -= static_cast<float>(e.motion.xrel) * kMouseDragSensRad;
+				_yaw = fmodf(_yaw, 2.0f * static_cast<float>(M_PI));
+				_dirty = true;
+				return true;
+			}
+			return false;
 
 		case Events::kEventControllerAxisMotion:
 			switch (e.caxis.axis) {
@@ -181,12 +261,69 @@ void CameraController::processRotation(float frameTime) {
 	if (_cinematic)
 		return;
 
-	if (shouldMoveClockwise()) {
-		_yaw -= kRotationSpeed * frameTime;
-		_yaw = fmodf(_yaw, 2.0f * static_cast<float>(M_PI));
-	} else if (shouldMoveCounterClockwise()) {
-		_yaw += kRotationSpeed * frameTime;
-		_yaw = fmodf(_yaw, 2.0f * static_cast<float>(M_PI));
+	// OG KotOR / KotOR.js Death Camera: slow orbit around the fallen party leader.
+	if (_module && _module->isDeathSequenceInProgress()) {
+		if (!_deathCamActive) {
+			_deathCamActive = true;
+			_firstPerson = false;
+			_deathYaw = _yaw;
+			_deathPitch = _pitch;
+			_deathDistance = _actualDistance > 0.0f ? _actualDistance : kDeathDesiredDistance;
+			_deathHeight = 0.75f;
+		}
+
+		const float dt = MAX(frameTime, 0.0f);
+		_deathYaw = fmodf(_deathYaw + Common::deg2rad(kDeathSpeedYawDeg) * dt, 2.0f * static_cast<float>(M_PI));
+		const float alpha = 1.0f - std::exp(-2.0f * dt);
+		_deathPitch += (kDeathDesiredPitchDeg - _deathPitch) * alpha;
+		_deathDistance += (kDeathDesiredDistance - _deathDistance) * alpha;
+		_deathHeight += (kDeathDesiredHeight - _deathHeight) * alpha;
+
+		_yaw = _deathYaw;
+		_pitch = _deathPitch;
+		CameraMan.setOrientation(_pitch, 0.0f, Common::rad2deg(_yaw));
+		return;
+	}
+	_deathCamActive = false;
+
+	// Smooth keyboard rotation using camerastyle.2da rotation speed with OG accel/decel.
+	float maxTurnRateDeg = 180.0f;
+	if (Area *area = _module->getCurrentArea()) {
+		const float styleRot = area->getCameraStyle().rotation;
+		if (styleRot > 0.0f)
+			maxTurnRateDeg = styleRot;
+	}
+	const float maxTurnRate = Common::deg2rad(maxTurnRateDeg);
+	const float accel = Common::deg2rad(kKeyboardAccelDeg);
+	const float decel = Common::deg2rad(kKeyboardDecelDeg);
+
+	float desiredDir = 0.0f;
+	if (shouldMoveClockwise())
+		desiredDir = -1.0f;
+	else if (shouldMoveCounterClockwise())
+		desiredDir = 1.0f;
+
+	if (desiredDir != 0.0f) {
+		const float targetVel = desiredDir * maxTurnRate;
+		if (_turnVelocity < targetVel)
+			_turnVelocity = MIN(_turnVelocity + accel * frameTime, targetVel);
+		else if (_turnVelocity > targetVel)
+			_turnVelocity = MAX(_turnVelocity - accel * frameTime, targetVel);
+	} else if (_turnVelocity > 0.0f) {
+		_turnVelocity = MAX(_turnVelocity - decel * frameTime, 0.0f);
+	} else if (_turnVelocity < 0.0f) {
+		_turnVelocity = MIN(_turnVelocity + decel * frameTime, 0.0f);
+	}
+
+	if (_firstPerson) {
+		_firstPersonYaw = fmodf(_firstPersonYaw + _turnVelocity * frameTime, 2.0f * static_cast<float>(M_PI));
+		CameraMan.setOrientation(90.0f + _firstPersonPitchOffset, 0.0f, Common::rad2deg(_firstPersonYaw));
+		return;
+	}
+
+	if (_turnVelocity != 0.0f) {
+		_yaw = fmodf(_yaw + _turnVelocity * frameTime, 2.0f * static_cast<float>(M_PI));
+		_dirty = true;
 	}
 
 	CameraMan.setOrientation(_pitch, 0.0f, Common::rad2deg(_yaw));
@@ -224,39 +361,68 @@ void CameraController::processMovement(float frameTime) {
 		return;
 	}
 
+	if (_deathCamActive) {
+		glm::vec3 pos;
+		pos.x = _target.x + _deathDistance * std::sin(_deathYaw);
+		pos.y = _target.y - _deathDistance * std::cos(_deathYaw);
+		pos.z = _target.z + _deathHeight;
+		if (Area *area = _module->getCurrentArea()) {
+			glm::vec3 obstacle;
+			if (area->rayTest(_target, pos, obstacle)) {
+				const float d = MAX(glm::distance(_target, obstacle) - kCameraWallPad, kCameraMinDistance);
+				pos.x = _target.x + d * std::sin(_deathYaw);
+				pos.y = _target.y - d * std::cos(_deathYaw);
+			}
+		}
+		CameraMan.setPosition(pos.x, pos.y, pos.z);
+		CameraMan.update();
+		return;
+	}
+
+	if (_firstPerson) {
+		CameraMan.setPosition(_target.x, _target.y, _target.z);
+		CameraMan.update();
+		return;
+	}
+
 	glm::vec3 expectedPosition = getCameraPosition(_distance);
 	float expectedDistance = glm::distance(_target, expectedPosition);
 
-	if (shouldMoveClockwise() || shouldMoveCounterClockwise() || _dirty) {
+	if (shouldMoveClockwise() || shouldMoveCounterClockwise() || _turnVelocity != 0.0f || _dirty) {
 		glm::vec3 obstacle;
-		if (_module->getCurrentArea()->rayTest(_target, expectedPosition, obstacle)) {
-			_obstacleExists = true;
-			_obstacleDistance = glm::distance(_target, obstacle);
-		} else {
-			_obstacleExists = false;
+		if (Area *area = _module->getCurrentArea()) {
+			if (area->rayTest(_target, expectedPosition, obstacle)) {
+				_obstacleExists = true;
+				// Pull the camera in front of the wall by personal-space + hit pad (0.50m)
+				// so the near clip plane never pokes through corridor walls.
+				_obstacleDistance = MAX(glm::distance(_target, obstacle) - kCameraWallPad, kCameraMinDistance);
+			} else {
+				_obstacleExists = false;
+			}
 		}
 		_dirty = false;
 	}
 
-	float delta = kMovementSpeed * frameTime;
-
-	if (_obstacleExists) {
-		if (_actualDistance >= _obstacleDistance) {
-			_actualDistance = _obstacleDistance;
-		} else if (_actualDistance + delta <= _obstacleDistance) {
-			_actualDistance += delta;
-		}
-	} else if (_actualDistance + delta <= expectedDistance) {
-		_actualDistance += delta;
-	}
-
-	float maxDistance = 3.5f;
+	float maxDistance = _distance > 0.0f ? _distance : 3.2f;
 	if (Area *area = _module->getCurrentArea()) {
 		const Area::CameraStyle &style = area->getCameraStyle();
 		if (style.distance > 0.0f)
 			maxDistance = style.distance;
 	}
-	_actualDistance = MIN(_actualDistance, maxDistance);
+
+	const float desiredDistance = _obstacleExists
+		? MIN(_obstacleDistance, MIN(expectedDistance, maxDistance))
+		: MIN(expectedDistance, maxDistance);
+
+	const float delta = kMovementSpeed * MAX(frameTime, 0.0f);
+	if (_obstacleExists && _actualDistance > desiredDistance) {
+		// Snap immediately when pulled in by a wall to avoid clipping.
+		_actualDistance = desiredDistance;
+	} else if (_actualDistance < desiredDistance) {
+		_actualDistance = MIN(_actualDistance + delta, desiredDistance);
+	} else if (_actualDistance > desiredDistance) {
+		_actualDistance = MAX(_actualDistance - delta, desiredDistance);
+	}
 
 	glm::vec3 actualPosition = getCameraPosition(_actualDistance);
 
@@ -280,6 +446,8 @@ void CameraController::shake(float duration, float intensity) {
 void CameraController::stopMovement() {
 	_clockwiseMovementWanted = false;
 	_counterClockwiseMovementWanted = false;
+	_mouseDragActive = false;
+	_turnVelocity = 0.0f;
 }
 
 void CameraController::syncOrbitingCamera() {
@@ -298,6 +466,9 @@ void CameraController::beginCinematic() {
 
 	// Remember the gameplay camera to return to.
 	_orbitYaw = _yaw;
+	_firstPerson = false;
+	_mouseDragActive = false;
+	_turnVelocity = 0.0f;
 	_cinematic = true;
 	_restoringGameplay = false;
 }
@@ -548,6 +719,22 @@ bool CameraController::computeShot(CinematicShot &shot) const {
 
 				shot = computeDialogShot(_dialogAngle, speakerEyes, facing,
 				                         (_dialogListener && _dialogListener != &speaker) ? &listenerEyes : nullptr);
+
+				// Keep dialog cameras from clipping behind corridor walls (Endar Spire, Taris apartments).
+				if (Area *area = _module->getCurrentArea()) {
+					glm::vec3 obstacle;
+					if (area->rayTest(speakerEyes, shot.position, obstacle)) {
+						const glm::vec3 toCam = shot.position - speakerEyes;
+						const float fullLen = glm::length(toCam);
+						if (fullLen > 0.001f) {
+							const float safeDist = MAX(glm::distance(speakerEyes, obstacle) - kDialogWallPad, kDialogMinDistance);
+							if (safeDist < fullLen) {
+								shot.position = speakerEyes + (toCam / fullLen) * safeDist;
+								shot.direction = speakerEyes - shot.position;
+							}
+						}
+					}
+				}
 				return true;
 			}
 			break;
@@ -718,8 +905,8 @@ void CameraController::restoreGameplayCamera(float blendTime) {
 		_restoreDestPitch = _restoreStartPitch;
 	}
 
-	partyLeader->getOrientation(x, y, z, angle);
-	_restoreDestYaw = Common::deg2rad(angle - 15.0f);
+	_restoreDestYaw = _orbitYaw;
+	setShotFieldOfView(0.0f);
 
 	_restoreTime = 0.0f;
 	_restoreDuration = blendTime;

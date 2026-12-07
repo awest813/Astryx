@@ -22,9 +22,13 @@
  *  The character level-up GUI.
  */
 
+#include "src/common/string.h"
 #include "src/common/strutil.h"
 
 #include "src/engines/aurora/widget.h"
+
+#include "src/engines/odyssey/button.h"
+#include "src/engines/odyssey/label.h"
 
 #include "src/engines/kotorbase/module.h"
 #include "src/engines/kotorbase/creature.h"
@@ -44,15 +48,113 @@ LevelUpGUI::LevelUpGUI(KotORBase::Module &module, KotORBase::Creature &pc, ::Eng
 		KotORBase::GUI(console),
 		_module(module),
 		_pc(pc),
-		_step(0) {
+		_currentStep(-1),
+		_firstStep(-1),
+		_initialInfo(pc.getCreatureInfo()),
+		_stepSnapshots(kStepCount, pc.getCreatureInfo()) {
 
-	load("levelpnl");
+	try {
+		load("leveluppnl");
+	} catch (...) {
+		load("levelpnl");
+	}
 
 	addBackground(KotORBase::kBackgroundTypeMenu);
+
+	advanceStep();
+	_firstStep = _currentStep;
 	updateSummaryLabels();
+	updateStepButtons();
 }
 
 LevelUpGUI::~LevelUpGUI() {
+}
+
+bool LevelUpGUI::hasStep(int step) const {
+	switch (step) {
+	case kStepAbilities:
+		return KotORBase::grantsAbilityIncrease(_pc.getHitDice());
+	case kStepSkills:
+		return true;
+	case kStepFeats:
+		return KotORBase::featsForNextLevel(_pc.getCreatureInfo()) > 0 &&
+		       !KotORBase::getSelectableFeats(_pc.getCreatureInfo()).empty();
+	case kStepForcePowers:
+		return KotORBase::forcePowersForNextLevel(_pc.getCreatureInfo()) > 0 &&
+		       !KotORBase::getSelectableForcePowers(_pc.getCreatureInfo()).empty();
+	case kStepAccept:
+		return true;
+	default:
+		return false;
+	}
+}
+
+void LevelUpGUI::advanceStep() {
+	int next = _currentStep + 1;
+	while (next < kStepCount && !hasStep(next))
+		++next;
+
+	if (next < kStepCount) {
+		_currentStep = next;
+		_stepSnapshots[_currentStep] = _pc.getCreatureInfo();
+	}
+}
+
+void LevelUpGUI::retreatStep() {
+	if (_currentStep <= _firstStep) {
+		_pc.getCreatureInfo() = _initialInfo;
+		_returnCode = 1;
+		return;
+	}
+
+	int prev = _currentStep - 1;
+	while (prev >= 0 && !hasStep(prev))
+		--prev;
+
+	if (prev >= 0) {
+		_currentStep = prev;
+		_pc.getCreatureInfo() = _stepSnapshots[_currentStep];
+		updateSummaryLabels();
+		updateStepButtons();
+	}
+}
+
+void LevelUpGUI::updateStepButtons() {
+	for (int i = 0; i < kStepCount; ++i) {
+		const int num = i + 1;
+		const bool applicable = hasStep(i);
+		const bool isCurrent = (i == _currentStep);
+
+		if (Odyssey::WidgetButton *btn = getButton(Common::String::format("BTN_STEPNAME%d", num))) {
+			btn->setInvisible(!applicable);
+			btn->setDisabled(!isCurrent);
+			if (applicable) {
+				btn->show();
+				if (isCurrent)
+					btn->setStaticHighlight();
+				else
+					btn->setPermanentHighlight(false);
+			} else {
+				btn->hide();
+			}
+		}
+
+		if (Odyssey::WidgetLabel *lbl = getLabel(Common::String::format("LBL_%d", num))) {
+			lbl->setInvisible(!applicable);
+			if (applicable)
+				lbl->show();
+			else
+				lbl->hide();
+		}
+
+		if (Odyssey::WidgetLabel *lblNum = getLabel(Common::String::format("LBL_NUM%d", num))) {
+			lblNum->setInvisible(!applicable);
+			if (applicable)
+				lblNum->show();
+			else
+				lblNum->hide();
+		}
+	}
 }
 
 void LevelUpGUI::updateSummaryLabels() {
@@ -65,81 +167,72 @@ void LevelUpGUI::updateSummaryLabels() {
 }
 
 void LevelUpGUI::callbackActive(::Engines::Widget &widget) {
-	if (widget.getTag() == "BTN_CANCEL") {
+	const Common::UString &tag = widget.getTag();
+
+	if (tag == "BTN_CANCEL" || tag == "BTN_BACK") {
+		retreatStep();
+		return;
+	}
+
+	if (!KotORBase::canLevelUp(_pc)) {
+		_pc.getCreatureInfo() = _initialInfo;
 		_returnCode = 1;
 		return;
 	}
 
-	if (widget.getTag() == "BTN_ACCEPT") {
-		if (!KotORBase::canLevelUp(_pc)) {
-			_returnCode = 1;
-			return;
-		}
+	if (tag == "BTN_STEPNAME1" && _currentStep == kStepAbilities) {
+		_stepSnapshots[kStepAbilities] = _pc.getCreatureInfo();
+		if (showAbilities())
+			advanceStep();
+		else
+			_pc.getCreatureInfo() = _stepSnapshots[kStepAbilities];
+		updateSummaryLabels();
+		updateStepButtons();
+		return;
+	}
 
-		_step = 1;
-		callbackRun();
+	if (tag == "BTN_STEPNAME2" && _currentStep == kStepSkills) {
+		_stepSnapshots[kStepSkills] = _pc.getCreatureInfo();
+		if (showSkills())
+			advanceStep();
+		else
+			_pc.getCreatureInfo() = _stepSnapshots[kStepSkills];
+		updateSummaryLabels();
+		updateStepButtons();
+		return;
+	}
+
+	if (tag == "BTN_STEPNAME3" && _currentStep == kStepFeats) {
+		_stepSnapshots[kStepFeats] = _pc.getCreatureInfo();
+		if (showFeats())
+			advanceStep();
+		else
+			_pc.getCreatureInfo() = _stepSnapshots[kStepFeats];
+		updateSummaryLabels();
+		updateStepButtons();
+		return;
+	}
+
+	if (tag == "BTN_STEPNAME4" && _currentStep == kStepForcePowers) {
+		_stepSnapshots[kStepForcePowers] = _pc.getCreatureInfo();
+		if (showForcePowers())
+			advanceStep();
+		else
+			_pc.getCreatureInfo() = _stepSnapshots[kStepForcePowers];
+		updateSummaryLabels();
+		updateStepButtons();
+		return;
+	}
+
+	if ((tag == "BTN_STEPNAME5" && _currentStep == kStepAccept) || tag == "BTN_ACCEPT") {
+		finalizeLevelUp();
+		updateSummaryLabels();
+		_returnCode = 1;
 		return;
 	}
 }
 
 void LevelUpGUI::callbackRun() {
-	if (_step == 0)
-		return;
-
-	const int totalLevel = _pc.getHitDice();
-
-	// The steps write straight into the character; backing out of any of
-	// them must undo the earlier ones (no free skill points on cancel).
-	const KotORBase::CreatureInfo before = _pc.getCreatureInfo();
-	auto cancel = [&]() {
-		_pc.getCreatureInfo() = before;
-		_step = 0;
-	};
-
-	switch (_step) {
-	case 1:
-		_step++;
-		if (KotORBase::grantsAbilityIncrease(totalLevel)) {
-			if (!showAbilities()) {
-				cancel();
-				return;
-			}
-		}
-		[[fallthrough]];
-	case 2:
-		_step++;
-		if (!showSkills()) {
-			cancel();
-			return;
-		}
-		[[fallthrough]];
-	case 3:
-		_step++;
-		if (KotORBase::featsForNextLevel(_pc.getCreatureInfo()) > 0 &&
-		    !KotORBase::getSelectableFeats(_pc.getCreatureInfo()).empty()) {
-			if (!showFeats()) {
-				cancel();
-				return;
-			}
-		}
-		[[fallthrough]];
-	case 4:
-		_step++;
-		if (KotORBase::forcePowersForNextLevel(_pc.getCreatureInfo()) > 0 &&
-		    !KotORBase::getSelectableForcePowers(_pc.getCreatureInfo()).empty()) {
-			if (!showForcePowers()) {
-				cancel();
-				return;
-			}
-		}
-		[[fallthrough]];
-	case 5:
-		finalizeLevelUp();
-		updateSummaryLabels();
-		_step = 0;
-		_returnCode = 1;
-		break;
-	}
 }
 
 void LevelUpGUI::finalizeLevelUp() {

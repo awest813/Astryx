@@ -25,6 +25,9 @@
 #ifndef ENGINES_KOTOR_GUI_INGAME_LEVELUP_H
 #define ENGINES_KOTOR_GUI_INGAME_LEVELUP_H
 
+#include <vector>
+
+#include "src/engines/kotorbase/creatureinfo.h"
 #include "src/engines/kotorbase/gui/gui.h"
 
 namespace Engines {
@@ -38,7 +41,7 @@ namespace KotOR {
 
 /** The character level-up GUI.
  *
- *  Loads the "levelpnl" GUI resource.
+ *  Loads the "leveluppnl" GUI resource.
  */
 class LevelUpGUI : public KotORBase::GUI {
 public:
@@ -49,6 +52,19 @@ public:
 	void callbackRun() override;
 
 private:
+	enum Step {
+		kStepAbilities   = 0,
+		kStepSkills      = 1,
+		kStepFeats       = 2,
+		kStepForcePowers = 3,
+		kStepAccept      = 4,
+		kStepCount       = 5
+	};
+
+	bool hasStep(int step) const;
+	void advanceStep();
+	void retreatStep();
+	void updateStepButtons();
 	void finalizeLevelUp();
 	void updateSummaryLabels();
 
@@ -60,7 +76,10 @@ private:
 	KotORBase::Module   &_module;
 	KotORBase::Creature &_pc;
 
-	int _step;
+	int _currentStep;
+	int _firstStep;
+	KotORBase::CreatureInfo _initialInfo;
+	std::vector<KotORBase::CreatureInfo> _stepSnapshots;
 };
 
 } // End of namespace KotOR

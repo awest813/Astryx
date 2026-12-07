@@ -22,6 +22,7 @@
  *  The ingame map menu.
  */
 
+#include "src/aurora/resman.h"
 #include "src/aurora/talkman.h"
 
 #include "src/graphics/graphics.h"
@@ -34,6 +35,7 @@
 #include "src/engines/kotorbase/area.h"
 #include "src/engines/kotorbase/creature.h"
 #include "src/engines/kotorbase/module.h"
+#include "src/engines/kotorbase/script/container.h"
 
 #include "src/engines/kotor/gui/ingame/menu_map.h"
 #include "src/engines/kotor/gui/ingame/minimap.h"
@@ -72,7 +74,14 @@ void MenuMap::setReturnEnabled(bool enabled) {
 
 void MenuMap::show() {
 	KotORBase::GUI::show();
+
+	// As KotOR.js MenuMap: run k_sup_guiopen so retail scripts update the
+	// Return to Hideout / Return to Ebon Hawk button text and enabled state.
+	if (_module && ResMan.hasResource("k_sup_guiopen", Aurora::kFileTypeNCS))
+		KotORBase::ScriptContainer::runScript("k_sup_guiopen", _module->getCurrentArea(), _module->getPC());
+
 	refreshAreaMap();
+	updateMapNoteLabel();
 }
 
 void MenuMap::refreshAreaMap() {
@@ -83,7 +92,13 @@ void MenuMap::refreshAreaMap() {
 	if (!area)
 		return;
 
-	Odyssey::WidgetLabel *mapView = getLabel("LBL_MAPVIEW");
+	if (Odyssey::WidgetLabel *lblArea = getLabel("LBL_Area"))
+		lblArea->setText(area->getName());
+
+	// Retail map.gui names the map view control "LBL_Map".
+	Odyssey::WidgetLabel *mapView = getLabel("LBL_Map");
+	if (!mapView)
+		mapView = getLabel("LBL_MAPVIEW");
 	if (!mapView)
 		mapView = getLabel("LBL_MAPAREA");
 	if (!mapView)
@@ -120,22 +135,75 @@ void MenuMap::refreshAreaMap() {
 	GfxMan.unlockFrame();
 }
 
+void MenuMap::updateMapNoteLabel() {
+	Odyssey::WidgetLabel *lblNote = getLabel("LBL_MapNote");
+	if (!lblNote || !_module)
+		return;
+
+	const auto &pins = _module->getMapPins();
+	if (pins.empty()) {
+		lblNote->setText("");
+		return;
+	}
+
+	if (_selectedMapNote < 0)
+		_selectedMapNote = static_cast<int>(pins.size()) - 1;
+	else if (_selectedMapNote >= static_cast<int>(pins.size()))
+		_selectedMapNote = 0;
+
+	const Common::UString &note = pins[_selectedMapNote].note;
+	if (note.empty()) {
+		lblNote->setText("");
+		return;
+	}
+
+	const Common::UString prefix = TalkMan.getString(349);
+	lblNote->setText(prefix.empty() ? note : (prefix + ": " + note));
+}
+
 void MenuMap::callbackActive(Widget &widget) {
-	if (widget.getTag() == "BTN_RETURN") {
+	const Common::UString &tag = widget.getTag();
+
+	if (tag == "BTN_UP") {
+		--_selectedMapNote;
+		updateMapNoteLabel();
+		return;
+	}
+
+	if (tag == "BTN_DOWN") {
+		++_selectedMapNote;
+		updateMapNoteLabel();
+		return;
+	}
+
+	if (tag == "BTN_PRTYSLCT") {
+		if (_module) {
+			_returnCode = 2;
+			_module->showPartySelectionGUI(-1, -1);
+		}
+		return;
+	}
+
+	if (tag == "BTN_RETURN") {
 		ConfirmDialog dialog(_console);
 		dialog.setText(_returnQueryMessage);
 
 		sub(dialog, kStartCodeNone, true, false);
 
 		if (dialog.getAccepted() && _module) {
-			_module->playMovie("Hyperspace");
-			_module->load(_module->getReturnDestinationModule());
 			_returnCode = 2;
+			// As KotOR.js MenuMap: run k_sup_gohawk so Taris Hideout transit and
+			// Ebon Hawk return execute the original game's logic.
+			if (ResMan.hasResource("k_sup_gohawk", Aurora::kFileTypeNCS)) {
+				KotORBase::ScriptContainer::runScript("k_sup_gohawk", _module->getCurrentArea(), _module->getPC());
+			} else {
+				_module->load(_module->getReturnDestinationModule());
+			}
 		}
 		return;
 	}
 
-	if (widget.getTag() == "BTN_EXIT") {
+	if (tag == "BTN_EXIT") {
 		_returnCode = 1;
 		return;
 	}

@@ -275,7 +275,8 @@ Inventory &Placeable::getInventory() {
 
 Item *Placeable::addScriptItem(const Common::UString &tag) {
 	for (auto &item : _scriptItems)
-		if (item && item->getTag() == tag)
+		if (item && (item->getTag().equalsIgnoreCase(tag) ||
+		             item->getTemplateResRef().equalsIgnoreCase(tag)))
 			return item.get();
 
 	try {
@@ -286,6 +287,26 @@ Item *Placeable::addScriptItem(const Common::UString &tag) {
 		Common::printException(e, "WARNING: ");
 		return nullptr;
 	}
+}
+
+Item *Placeable::findInventoryItemByTag(const Common::UString &tag) const {
+	for (const auto &item : _scriptItems) {
+		if (item && (item->getTag().equalsIgnoreCase(tag) ||
+		             item->getTemplateResRef().equalsIgnoreCase(tag)))
+			return item.get();
+	}
+	return nullptr;
+}
+
+bool Placeable::removeScriptItem(Item *item, Common::UString &templateResRef) {
+	for (auto it = _scriptItems.begin(); it != _scriptItems.end(); ++it) {
+		if (it->get() == item) {
+			templateResRef = (*it)->getTemplateResRef();
+			_scriptItems.erase(it);
+			return true;
+		}
+	}
+	return false;
 }
 
 void Placeable::saveState(Aurora::GFF3WriterStruct &gff) const {

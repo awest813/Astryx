@@ -1018,8 +1018,28 @@ void Functions::setItemStackSize(Aurora::NWScript::FunctionContext &ctx) {
 	// SetItemStackSize(object oItem, int nSize)
 	Item *item = ObjectContainer::toItem(getParamObject(ctx, 0));
 	int  size  = ctx.getParams()[1].getInt();
-	if (item && size >= 0)
-		item->setStackSize(size);
+	if (!item || size < 0)
+		return;
+
+	item->setStackSize(size);
+
+	const Common::UString &tmpl = item->getTemplateResRef();
+	if (Area *area = _game->getModule().getCurrentArea()) {
+		for (Creature *c : area->getCreatures()) {
+			if (!c)
+				continue;
+			if (c->findInventoryItemByTag(item->getTag()) == item ||
+			    c->findInventoryItemByTag(tmpl) == item) {
+				Inventory &inv = _game->getModule().getInventoryOf(*c);
+				const int current = inv.countItems(tmpl);
+				if (size < current)
+					inv.removeItem(tmpl, current - size);
+				else if (size > current)
+					inv.addItem(tmpl, size - current);
+				return;
+			}
+		}
+	}
 }
 
 void Functions::setAIArchetype(Aurora::NWScript::FunctionContext &ctx) {
