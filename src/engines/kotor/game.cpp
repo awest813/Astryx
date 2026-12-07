@@ -104,8 +104,10 @@ void Game::run() {
 			pumpFrames(10, tickModule);
 		};
 
+		const bool starMapOnly = std::getenv("ASTRYX_SCREENSHOT_STARMAPS") != nullptr;
+
 		// 1. Main menu
-		{
+		if (!starMapOnly) {
 			MainMenu menu(*_gameVersion, *_module, _console);
 			menu.show();
 			snap("01_mainmenu.bmp", false);
@@ -116,83 +118,95 @@ void Game::run() {
 		_module->loadTexturePack();
 		std::unique_ptr<CharacterGenerationInfo> pcInfo(CharacterGenerationInfo::createRandomMaleSoldier());
 		_module->usePC(*pcInfo);
-		_module->load("end_m01aa");
+		_module->load(starMapOnly ? "tat_m17aa" : "end_m01aa");
 		if (_module->isLoaded()) {
 			_module->enter();
-			pumpFrames(40, true);
-			// Advance into Trask's opening dialogue (after the initial black fade)
-			for (int step = 0; step < 3 && _module->isInConversation(); ++step) {
-				Events::Event keyEv;
-				keyEv.type = Events::kEventKeyDown;
-				keyEv.key.keysym.sym = SDLK_1;
-				keyEv.key.keysym.scancode = SDL_SCANCODE_1;
-				keyEv.key.keysym.mod = KMOD_NONE;
-				_module->addEvent(keyEv);
-				pumpFrames(15, true);
-			}
-			snap("02_endar_spire_opening.bmp", true);
+			if (!starMapOnly) {
+				pumpFrames(40, true);
+				// Advance into Trask's opening dialogue (after the initial black fade)
+				for (int step = 0; step < 3 && _module->isInConversation(); ++step) {
+					Events::Event keyEv;
+					keyEv.type = Events::kEventKeyDown;
+					keyEv.key.keysym.sym = SDLK_1;
+					keyEv.key.keysym.scancode = SDL_SCANCODE_1;
+					keyEv.key.keysym.mod = KMOD_NONE;
+					_module->addEvent(keyEv);
+					pumpFrames(15, true);
+				}
+				snap("02_endar_spire_opening.bmp", true);
 
-			// Finish Trask's opening dialog to reach live 3rd-person gameplay
-			for (int step = 0; step < 35 && _module->isInConversation(); ++step) {
-				Events::Event keyEv;
-				keyEv.type = Events::kEventKeyDown;
-				keyEv.key.keysym.sym = SDLK_1;
-				keyEv.key.keysym.scancode = SDL_SCANCODE_1;
-				keyEv.key.keysym.mod = KMOD_NONE;
-				_module->addEvent(keyEv);
-				pumpFrames(10, true);
-			}
-			pumpFrames(20, true);
-			snap("03_endar_spire_gameplay.bmp", true);
+				// Finish Trask's opening dialog to reach live 3rd-person gameplay
+				for (int step = 0; step < 35 && _module->isInConversation(); ++step) {
+					Events::Event keyEv;
+					keyEv.type = Events::kEventKeyDown;
+					keyEv.key.keysym.sym = SDLK_1;
+					keyEv.key.keysym.scancode = SDL_SCANCODE_1;
+					keyEv.key.keysym.mod = KMOD_NONE;
+					_module->addEvent(keyEv);
+					pumpFrames(10, true);
+				}
+				pumpFrames(20, true);
+				snap("03_endar_spire_gameplay.bmp", true);
 
-			// 3. In-game Inventory, Equipment & Map screens (with starter gear)
-			if (KotORBase::Creature *pc = _module->getPC()) {
-				pc->getInventory().addItem("g_w_vbrdblswd01", 1);
-				pc->getInventory().addItem("g_i_medeqpmnt01", 3);
-				pc->getInventory().addItem("g_w_fraggren01", 2);
-				pc->getInventory().addItem("g_a_clothes01", 1);
-				pc->getInventory().setGold(250);
-				pc->equipItem("g_a_clothes01", KotORBase::kInventorySlotBody);
-				pc->equipItem("g_w_vbrdblswd01", KotORBase::kInventorySlotRightWeapon);
-			}
-			{
-				Menu menu(*_module, _console);
-				menu.show();
-				menu.showMenu("BTN_INV");
-				snap("04_endar_spire_inventory.bmp", false);
-				menu.showMenu("BTN_EQU");
-				snap("05_endar_spire_equipment.bmp", false);
-				menu.showMenu("BTN_MAP");
-				snap("06_endar_spire_map.bmp", false);
-				menu.hide();
+				// 3. In-game Inventory, Equipment & Map screens (with starter gear)
+				if (KotORBase::Creature *pc = _module->getPC()) {
+					pc->getInventory().addItem("g_w_vbrdblswd01", 1);
+					pc->getInventory().addItem("g_i_medeqpmnt01", 3);
+					pc->getInventory().addItem("g_w_fraggren01", 2);
+					pc->getInventory().addItem("g_a_clothes01", 1);
+					pc->getInventory().setGold(250);
+					pc->equipItem("g_a_clothes01", KotORBase::kInventorySlotBody);
+					pc->equipItem("g_w_vbrdblswd01", KotORBase::kInventorySlotRightWeapon);
+				}
+				{
+					Menu menu(*_module, _console);
+					menu.show();
+					menu.showMenu("BTN_INV");
+					snap("04_endar_spire_inventory.bmp", false);
+					menu.showMenu("BTN_EQU");
+					snap("05_endar_spire_equipment.bmp", false);
+					menu.showMenu("BTN_MAP");
+					snap("06_endar_spire_map.bmp", false);
+					menu.hide();
+				}
+
+				// 4. Taris modules: Hideout (advance Carth intro), Upper City, Lower City, Undercity
+				_module->load("tar_m02af");
+				pumpFrames(45, true);
+				for (int step = 0; step < 5 && _module->isInConversation(); ++step) {
+					Events::Event keyEv;
+					keyEv.type = Events::kEventKeyDown;
+					keyEv.key.keysym.sym = SDLK_1;
+					keyEv.key.keysym.scancode = SDL_SCANCODE_1;
+					keyEv.key.keysym.mod = KMOD_NONE;
+					_module->addEvent(keyEv);
+					pumpFrames(12, true);
+				}
+				snap("07_taris_hideout.bmp", true);
 			}
 
-			// 4. Taris modules: Hideout (advance Carth intro), Upper City, Lower City, Undercity
-			_module->load("tar_m02af");
-			pumpFrames(45, true);
-			for (int step = 0; step < 5 && _module->isInConversation(); ++step) {
-				Events::Event keyEv;
-				keyEv.type = Events::kEventKeyDown;
-				keyEv.key.keysym.sym = SDLK_1;
-				keyEv.key.keysym.scancode = SDL_SCANCODE_1;
-				keyEv.key.keysym.mod = KMOD_NONE;
-				_module->addEvent(keyEv);
-				pumpFrames(12, true);
-			}
-			snap("07_taris_hideout.bmp", true);
-
-			const struct { const char *mod; const char *file; } kTarisShots[] = {
-				{ "tar_m02ab", "08_taris_upper_city.bmp" },
-				{ "tar_m03aa", "09_taris_lower_city.bmp" },
-				{ "tar_m04aa", "10_taris_undercity.bmp" },
-				{ "tar_m08aa", "11_taris_daviks_estate.bmp" },
-				{ "ebo_m12aa", "12_ebon_hawk.bmp" },
-				{ "danm13",    "13_dantooine_enclave.bmp" },
-				{ "danm14aa",  "14_dantooine_courtyard.bmp" },
-				{ "danm15",    "15_dantooine_ruins.bmp" }
+			const struct { const char *mod; const char *file; bool starMap; } kCampaignShots[] = {
+				{ "tar_m02ab", "08_taris_upper_city.bmp",   false },
+				{ "tar_m03aa", "09_taris_lower_city.bmp",   false },
+				{ "tar_m04aa", "10_taris_undercity.bmp",    false },
+				{ "tar_m08aa", "11_taris_daviks_estate.bmp",false },
+				{ "ebo_m12aa", "12_ebon_hawk.bmp",          false },
+				{ "danm13",    "13_dantooine_enclave.bmp",  false },
+				{ "danm14aa",  "14_dantooine_courtyard.bmp",false },
+				{ "danm15",    "15_dantooine_ruins.bmp",    false },
+				{ "tat_m17aa", "16_tatooine_anchorhead.bmp",true  },
+				{ "kas_m22aa", "17_kashyyyk_czerka.bmp",    true  },
+				{ "manm26aa",  "18_manaan_ahto.bmp",        true  },
+				{ "korr_m33aa","19_korriban_dreshdae.bmp",  true  },
+				{ "lev_m40aa", "20_leviathan.bmp",          true  },
+				{ "unk_m41aa", "21_unknown_world.bmp",      true  },
+				{ "sta_m45aa", "22_star_forge.bmp",         true  }
 			};
-			for (const auto &shot : kTarisShots) {
-				_module->load(shot.mod);
+			for (const auto &shot : kCampaignShots) {
+				if (starMapOnly && !shot.starMap)
+					continue;
+				if (!(starMapOnly && std::string(shot.mod) == "tat_m17aa"))
+					_module->load(shot.mod);
 				pumpFrames(55, true);
 				snap(shot.file, true);
 				if (std::string(shot.mod) == "ebo_m12aa") {

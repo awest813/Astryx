@@ -195,6 +195,7 @@ Common::UString getAnimationRowName(int row, const char *fallback) {
 
 int getDialogAnimationRow(int number) {
 	static const std::pair<int, int> kDialogAnimations[] = {
+		{   6,  81 }, // Dead
 		{  28,  33 }, // Taunt
 		{  29,  31 }, // Greeting
 		{  30,  18 }, // Listen
@@ -216,11 +217,15 @@ int getDialogAnimationRow(int number) {
 		{ 125,  43 }, // Use_Computer
 		{ 126,  68 }, // Persuade
 		{ 127,  38 }, // Activate
+		{ 137,  76 }, // Sleep
+		{ 139,  79 }, // Prone
 		{ 148, 249 }, // Ready
 		{ 149,   6 }, // Pause
 		{ 150,  72 }, // Choked
 		{ 154, 370 }, // Talk_Injured
 		{ 155, 371 }, // Listen_Injured
+		{ 163, 384 }, // Kneel_Talk_Angry
+		{ 164, 385 }, // Kneel_Talk_Sad
 		{ 403, 462 }, { 404, 463 }, { 405, 464 }, { 406, 465 }, { 407, 466 }, { 408, 467 },
 		{ 409, 468 }, { 410, 469 }, { 411, 470 }, { 412, 471 }, { 413, 472 },
 		{ 424, 316 }, { 425, 317 }, { 426, 318 }, { 427, 319 }, { 428, 320 },

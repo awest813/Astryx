@@ -2921,6 +2921,9 @@ void Module::setPartyLeaderByIndex(int index) {
 }
 
 void Module::showPartySelectionGUI(int forceNPC1, int forceNPC2) {
+	if (std::getenv("ASTRYX_SCREENSHOT_TOUR"))
+		return;
+
 	if (_inDialog) {
 		getConversationGUI().hide();
 	} else {

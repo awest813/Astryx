@@ -2549,6 +2549,14 @@ void Creature::executeAttack(Object *target,
 			if (!targetCreature->rollSavingThrow(kSavingThrowFortitude, dc))
 				targetCreature->applyEffect(kEffectStun, 6.0f);
 		}
+
+		// Poison-archetype beasts (e.g. Kinrath, Rakghoul) inflict poison on melee hit.
+		if (!ranged && _aiArchetype == kAIArchetypeBeastPoison &&
+		    !targetCreature->isImmune(kImmunityTypePoison)) {
+			const int poisonDC = MAX(12, 10 + getHitDice() / 2 + getAbilityModifier(kAbilityConstitution));
+			if (!targetCreature->rollSavingThrow(kSavingThrowFortitude, poisonDC))
+				targetCreature->applyEffect(kEffectPoison, 6.0f, 2);
+		}
 	}
 	if (_assuredHit)
 		_assuredHit = false;
@@ -3112,10 +3120,9 @@ void Creature::think(Area *area) {
 			_aiCooldown = 2.0f;
 			break;
 		case kAIArchetypeBeastPoison:
-			// Beasts that prioritize applying poison status effects (e.g., Kinrath).
+			// Beasts that apply poison on melee hit (e.g., Kinrath, Rakghoul; handled in executeAttack).
 			_actions.clear();
 			_actions.add(Action(kActionAttackObject, target));
-			// TODO: Add Poison Effect chance
 			_aiCooldown = 1.5f;
 			break;
 		case kAIArchetypeTacticalHumanoid:

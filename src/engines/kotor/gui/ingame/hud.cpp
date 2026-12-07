@@ -277,6 +277,12 @@ void HUD::setRotation(float angle) {
 		case 0:
 			_minimapPointer->setRotation(angle);
 			break;
+		case 1:
+			_minimapPointer->setRotation(angle + 180.0f);
+			break;
+		case 2:
+			_minimapPointer->setRotation(angle + 90.0f);
+			break;
 		case 3:
 			_minimapPointer->setRotation(angle - 90.0f);
 			break;

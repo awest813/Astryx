@@ -214,6 +214,7 @@ void WorkbenchMenu::applyUpgrade(const Common::UString &upgradeTag, int slot) {
 
 	setWidgetText("LBL_MESSAGE", result.message);
 	if (result.success) {
+		KotORBase::refreshCreatureEquipmentUpgrades(*pc, _module);
 		showItemUpgrades(_selectedItemTag);
 		fillUpgradeList();
 	}

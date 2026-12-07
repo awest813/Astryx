@@ -847,6 +847,9 @@ void ModelNode_KotOR::readMesh(Model_KotOR::ParserContext &ctx) {
 	_mesh->shadow  = ctx.mdl->readByte() == 1;
 	byte unknownFlag2 = ctx.mdl->readByte();
 	_mesh->render  = ctx.mdl->readByte() == 1;
+	// AABB nodes are walkmeshes (collision geometry), never visible surfaces.
+	if (ctx.flags & kNodeFlagHasAABB)
+		_mesh->render = false;
 
 	ctx.mdl->skip(10);
 
