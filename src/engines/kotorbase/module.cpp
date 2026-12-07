@@ -3779,6 +3779,30 @@ bool Module::setAnimatedShot(const Common::UString &cameraModel, uint32_t camera
 	return _cameraController.setAnimatedShot(cameraModel, cameraAnimation);
 }
 
+float Module::getAnimatedShotLength() const {
+	return _cameraController.getAnimatedShotLength();
+}
+
+void Module::setDialogPlaceableCamera(int cameraID) {
+	_dialogPlaceableCameraID = cameraID;
+	_dialogPlaceableCameraPending = (cameraID >= 0);
+	if (cameraID >= 0)
+		_cameraController.setStaticShot(static_cast<uint32_t>(cameraID));
+}
+
+bool Module::consumeDialogPlaceableCamera(uint32_t &cameraID) {
+	if (!_dialogPlaceableCameraPending || _dialogPlaceableCameraID < 0)
+		return false;
+	cameraID = static_cast<uint32_t>(_dialogPlaceableCameraID);
+	_dialogPlaceableCameraPending = false;
+	return true;
+}
+
+void Module::clearDialogPlaceableCamera() {
+	_dialogPlaceableCameraID = -1;
+	_dialogPlaceableCameraPending = false;
+}
+
 void Module::setShotFieldOfView(float fov) {
 	_cameraController.setShotFieldOfView(fov);
 }

@@ -70,7 +70,7 @@ void Functions::setDialogPlaceableCamera(Aurora::NWScript::FunctionContext &ctx)
 		return;
 
 	int cameraId = ctx.getParams()[0].getInt();
-	_game->getModule().setCinematicCamera(static_cast<uint32_t>(cameraId), 0.0f, Common::UString());
+	_game->getModule().setDialogPlaceableCamera(cameraId);
 }
 
 } // End of namespace KotORBase

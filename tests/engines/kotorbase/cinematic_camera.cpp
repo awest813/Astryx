@@ -241,14 +241,49 @@ GTEST_TEST(CinematicCamera, dlgCutsceneFieldsAreParsed) {
 }
 
 GTEST_TEST(CinematicCamera, cutsceneAnimationNames) {
-	// KotOR.js names them "CUT" + (number - 1199); number - 1200 is the fallback.
+	// All four KotOR CUT bands: 1000+ (local), 1200+ (world), 1400+ (local loop), 1600+ (world loop).
 	const std::vector<Common::UString> names = cutsceneAnimationNames(1205);
 	ASSERT_EQ(names.size(), 2U);
 	EXPECT_STREQ(names[0].c_str(), "CUT006W");
 	EXPECT_STREQ(names[1].c_str(), "CUT005W");
 
 	EXPECT_STREQ(cutsceneAnimationNames(1200)[1].c_str(), "CUT000W");
-	EXPECT_TRUE(cutsceneAnimationNames(10010).size() == 2U);
+	EXPECT_STREQ(cutsceneAnimationNames(1000)[0].c_str(), "CUT001");
+	EXPECT_STREQ(cutsceneAnimationNames(1400)[0].c_str(), "CUT001L");
+	EXPECT_STREQ(cutsceneAnimationNames(1600)[0].c_str(), "CUT001WL");
+	// Retail Odyssey omits cut029: offset 28 maps to cut039.
+	EXPECT_STREQ(cutsceneAnimationNames(1228)[0].c_str(), "CUT039W");
+
+	EXPECT_TRUE(cutsceneAnimationNames(10010).empty());
 	EXPECT_TRUE(cutsceneAnimationNames(1199).empty());
+
+	EXPECT_FALSE(isCutsceneAnimationLooping(1005));
+	EXPECT_FALSE(isCutsceneAnimationLooping(1205));
+	EXPECT_TRUE(isCutsceneAnimationLooping(1405));
+	EXPECT_TRUE(isCutsceneAnimationLooping(1605));
+
+	EXPECT_FALSE(isCutsceneAnimationWorldSpace(1005));
+	EXPECT_TRUE(isCutsceneAnimationWorldSpace(1205));
+	EXPECT_FALSE(isCutsceneAnimationWorldSpace(1405));
+	EXPECT_TRUE(isCutsceneAnimationWorldSpace(1605));
+}
+
+GTEST_TEST(CinematicCamera, focusPlayerShotFramesListener) {
+	const glm::vec3 speaker (0.0f, 2.0f, 1.7f);
+	const glm::vec3 listener(0.0f, 0.0f, 1.7f);
+
+	const CinematicShot shot = computeDialogShot(kDialogCameraFocusPlayer, speaker, 180.0f, &listener);
+	EXPECT_GT(shot.position.y, listener.y);
+	expectLooksAt(shot, listener);
+}
+
+GTEST_TEST(CinematicCamera, pseudoRandomAngleStartsWithShoulderAndCycles) {
+	DialogCameraRandomState state = createDialogCameraRandomState("end_trask01");
+	EXPECT_EQ(resolveDialogCameraAngle(kDialogCameraAuto, state), kDialogCameraShoulder);
+	const int second = resolveDialogCameraAngle(kDialogCameraAuto, state);
+	EXPECT_GE(second, kDialogCameraFace);
+	EXPECT_LE(second, kDialogCameraWide);
+	// Explicit angles pass through untouched.
+	EXPECT_EQ(resolveDialogCameraAngle(kDialogCameraWide, state), kDialogCameraWide);
 }
 

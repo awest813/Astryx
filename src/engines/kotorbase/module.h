@@ -494,6 +494,10 @@ public:
 	void setDialogShot(int cameraAngle, Object *speaker, Object *listener);
 	bool setStaticShot(uint32_t cameraID);
 	bool setAnimatedShot(const Common::UString &cameraModel, uint32_t cameraAnimation);
+	float getAnimatedShotLength() const;
+	void setDialogPlaceableCamera(int cameraID);
+	bool consumeDialogPlaceableCamera(uint32_t &cameraID);
+	void clearDialogPlaceableCamera();
 	void setShotFieldOfView(float fov);
 	void setCameraMode(CameraMode mode, Object *target = nullptr);
 	void setCinematicFocus(Object *target);
@@ -835,6 +839,8 @@ protected:
 	glm::vec3 _spellScriptTargetLocation { 0.0f, 0.0f, 0.0f };
 	Common::UString _lastConversation;
 	Object *_lastAoECreator { nullptr };
+	int  _dialogPlaceableCameraID { -1 };
+	bool _dialogPlaceableCameraPending { false };
 
 	bool _moviePlaying { false }; ///< Is a full-screen movie currently playing?
 	/** Frame locks the module holds while updating the world and running

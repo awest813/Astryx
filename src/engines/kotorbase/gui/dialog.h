@@ -36,8 +36,7 @@
 
 #include "src/sound/types.h"
 
-#include "src/engines/kotorbase/gui/dialog.h"
-
+#include "src/engines/kotorbase/cinematicshot.h"
 #include "src/engines/kotorbase/gui/gui.h"
 
 namespace Engines {
@@ -108,7 +107,14 @@ private:
 	std::unique_ptr<Sound::ChannelHandle> _voice;
 	std::unique_ptr<Sound::ChannelHandle> _sound;
 	Common::UString _owner;
-	std::vector<uint32_t> _stuntActors; ///< IDs of creatures playing a stunt model.
+	struct StuntActorState {
+		uint32_t id { 0 };
+		float pos[3] { 0.0f, 0.0f, 0.0f };
+		float orient[4] { 0.0f, 0.0f, 1.0f, 0.0f };
+		bool movedToOrigin { false };
+	};
+	std::vector<StuntActorState> _stuntActors; ///< Creatures playing a stunt model.
+	DialogCameraRandomState _cameraRandomState;
 	Common::UString _curSpeaker;
 
 	void refresh();

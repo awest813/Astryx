@@ -88,6 +88,15 @@ CinematicShot computeDialogShot(int cameraAngle,
 	const glm::vec3 toSpeaker = horizontal(speakerEyes - listener, -speakerForward);
 	const glm::vec3 side      = glm::cross(toSpeaker, up);
 
+	if (cameraAngle == kDialogCameraFocusPlayer) {
+		// Focus close-up on the listener/player facing toward the speaker.
+		const glm::vec3 toSpeakerFromListener = horizontal(speakerEyes - listener, -speakerForward);
+		const glm::vec3 sidePlayer = glm::cross(toSpeakerFromListener, up);
+		shot.position  = listener + toSpeakerFromListener * 1.1f + sidePlayer * 0.2f;
+		shot.direction = listener - shot.position;
+		return shot;
+	}
+
 	if (cameraAngle == kDialogCameraWide) {
 		// Side-on two-shot of both participants.
 		const glm::vec3 middle = (speakerEyes + listener) * 0.5f;
@@ -123,13 +132,76 @@ CinematicShot computeStaticShot(const float position[3], const float orientation
 	return shot;
 }
 
+DialogCameraRandomState createDialogCameraRandomState(const Common::UString &resRef) {
+	DialogCameraRandomState state;
+	const Common::UString lower = resRef.toLower();
+	uint32_t hash = 0;
+	uint32_t pow10 = 1;
+	for (size_t i = 0; i < lower.size(); ++i) {
+		const int32_t ch = static_cast<int8_t>(lower.c_str()[i]);
+		hash += static_cast<uint32_t>((static_cast<int32_t>(pow10) + 1) * ch);
+		pow10 *= 10;
+	}
+	state.direction = (hash & 1U) ? 1 : -1;
+	state.index     = static_cast<int>(hash % 19U);
+	state.step      = static_cast<int>((hash % 5U) + 1U);
+	state.firstEntry = true;
+	return state;
+}
+
+int resolveDialogCameraAngle(int angle, DialogCameraRandomState &state) {
+	static const int kTable[19] = {
+		1, 3, 1, 3, 2, 2, 1, 3, 1, 2, 1, 2, 1, 3, 2, 3, 1, 1, 1
+	};
+	const int idx = ((state.index % 19) + 19) % 19;
+	const int picked = kTable[idx];
+	int next = idx + state.direction * state.step;
+	if (next > 18)
+		next = 0;
+	else if (next < 0)
+		next = 18;
+	state.index = next;
+
+	int resolved = angle;
+	if (angle == kDialogCameraAuto)
+		resolved = state.firstEntry ? kDialogCameraShoulder : picked;
+	state.firstEntry = false;
+	return resolved;
+}
+
+bool isCutsceneAnimationLooping(uint32_t number) {
+	return (number >= 1400 && number <= 1527) || (number >= 1600 && number <= 1727);
+}
+
+bool isCutsceneAnimationWorldSpace(uint32_t number) {
+	return (number >= 1200 && number <= 1327) || (number >= 1600 && number <= 1727);
+}
+
 std::vector<Common::UString> cutsceneAnimationNames(uint32_t number) {
 	std::vector<Common::UString> names;
-	if (number < 1200)
+	uint32_t base = 0;
+	const char *suffix = nullptr;
+	if (number >= 1000 && number <= 1127) {
+		base = 1000;
+		suffix = "";
+	} else if (number >= 1200 && number <= 1327) {
+		base = 1200;
+		suffix = "W";
+	} else if (number >= 1400 && number <= 1527) {
+		base = 1400;
+		suffix = "L";
+	} else if (number >= 1600 && number <= 1727) {
+		base = 1600;
+		suffix = "WL";
+	} else {
 		return names;
+	}
 
-	names.push_back(Common::String::format("CUT%03dW", static_cast<int>(number) - 1199));
-	names.push_back(Common::String::format("CUT%03dW", static_cast<int>(number) - 1200));
+	const int off = static_cast<int>(number - base);
+	// Retail Odyssey omits cut029: offset 28 maps to cut039.
+	const int primary = (off == 28) ? 39 : (off + 1);
+	names.push_back(Common::String::format("CUT%03d%s", primary, suffix));
+	names.push_back(Common::String::format("CUT%03d%s", off, suffix));
 	return names;
 }
 

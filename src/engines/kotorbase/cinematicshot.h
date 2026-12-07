@@ -44,14 +44,29 @@ namespace KotORBase {
 
 /** DLG "CameraAngle" values. */
 enum DialogCameraAngle {
-	kDialogCameraAuto     = 0,
-	kDialogCameraFace     = 1,
-	kDialogCameraShoulder = 2,
-	kDialogCameraWide     = 3,
-	kDialogCameraAnimated = 4,
-	kDialogCameraRandom   = 5,
-	kDialogCameraStatic   = 6
+	kDialogCameraAuto        = 0,
+	kDialogCameraFace        = 1,
+	kDialogCameraShoulder    = 2,
+	kDialogCameraWide        = 3,
+	kDialogCameraAnimated    = 4,
+	kDialogCameraFocusPlayer = 5,
+	kDialogCameraRandom      = 5, ///< Alias retained for compatibility.
+	kDialogCameraStatic      = 6
 };
+
+/** Pseudo-random dialog camera state (KotOR's 19-slot angle table). */
+struct DialogCameraRandomState {
+	int  index { 0 };
+	int  step { 1 };
+	int  direction { 1 };
+	bool firstEntry { true };
+};
+
+/** Initialize the 19-slot pseudo-random dialog angle state from a DLG resref. */
+DialogCameraRandomState createDialogCameraRandomState(const Common::UString &resRef);
+
+/** Resolve a DLG CameraAngle for an entry (advancing the pseudo-random table). */
+int resolveDialogCameraAngle(int angle, DialogCameraRandomState &state);
 
 /** A camera placement: where it is and where it looks. */
 struct CinematicShot {
@@ -81,10 +96,19 @@ CinematicShot computeDialogShot(int cameraAngle,
 CinematicShot computeStaticShot(const float position[3], const float orientation[4],
                                 float height, float pitch);
 
-/** Model animation names a DLG cutscene number (CameraAnimation, AnimList
- *  from 1200) may go by, most likely first: "CUT%03dW" of number - 1199 (as
- *  KotOR.js names them), then of number - 1200. Empty below 1200. */
+/** Model animation names a DLG cutscene number (CameraAnimation, AnimList)
+ *  may go by across all four KotOR CUT bands:
+ *  - 1000..1127: CUT###   (local-space one-shot)
+ *  - 1200..1327: CUT###W  (world-space one-shot)
+ *  - 1400..1527: CUT###L  (local-space looping)
+ *  - 1600..1727: CUT###WL (world-space looping) */
 std::vector<Common::UString> cutsceneAnimationNames(uint32_t number);
+
+/** True for looping CUT bands (1400..1727: L and WL). */
+bool isCutsceneAnimationLooping(uint32_t number);
+
+/** True for world-space CUT bands (1200..1327 W and 1600..1727 WL). */
+bool isCutsceneAnimationWorldSpace(uint32_t number);
 
 /** A shot of a focus point from a yaw (radians), distance and elevation (degrees). */
 CinematicShot computeFocusShot(const glm::vec3 &focus, float yaw, float distance, float elevation);

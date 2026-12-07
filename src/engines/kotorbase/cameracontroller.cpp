@@ -561,16 +561,20 @@ bool CameraController::setAnimatedShot(const Common::UString &cameraModel, uint3
 					break;
 				}
 
-		if (!_animatedCamera || animation.empty() || !_animatedCamera->getNode("camerahook")) {
+		const bool hasHook = _animatedCamera &&
+			(_animatedCamera->getNode("camerahook") || _animatedCamera->getNode("camera"));
+		if (!_animatedCamera || animation.empty() || !hasHook) {
 			releaseAnimatedCamera();
 			return false;
 		}
 
 		startShot(kShotAnimated);
 
+		const bool looping = isCutsceneAnimationLooping(cameraAnimation);
+		_animatedShotLength = _animatedCamera->getAnimationLength(animation);
 		_animatedCamera->setPosition(0.0f, 0.0f, 0.0f);
 		_animatedCamera->show();
-		_animatedCamera->playAnimation(animation, true);
+		_animatedCamera->playAnimation(animation, true, looping ? -1.0f : 0.0f);
 	} catch (...) {
 		warning("CameraController::setAnimatedShot(): Failed to load camera \"%s\"", cameraModel.c_str());
 		releaseAnimatedCamera();
@@ -586,6 +590,7 @@ void CameraController::releaseAnimatedCamera() {
 
 	_animatedCamera.reset();
 	_animatedCameraName.clear();
+	_animatedShotLength = 0.0f;
 }
 
 void CameraController::setShotFieldOfView(float fov) {
@@ -691,6 +696,8 @@ bool CameraController::computeShot(CinematicShot &shot) const {
 		case kShotAnimated:
 			if (_animatedCamera) {
 				const Graphics::Aurora::ModelNode *hook = _animatedCamera->getNode("camerahook");
+				if (!hook)
+					hook = _animatedCamera->getNode("camera");
 				if (hook) {
 					const glm::mat4 transform = composeNodeTransform(*hook);
 					shot.position  = glm::vec3(transform[3]);

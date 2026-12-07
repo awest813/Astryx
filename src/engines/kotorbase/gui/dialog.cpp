@@ -83,7 +83,9 @@ bool DialogGUI::isComputer() const {
 void DialogGUI::startConversation(const Common::UString &name, Aurora::NWScript::Object *owner) {
 	try {
 		releaseStunts();
+		_module.clearDialogPlaceableCamera();
 		_dlg = std::make_unique<Aurora::DLGFile>(name, owner);
+		_cameraRandomState = createDialogCameraRandomState(name);
 		_dlg->startConversation();
 		_owner = owner ? owner->getTag() : "";
 		_pickedReply = false;
@@ -97,6 +99,7 @@ void DialogGUI::startConversation(const Common::UString &name, Aurora::NWScript:
 void DialogGUI::stopConversation() {
 	stopSounds();
 	releaseStunts();
+	_module.clearDialogPlaceableCamera();
 	_dlg.reset();
 	_replyIds.clear();
 	_owner.clear();
@@ -515,22 +518,31 @@ Object *DialogGUI::findParticipant(const Common::UString &tag) const {
 }
 
 void DialogGUI::updateCamera(const Aurora::DLGFile::Line &entry, Object *speaker, Object *listener) {
-	const int angle = static_cast<int>(entry.cameraAngle);
+	const int rawAngle = static_cast<int>(entry.cameraAngle);
+	uint32_t scriptedPlaceableCamera = 0;
+	const bool hasScriptedPlaceable = _module.consumeDialogPlaceableCamera(scriptedPlaceableCamera);
 
-	// Static (GIT) and animated cameras; anything unavailable falls back to
-	// framing the speaker and listener.
+	// Static (GIT), scripted placeable, and animated cameras; anything unavailable
+	// falls back to framing the speaker and listener with KotOR's angle table.
 	bool placed = false;
-	if (angle == kDialogCameraStatic) {
-		placed = _module.setStaticShot(entry.cameraID);
-	} else if (angle == kDialogCameraAnimated || entry.cameraAnimation != 0) {
+	if (rawAngle == kDialogCameraStatic) {
+		const uint32_t camID = (entry.cameraID == 0 && hasScriptedPlaceable)
+			? scriptedPlaceableCamera
+			: entry.cameraID;
+		placed = _module.setStaticShot(camID);
+	} else if (rawAngle == kDialogCameraAnimated || entry.cameraAnimation != 0) {
 		const Common::UString &model = entry.cameraModel.empty() ? _dlg->getCameraModel() : entry.cameraModel;
 		placed = _module.setAnimatedShot(model, entry.cameraAnimation);
+	} else if (hasScriptedPlaceable) {
+		placed = _module.setStaticShot(scriptedPlaceableCamera);
 	}
 
-	if (!placed)
-		_module.setDialogShot(angle, speaker, listener);
+	if (!placed) {
+		const int resolvedAngle = resolveDialogCameraAngle(rawAngle, _cameraRandomState);
+		_module.setDialogShot(resolvedAngle, speaker, listener);
+	}
 
-	if (angle != kDialogCameraStatic || !placed)
+	if ((rawAngle != kDialogCameraStatic && !hasScriptedPlaceable) || !placed)
 		_module.setShotFieldOfView(entry.camFieldOfView);
 }
 
@@ -568,20 +580,34 @@ void DialogGUI::applyStunts() {
 		if (!model)
 			continue;
 
+		StuntActorState saved;
+		saved.id = creature->getID();
+		creature->getPosition(saved.pos[0], saved.pos[1], saved.pos[2]);
+		creature->getOrientation(saved.orient[0], saved.orient[1], saved.orient[2], saved.orient[3]);
+
 		creature->setStuntModel(model);
-		if (_dlg->isAnimatedCut())
+		if (_dlg->isAnimatedCut()) {
+			// World-space cutscene animations encode world coordinates in cutscenedummy,
+			// so place the actor at world origin with zero rotation to match CameraModel.
+			creature->setPosition(0.0f, 0.0f, 0.0f);
 			creature->setOrientation(0.0f, 0.0f, 1.0f, 0.0f);
-		_stuntActors.push_back(creature->getID());
+			saved.movedToOrigin = true;
+		}
+		_stuntActors.push_back(saved);
 	}
 }
 
 void DialogGUI::releaseStunts() {
-	for (uint32_t id : _stuntActors) {
-		Creature *creature = ObjectContainer::toCreature(ObjectMan.findObject(id));
+	for (const StuntActorState &saved : _stuntActors) {
+		Creature *creature = ObjectContainer::toCreature(ObjectMan.findObject(saved.id));
 		if (!creature)
 			continue;
 
 		creature->setStuntModel(nullptr);
+		if (saved.movedToOrigin) {
+			creature->setPosition(saved.pos[0], saved.pos[1], saved.pos[2]);
+			creature->setOrientation(saved.orient[0], saved.orient[1], saved.orient[2], saved.orient[3]);
+		}
 		creature->playDefaultAnimation();
 	}
 
@@ -594,11 +620,12 @@ void DialogGUI::playParticipantAnimations(const Aurora::DLGFile::Line &entry) {
 		if (!creature)
 			continue;
 
-		// Cutscene animations (from 1200, usually a stunt model's) play once.
-		if (animation.animation >= 1200 && animation.animation < 10000) {
+		// Cutscene animations across all four CUT bands (1000..1727).
+		if (animation.animation >= 1000 && animation.animation < 10000) {
+			const bool looping = isCutsceneAnimationLooping(animation.animation);
 			for (const Common::UString &name : cutsceneAnimationNames(animation.animation))
 				if (creature->hasModelAnimation(name)) {
-					creature->playAnimation(name, true, 0.0f);
+					creature->playAnimation(name, true, looping ? -1.0f : 0.0f);
 					break;
 				}
 
@@ -648,6 +675,13 @@ void DialogGUI::armAutoAdvance(const Aurora::DLGFile::Line &entry,
 		// resource leaves an empty handle: wait for the player then).
 		_autoAdvance = true;
 		_autoAdvanceDelay = -1.0f;
+	} else if (entry.cameraAnimation != 0 && !isCutsceneAnimationLooping(entry.cameraAnimation)) {
+		// Silent animated cutscene beats advance once the camera animation finishes.
+		const float shotLength = _module.getAnimatedShotLength();
+		if (shotLength > 0.0f) {
+			_autoAdvance = true;
+			_autoAdvanceDelay = shotLength;
+		}
 	}
 }
 
@@ -717,6 +751,7 @@ void DialogGUI::pickReply(int index) {
 	_dlg->pickReply(_replyIds[index]);
 	if (_dlg->hasEnded()) {
 		stopSounds();
+		_module.clearDialogPlaceableCamera();
 		_module.resetToOrbit();
 		_isActive = false;
 		releaseStunts();

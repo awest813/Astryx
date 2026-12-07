@@ -90,6 +90,8 @@ public:
 	bool setStaticShot(uint32_t cameraID);
 	/** Fly an animated camera (DLG CameraModel + CameraAnimation). Returns false if unavailable. */
 	bool setAnimatedShot(const Common::UString &cameraModel, uint32_t cameraAnimation);
+	/** Duration (seconds) of the currently playing animated camera shot, or 0 if none. */
+	float getAnimatedShotLength() const { return _animatedShotLength; }
 	/** Field of view for the current cinematic shot (degrees); 0 restores the default. */
 	void setShotFieldOfView(float fov);
 
@@ -146,6 +148,7 @@ private:
 
 	std::unique_ptr<Graphics::Aurora::Model> _animatedCamera;
 	Common::UString _animatedCameraName;
+	float _animatedShotLength { 0.0f };
 
 	float _shotFieldOfView { 0.0f };
 
