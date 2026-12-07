@@ -275,12 +275,21 @@ SubRace Creature::getSubRace() const {
 	return _subRace;
 }
 
+float Creature::getMovementSpeedMultiplier() const {
+	int totalPercent = 0;
+	for (const ActiveEffect &effect : _effects) {
+		if (effect.type == kEffectSpeed)
+			totalPercent += effect.value;
+	}
+	return std::clamp(1.0f + static_cast<float>(totalPercent) / 100.0f, 0.25f, 2.0f);
+}
+
 float Creature::getWalkRate() const {
-	return _walkRate;
+	return _walkRate * getMovementSpeedMultiplier();
 }
 
 float Creature::getRunRate() const {
-	return _stealthMode ? _walkRate : _runRate;
+	return (_stealthMode ? _walkRate : _runRate) * getMovementSpeedMultiplier();
 }
 
 int Creature::getSkillRank(Skill skill) const {
@@ -646,7 +655,8 @@ void Creature::loadEquippedModel() {
 	uint8_t textureVariation;
 	getModelState(state, textureVariation);
 	PartModels parts;
-	if (_isPC) {
+	const bool isDisguised = (getAppearanceType() != _appearance);
+	if (_isPC && !isDisguised) {
 		getPartModelsPC(parts, state, textureVariation);
 		_portrait = parts.portrait;
 	} else {
@@ -2117,8 +2127,15 @@ void Creature::applyEffectPart(const Engines::KotORBase::Effect &effect, float d
 			timed(kEffectStun, 6.0f);
 			break;
 		case kKotOREffectHaste:
-		case kKotOREffectMovementSpeedIncrease:
 			timed(kEffectSpeed, durationOverride >= 0.0f ? durationOverride : 30.0f, 50);
+			break;
+		case kKotOREffectMovementSpeedIncrease:
+			timed(kEffectSpeed, durationOverride >= 0.0f ? durationOverride : 30.0f,
+			      effect.getAmount() > 0 ? effect.getAmount() : 50);
+			break;
+		case kKotOREffectMovementSpeedDecrease:
+			timed(kEffectSpeed, durationOverride >= 0.0f ? durationOverride : 30.0f,
+			      -(effect.getAmount() > 0 ? effect.getAmount() : 50));
 			break;
 		case kKotOREffectPoison:
 			timed(kEffectPoison,

@@ -121,6 +121,8 @@ public:
 	float getWalkRate() const;
 	/** Get the movement rate of this creature when running. */
 	float getRunRate() const;
+	/** Movement speed multiplier from active speed/slow effects (clamped 0.25x..2.0x). */
+	float getMovementSpeedMultiplier() const;
 	/** Get id of the conversation with this creature. */
 	const Common::UString &getConversation() const;
 	/** Get abstract information of this creature. */
