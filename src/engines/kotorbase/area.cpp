@@ -924,14 +924,14 @@ void Area::loadARE(const Aurora::GFF3Struct &are) {
 	// Camera style
 	loadCameraStyle(are.getUint("CameraStyle"));
 
-	// Atmospheric distance fog
+	// Atmospheric distance fog (Odyssey GFF3 SunFogColor is 0x00BBGGRR)
 	_fogEnabled = are.getBool("SunFogOn", false);
 	_fogNear    = static_cast<float>(are.getDouble("SunFogNear", 25.0));
 	_fogFar     = static_cast<float>(are.getDouble("SunFogFar", 500.0));
 	const uint32_t fogHex = are.getUint("SunFogColor", 0);
-	_fogColor[0] = static_cast<float>((fogHex >> 16) & 0xFF) / 255.0f;
+	_fogColor[0] = static_cast<float>((fogHex      ) & 0xFF) / 255.0f;
 	_fogColor[1] = static_cast<float>((fogHex >>  8) & 0xFF) / 255.0f;
-	_fogColor[2] = static_cast<float>((fogHex      ) & 0xFF) / 255.0f;
+	_fogColor[2] = static_cast<float>((fogHex >> 16) & 0xFF) / 255.0f;
 
 	// Procedural grass settings
 	_grassTexName  = are.getString("Grass_TexName");

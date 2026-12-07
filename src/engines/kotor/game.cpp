@@ -110,10 +110,43 @@ void Game::run() {
 			pumpFrames(10, tickModule);
 		};
 
+		const bool act2Only      = std::getenv("ASTRYX_SCREENSHOT_ACT2") != nullptr;
 		const bool act1Only      = std::getenv("ASTRYX_SCREENSHOT_ACT1") != nullptr;
 		const bool dantooineOnly = std::getenv("ASTRYX_SCREENSHOT_DANTOOINE") != nullptr;
 		const bool menusOnly     = std::getenv("ASTRYX_SCREENSHOT_MENUS") != nullptr;
 		const bool starMapOnly   = std::getenv("ASTRYX_SCREENSHOT_STARMAPS") != nullptr;
+
+		if (act2Only) {
+			_module->loadTexturePack();
+			std::unique_ptr<CharacterGenerationInfo> pcInfo(CharacterGenerationInfo::createRandomMaleSoldier());
+			_module->usePC(*pcInfo);
+			const struct { const char *mod; const char *file; } kAct2Shots[] = {
+				{ "danm14aa",  "act2_01_dantooine_sky_grass.bmp" },
+				{ "tat_m18aa", "act2_02_tatooine_dune_sea.bmp" },
+				{ "kas_m23aa", "act2_03_kashyyyk_walkway.bmp" },
+				{ "kas_m24aa", "act2_04_kashyyyk_shadowlands.bmp" },
+				{ "manm28aa",  "act2_05_manaan_underwater.bmp" },
+				{ "korr_m36aa","act2_06_korriban_valley.bmp" },
+				{ "lev_m40ab", "act2_07_leviathan_bridge.bmp" },
+				{ "unk_m41aa", "act2_08_lehon_beach_grass.bmp" },
+				{ "sta_m45ad", "act2_09_star_forge_malak.bmp" }
+			};
+			_module->load(kAct2Shots[0].mod);
+			if (_module->isLoaded()) {
+				_module->enter();
+				for (size_t i = 0; i < ARRAYSIZE(kAct2Shots); ++i) {
+					if (i > 0)
+						_module->load(kAct2Shots[i].mod);
+					pumpFrames(40, true);
+					snap(kAct2Shots[i].file, true);
+				}
+				_module->leave();
+				_module->clear();
+			}
+			EventMan.requestQuit();
+			_module.reset();
+			return;
+		}
 
 		if (act1Only) {
 			_module->loadTexturePack();
