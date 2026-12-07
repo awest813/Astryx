@@ -467,12 +467,19 @@ void MinigameRuntime::placeFollower(FollowerModels &follower, float dt, bool isP
 			while (follower.trackTime >= follower.trackAnimationLength) {
 				follower.trackTime -= follower.trackAnimationLength;
 				_trackLoops.push_back(follower.object);
+
+				// The hook jumps back to the start: not a motion to drift with.
+				if (swoopPlayer)
+					_minigame.resetInertia();
 			}
 		}
 
 		if (const Graphics::Aurora::ModelNode *hook = follower.track->getNode(kNodeModelHook))
 			hookWorld = trackWorld * composeNodeTransform(*hook);
 	}
+
+	if (swoopPlayer)
+		_minigame.applyInertia(translation(hookWorld), glm::mat3(hookWorld), dt);
 
 	follower.container = hookWorld;
 	if (swoopPlayer) {

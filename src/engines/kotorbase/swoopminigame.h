@@ -347,6 +347,14 @@ public:
 	 *  original's SetSpeed, as KotOR.js has it). */
 	float getTrackRate() const;
 
+	/** UseInertia (KotOR.js DoInertia): where the swoop's track hook is
+	 *  now. A change in the hook's velocity, less its part across the bump
+	 *  plane, carries the swoop the other way within its tunnel: it drifts
+	 *  out of a bend. No-op unless the race uses inertia. */
+	void applyInertia(const glm::vec3 &hookPosition, const glm::mat3 &hookOrientation, float dt);
+	/** Forget the hook's motion, as when its track jumps back to the start. */
+	void resetInertia();
+
 	/** The player's sideways speed, in tunnel units per second. */
 	float getLateralSpeed() const { return _lateralVelocity.x; }
 
@@ -447,6 +455,10 @@ private:
 	glm::vec3 _lateralVelocity { 0.0f };
 	glm::vec3 _lastAxis { 0.0f };
 	bool _skipAccel { false }; ///< A bump: no acceleration next frame.
+
+	int _inertiaFrames { 0 };           ///< Hook samples so far (up to 2).
+	glm::vec3 _inertiaHook { 0.0f };     ///< The track hook's last position.
+	glm::vec3 _hookVelocity { 0.0f };    ///< The track hook's last velocity.
 
 	glm::vec3 _offset { 0.0f };
 	glm::vec3 _tunnelNeg { 0.0f };

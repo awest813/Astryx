@@ -1097,3 +1097,44 @@ GTEST_TEST(SwoopMinigame, enemyAnimationEvents) {
 	swoop.setHost(nullptr);
 }
 
+
+GTEST_TEST(SwoopMinigame, inertiaDriftsOutOfABend) {
+	SwoopMinigame &swoop = SwoopMinigame::get();
+
+	MinigameDesc desc = makeSwoopRace();
+	desc.useInertia = true;
+	desc.bumpPlane  = 3; // Nothing drifts up or down.
+	swoop.start(desc, {});
+
+	const glm::mat3 level(1.0f);
+
+	// Along the straight, at 10 a second: no drift, not even at the start.
+	for (int i = 0; i < 4; ++i)
+		swoop.applyInertia(glm::vec3(0.0f, i * 1.0f, 0.0f), level, 0.1f);
+	EXPECT_FLOAT_EQ(swoop.getLateralSpeed(), 0.0f);
+
+	// The track turns right (+X): the swoop is carried on, to the left.
+	swoop.applyInertia(glm::vec3(1.0f, 3.0f, 0.0f), level, 0.1f);
+	EXPECT_FLOAT_EQ(swoop.getLateralSpeed(), -10.0f);
+
+	swoop.step(0.1f);
+	EXPECT_LT(swoop.getPlayerOffset().x, 0.0f);
+
+	// Back at the start of the track: a jump, not a bend.
+	swoop.resetInertia();
+	const float speed = swoop.getLateralSpeed();
+	swoop.applyInertia(glm::vec3(0.0f), level, 0.1f);
+	swoop.applyInertia(glm::vec3(0.0f, 1.0f, 0.0f), level, 0.1f);
+	EXPECT_FLOAT_EQ(swoop.getLateralSpeed(), speed);
+}
+
+GTEST_TEST(SwoopMinigame, noInertiaWithoutUseInertia) {
+	SwoopMinigame &swoop = SwoopMinigame::get();
+	swoop.start(makeSwoopRace(), {});
+
+	for (int i = 0; i < 4; ++i)
+		swoop.applyInertia(glm::vec3(0.0f, i * 1.0f, 0.0f), glm::mat3(1.0f), 0.1f);
+	swoop.applyInertia(glm::vec3(1.0f, 3.0f, 0.0f), glm::mat3(1.0f), 0.1f);
+
+	EXPECT_FLOAT_EQ(swoop.getLateralSpeed(), 0.0f);
+}

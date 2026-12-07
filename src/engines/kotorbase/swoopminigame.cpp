@@ -190,6 +190,7 @@ void SwoopMinigame::reset() {
 	_lateralVelocity = glm::vec3(0.0f);
 	_lastAxis        = glm::vec3(0.0f);
 	_skipAccel       = false;
+	resetInertia();
 
 	_offset         = glm::vec3(0.0f);
 	_tunnelNeg      = glm::vec3(0.0f);
@@ -509,6 +510,45 @@ void SwoopMinigame::movePlayer(float dt) {
 
 float SwoopMinigame::getTrackRate() const {
 	return std::max(0.0f, _speed) * 0.01f;
+}
+
+void SwoopMinigame::applyInertia(const glm::vec3 &hookPosition, const glm::mat3 &hookOrientation, float dt) {
+	if (!_active || !isSwoop() || !_desc.useInertia || (dt <= 0.0f))
+		return;
+
+	// The first sample has no velocity yet, the second no change of it:
+	// the swoop doesn't jolt as the race starts.
+	if (_inertiaFrames < 2) {
+		if (_inertiaFrames == 1)
+			_hookVelocity = (hookPosition - _inertiaHook) / dt;
+
+		_inertiaHook = hookPosition;
+		_inertiaFrames++;
+		return;
+	}
+
+	const glm::vec3 velocity = (hookPosition - _inertiaHook) / dt;
+
+	glm::vec3 change = _hookVelocity - velocity;
+
+	if ((_desc.bumpPlane >= 1) && (_desc.bumpPlane <= 3)) {
+		glm::vec3 normal = hookOrientation[_desc.bumpPlane - 1];
+		if (glm::length(normal) > 0.0f) {
+			normal = glm::normalize(normal);
+			change -= normal * glm::dot(change, normal);
+		}
+	}
+
+	_hookVelocity = velocity;
+	_inertiaHook  = hookPosition;
+
+	_lateralVelocity += glm::inverse(hookOrientation) * change;
+}
+
+void SwoopMinigame::resetInertia() {
+	_inertiaFrames = 0;
+	_inertiaHook   = glm::vec3(0.0f);
+	_hookVelocity  = glm::vec3(0.0f);
 }
 
 glm::vec3 SwoopMinigame::steer(const glm::vec3 &axis, float dt) {

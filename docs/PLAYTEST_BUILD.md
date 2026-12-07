@@ -133,8 +133,13 @@ new way:
   enemies/triggers (the likely finish line) by `Sphere_Radius` (1.0 if 0);
   the camera is the `Camera` model's `camerahook`, else a chase camera;
   `Start_Offset` places the swoop; a targeting gun's model doesn't turn
-  towards the player (its bullets do aim). Not done: `UseInertia`'s track
-  keys, and a swoop HUD (KotOR.js has none either). The race ends only when its scripts leave the module.
+  towards the player (its bullets do aim). With `UseInertia`, a change in
+  the track hook's velocity (less its part across the `Bump_Plane`) carries
+  the swoop the other way in its tunnel, so it drifts out of bends. This
+  follows KotOR.js's DoInertia, except that it samples the hook once a
+  frame rather than at each of the track's keys, it gives no kick as the
+  race starts, and it forgets the hook's motion when the track loops. Not
+  done: a swoop HUD (KotOR.js has none either). The race ends only when its scripts leave the module.
 - **Pazaak** follows KotOR.js' rules (a 40-card main deck that lasts the
   match, four side cards dealt from a ten-card side deck, bust checked at
   the end of the turn, auto-stand on 20 or nine cards, first to three sets,
