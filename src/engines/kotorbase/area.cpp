@@ -868,7 +868,10 @@ void Area::loadGIT(const Aurora::GFF3Struct &git) {
 	if (git.hasField("StoreList"))
 		loadStores(git.getList("StoreList"));
 
-	if (git.hasField("Camera List"))
+	// Retail KotOR GIT files name this field "CameraList" (no space).
+	if (git.hasField("CameraList"))
+		loadCameras(git.getList("CameraList"));
+	else if (git.hasField("Camera List"))
 		loadCameras(git.getList("Camera List"));
 
 	// Last, so the save-state keys of all other objects stay what they were.

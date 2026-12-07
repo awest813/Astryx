@@ -381,7 +381,8 @@ void DialogGUI::refresh() {
 	Object *speakerObj = findParticipant(_curSpeaker);
 	Object *listenerObj = curEntry->listener.empty() ? _module.getPartyLeader() : findParticipant(curEntry->listener);
 
-	if (speakerObj) {
+	const bool animatedCut = _dlg && _dlg->isAnimatedCut();
+	if (speakerObj && !_computer && !animatedCut) {
 		makeLookAtPC(_curSpeaker);
 		playTalkAnimations(_curSpeaker);
 	}
@@ -552,6 +553,8 @@ void DialogGUI::applyStunts() {
 			continue;
 
 		creature->setStuntModel(model);
+		if (_dlg->isAnimatedCut())
+			creature->setOrientation(0.0f, 0.0f, 1.0f, 0.0f);
 		_stuntActors.push_back(creature->getID());
 	}
 }
