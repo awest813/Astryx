@@ -874,6 +874,21 @@ void Area::loadGIT(const Aurora::GFF3Struct &git) {
 	else if (git.hasField("Camera List"))
 		loadCameras(git.getList("Camera List"));
 
+	// Ground items placed directly in the GIT (e.g. danm14ae, liv_m99aa).
+	if (git.hasField("List")) {
+		for (const auto &entry : git.getList("List")) {
+			if (!entry)
+				continue;
+			const Common::UString resRef = entry->getString("TemplateResRef");
+			if (resRef.empty())
+				continue;
+			const float x = static_cast<float>(entry->getDouble("XPosition", 0.0));
+			const float y = static_cast<float>(entry->getDouble("YPosition", 0.0));
+			const float z = static_cast<float>(entry->getDouble("ZPosition", 0.0));
+			spawnDroppedItem(resRef, x, y, z);
+		}
+	}
+
 	// Last, so the save-state keys of all other objects stay what they were.
 	if (git.hasField("Encounter List"))
 		loadEncounters(git.getList("Encounter List"));

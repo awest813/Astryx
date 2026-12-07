@@ -89,6 +89,8 @@ public:
 	using Functions::effectPoison;
 	using Functions::effectSeeInvisible;
 	using Functions::effectLinkEffects;
+	using Functions::effectDisguise;
+	using Functions::getEffectType;
 	using Functions::setEffectIcon;
 	using Functions::stringToInt;
 	using Functions::stringToFloat;
@@ -346,4 +348,25 @@ GTEST_TEST(KotORNWScriptNatives, timeComponentsWrapToClockRanges) {
 	EXPECT_LT(s, 60);
 	EXPECT_GE(ms, 0);
 	EXPECT_LT(ms, 1000);
+}
+
+GTEST_TEST(KotORNWScriptNatives, effectDisguiseHasRetailEffectType) {
+	NativeFixture f;
+	FunctionContext ctx("EffectDisguise");
+	ctx.setSignature(Signature { kTypeEngineType, kTypeInt });
+	ctx.getParams()[0] = static_cast<int32_t>(487); // Environmental suit appearance.2da row
+
+	f.functions.effectDisguise(ctx);
+
+	const Effect *eff = dynamic_cast<const Effect *>(ctx.getReturn().getEngineType());
+	ASSERT_NE(eff, nullptr);
+	EXPECT_EQ(eff->getType(), kKotOREffectDisguise);
+	EXPECT_EQ(static_cast<int>(eff->getType()), 62); // EFFECT_TYPE_DISGUISE
+	EXPECT_EQ(eff->getAmount(), 487);
+
+	FunctionContext typeCtx("GetEffectType");
+	typeCtx.setSignature(Signature { kTypeInt, kTypeEngineType });
+	typeCtx.getParams()[0] = *eff;
+	f.functions.getEffectType(typeCtx);
+	EXPECT_EQ(typeCtx.getReturn().getInt(), 62);
 }

@@ -101,6 +101,9 @@ public:
 	int  getStackSize() const;
 	void setStackSize(int size);
 
+	bool isNonEquippable() const { return _nonEquippable; }
+	void setNonEquippable(bool nonEquippable) { _nonEquippable = nonEquippable; }
+
 	// Visual properties
 
 	int getBodyVariation() const;
@@ -150,6 +153,7 @@ private:
 	int _acBonus;
 	int _stackSize; ///< Stack count (grenades, medpacs, etc. — default 1).
 	bool _droppable { false }; ///< UTI "Dropable": left as loot by a dead carrier.
+	bool _nonEquippable { false }; ///< SetItemNonEquippable runtime lock.
 	int _cost;
 	int _upgradeAttackBonus { 0 };
 	int _upgradeDamageBonus { 0 };

@@ -417,6 +417,15 @@ public:
 
 	// Galaxy map
 
+	/** Record or query SetItemNonEquippable state (persisted via globals). */
+	void setItemNonEquippable(const Common::UString &tag, bool nonEquippable) {
+		if (!tag.empty())
+			setGlobalBoolean(Common::String::format("__item_nonequip_%s", tag.c_str()), nonEquippable);
+	}
+	bool isItemNonEquippable(const Common::UString &tag) const {
+		return !tag.empty() && getGlobalBoolean(Common::String::format("__item_nonequip_%s", tag.c_str()));
+	}
+
 	/** Show the galaxy map GUI. */
 
 	/** Set whether a planet is selectable by the player. */

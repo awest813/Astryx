@@ -293,8 +293,10 @@ void MenuEquipment::fillEquipableItemsList() {
 					continue;
 			}
 
-			// Feedback's Hide Unequippable option
-			const bool usable = !user || user->canEquip(item);
+			// Feedback's Hide Unequippable option & SetItemNonEquippable
+			const bool nonEquippable = _module->isItemNonEquippable(i.second.tag) ||
+			                           _module->isItemNonEquippable(item.getTag());
+			const bool usable = !nonEquippable && (!user || user->canEquip(item));
 			if (!usable && hideUnusable)
 				continue;
 

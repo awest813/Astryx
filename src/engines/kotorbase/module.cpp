@@ -4195,6 +4195,12 @@ void Module::saveState(Aurora::GFF3WriterStruct &gff) const {
 		item->addExoString("Text", message);
 	}
 
+	Aurora::GFF3WriterListPtr dialogList = gff.addList("DialogMessages");
+	for (const auto &message : _dialogMessages) {
+		Aurora::GFF3WriterStructPtr item = dialogList->addStruct();
+		item->addExoString("Text", message);
+	}
+
 	gff.addExoString("ReturnDestinationModule", _returnDestinationModule);
 	gff.addSint32("SelectedPlanet", _selectedPlanet);
 
@@ -4314,6 +4320,13 @@ void Module::loadState(const Aurora::GFF3Struct &gff) {
 			if (!entry)
 				continue;
 			_messages.push_back(entry->getString("Text"));
+		}
+	}
+	if (gff.hasField("DialogMessages")) {
+		for (const auto &entry : gff.getList("DialogMessages")) {
+			if (!entry)
+				continue;
+			_dialogMessages.push_back(entry->getString("Text"));
 		}
 	}
 

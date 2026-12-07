@@ -150,6 +150,7 @@ void Functions::actionMoveToObject(Aurora::NWScript::FunctionContext &ctx) {
 	if (ctx.getParams().size() > 3)
 		action.timeout = ctx.getParams()[3].getFloat();
 
+	caller->setAttemptedMovementTarget(object);
 	caller->addAction(action);
 }
 
@@ -348,6 +349,10 @@ void Functions::actionEquipItem(Aurora::NWScript::FunctionContext &ctx) {
 	Common::UString resRef = item->getTemplateResRef();
 	if (resRef.empty())
 		resRef = item->getTag();
+	if (item->isNonEquippable() ||
+	    _game->getModule().isItemNonEquippable(resRef) ||
+	    _game->getModule().isItemNonEquippable(item->getTag()))
+		return;
 	caller->equipItem(resRef, static_cast<InventorySlot>(slot));
 }
 

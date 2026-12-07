@@ -478,7 +478,8 @@ enum EffectType {
 	kEffectDamage = 7,
 	kEffectConfusion = 8,
 	kEffectDazed = 9,
-	kEffectModifier = 10 ///< A KotOR effect kept active for its duration (AC, attack, ability, shield...).
+	kEffectModifier = 10, ///< A KotOR effect kept active for its duration (AC, attack, ability, shield...).
+	kEffectDisguise = 11  ///< EffectDisguise: temporarily overrides creature appearance.2da row.
 };
 
 /** Item property types: KotOR I's itempropdef.2da rows, as KotOR.js'

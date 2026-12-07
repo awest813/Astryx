@@ -58,3 +58,13 @@ our item property types were the wrong rows; they're fixed.
   return 0. Neither is verified.
 - **Tutorial windows:** KotOR.js knows the same two K1 mappings (2 → 42,
   0 → 9) that we already use.
+
+
+### Full-Campaign Parity (Dantooine, Star Map Planets, Leviathan, Star Forge)
+- **`EffectDisguise` (`src/engine/effects/EffectDisguise.ts`, `GameEffectNWScriptEffectType.ts`)**: `EFFECT_TYPE_DISGUISE` is `62`; applying it overrides the creature's `appearance.2da` row and reloads its model (used for the Manaan ocean floor and Leviathan spacewalk environmental suits), and removing it restores the original appearance.
+- **`SetItemNonEquippable` (`NWScriptDefK1.ts:3957`)**: Takes `(object oItem, int bNonEquippable)` and toggles equippability both ON and OFF (used in Taris arenas and Tatooine Sand People disguise transitions); enforced in both `MenuEquipment` and `ActionEquipItem`.
+- **`AddMultiClass` (`NWScriptDefK1.ts:5665`)**: No-op if the creature already has the class; grants core Jedi level-1 feats and refreshes max/current Force points on Dantooine (`k_pdan_makejedi`).
+- **`DuplicateHeadAppearance` (`NWScriptDefK1.ts:7169`)**: Copies the source creature's appearance onto the target creature (used in `STUNT_31b_s.rim:k_scene_start` for the Leviathan Revan reveal).
+- **`GetAttemptedMovementTarget` (`Creature.ts:325`)**: Tracks the last object targeted by `ActionMoveToObject` / `ActionForceMoveToObject` / `ActionForceFollowObject`.
+- **`SetAvailableNPCId` (`NWScriptDefK1.ts:10480`)**: Registers the live creature object with the available NPC slot (`danm13_s.rim:k_pdan_13_area`).
+- **Retail GIT `'List'`**: Top-level GIT `'List'` structs store ground-placed `.uti` items (`danm14ae.rim`, `liv_m99aa.rim`).

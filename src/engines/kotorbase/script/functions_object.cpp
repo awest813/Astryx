@@ -1502,6 +1502,7 @@ KotOREffectType activeEffectToKotOR(EffectType type) {
 		case kEffectDamage:     return kKotOREffectDamage;
 		case kEffectConfusion:  return kKotOREffectStunned;
 		case kEffectDazed:      return kKotOREffectStunned;
+		case kEffectDisguise:   return kKotOREffectDisguise;
 		default:                return kKotOREffectVisual;
 	}
 }

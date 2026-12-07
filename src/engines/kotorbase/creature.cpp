@@ -40,6 +40,7 @@
 
 #include "src/aurora/2dafile.h"
 #include "src/aurora/2dareg.h"
+#include "src/aurora/nwscript/objectman.h"
 #include "src/aurora/gff3file.h"
 #include "src/aurora/gff3writer.h"
 #include "src/aurora/locstring.h"
@@ -501,6 +502,11 @@ void Creature::loadProperties(const Aurora::GFF3Struct &gff, bool clearScripts) 
 	_destroyable = gff.getBool("IsDestroyable", _destroyable);
 	_raiseable = gff.getBool("IsRaiseable", _raiseable);
 	_deadSelectable = gff.getBool("DeadSelectable", _deadSelectable);
+	if (gff.hasField("DisguiseAppearance")) {
+		const int disguise = gff.getSint("DisguiseAppearance", -1);
+		if (disguise >= 0)
+			applyEffect(Effect(kKotOREffectDisguise, disguise));
+	}
 	if (gff.hasField("Carried"))
 		loadCarried(gff.getStruct("Carried"));
 
@@ -1773,6 +1779,11 @@ void Creature::applyEffect(const ActiveEffect &effect) {
 		case kEffectVFX:
 			playVisualEffect(effect.value, true);
 			break;
+		case kEffectDisguise:
+			_disguiseEffectAppearance = effect.value;
+			if (_model)
+				loadEquippedModel();
+			break;
 		default:
 			break;
 	}
@@ -2097,6 +2108,22 @@ void Creature::applyEffectPart(const Engines::KotORBase::Effect &effect, float d
 		case kKotOREffectDispelMagicAll:
 			clearActiveEffects();
 			break;
+		case kKotOREffectDisguise: {
+			ActiveEffect e;
+			e.type = kEffectDisguise;
+			e.kotorType = kKotOREffectDisguise;
+			e.value = effect.getAmount();
+			e.spellId = effect.getSpellId();
+			e.linkId = linkId;
+			if (durationOverride > 0.0f) {
+				e.duration = durationOverride;
+			} else {
+				e.duration = kPermanentEffectDuration;
+				e.permanent = true;
+			}
+			addActiveEffect(e);
+			break;
+		}
 		case kKotOREffectVisual: {
 			// Instant: play once. With a duration, a duration visual lasts
 			// as long as the effects it's linked to (see updateEffects()).
@@ -2511,6 +2538,8 @@ void Creature::saveState(Aurora::GFF3WriterStruct &gff) const {
 	gff.addByte("IsDestroyable", _destroyable ? 1 : 0);
 	gff.addByte("IsRaiseable", _raiseable ? 1 : 0);
 	gff.addByte("DeadSelectable", _deadSelectable ? 1 : 0);
+	if (_disguiseEffectAppearance >= 0)
+		gff.addSint32("DisguiseAppearance", _disguiseEffectAppearance);
 	// What's carried, so a looted corpse stays looted.
 	_info.saveCarried(*gff.addStruct("Carried"));
 }
@@ -2531,6 +2560,11 @@ void Creature::loadState(const Aurora::GFF3Struct &gff) {
 	_destroyable = gff.getBool("IsDestroyable", _destroyable);
 	_raiseable = gff.getBool("IsRaiseable", _raiseable);
 	_deadSelectable = gff.getBool("DeadSelectable", _deadSelectable);
+	if (gff.hasField("DisguiseAppearance")) {
+		const int disguise = gff.getSint("DisguiseAppearance", -1);
+		if (disguise >= 0)
+			applyEffect(Effect(kKotOREffectDisguise, disguise));
+	}
 	// A restored creature already spawned once; don't run OnSpawn again.
 	_spawnEventPending = false;
 	if (gff.getBool("IsDead", false)) {
@@ -2992,6 +3026,16 @@ void Creature::removeEffect(const ActiveEffect &effect) {
 		case kEffectVFX:
 			stopVisualEffect(effect.value);
 			break;
+		case kEffectDisguise: {
+			_disguiseEffectAppearance = -1;
+			for (const ActiveEffect &other : _effects) {
+				if (&other != &effect && other.type == kEffectDisguise)
+					_disguiseEffectAppearance = other.value;
+			}
+			if (_model)
+				loadEquippedModel();
+			break;
+		}
 		default:
 			break;
 	}
@@ -3416,6 +3460,8 @@ void Creature::equipMostDamagingRanged() {
 }
 
 uint32_t Creature::getAppearanceType() const {
+	if (_disguiseEffectAppearance >= 0)
+		return static_cast<uint32_t>(_disguiseEffectAppearance);
 	auto body = _equipment.find(kInventorySlotBody);
 	if (body != _equipment.end() && body->second) {
 		const int disguise = body->second->getDisguiseAppearance();
@@ -3441,6 +3487,16 @@ void Creature::setAppearanceType(uint32_t appearance) {
 void Creature::setStealthMode(bool stealth) {
 	_stealthMode = stealth;
 	// Visual changes (transparency) would go here.
+}
+
+void Creature::setAttemptedMovementTarget(Object *target) {
+	_attemptedMovementTargetId = target ? target->getID() : 0;
+}
+
+Object *Creature::getAttemptedMovementTarget() const {
+	if (_attemptedMovementTargetId == 0)
+		return nullptr;
+	return ObjectContainer::toObject(ObjectMan.findObject(_attemptedMovementTargetId));
 }
 
 } // End of namespace KotORBase

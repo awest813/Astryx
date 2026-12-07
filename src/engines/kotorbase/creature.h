@@ -540,6 +540,9 @@ public:
 	void setBlockingDoor(Object *door);
 	Object *getBlockingDoor() const;
 
+	void setAttemptedMovementTarget(Object *target);
+	Object *getAttemptedMovementTarget() const;
+
 	/** Return true if the creature has the specified Force power. */
 	bool hasForcePower(uint32_t power) const;
 
@@ -824,6 +827,8 @@ private:
 	int _skillPointBonus { 0 };
 	bool _isResting { false };
 	bool _stealthMode { false };
+	int _disguiseEffectAppearance { -1 }; ///< Active EffectDisguise appearance.2da row, or -1.
+	uint32_t _attemptedMovementTargetId { 0 }; ///< Last object targeted by ActionMoveToObject/Follow.
 };
 
 } // End of namespace KotORBase

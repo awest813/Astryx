@@ -92,7 +92,8 @@ enum KotOREffectType {
 	kKotOREffectForceFizzle              = 54, ///< Force fizzle VFX marker.
 	kKotOREffectDispelMagicAll           = 55, ///< Dispel all magic effects.
 	kKotOREffectBlasterDeflectionIncrease = 56, ///< Raise blaster deflection (amount).
-	kKotOREffectBlasterDeflectionDecrease = 57  ///< Lower blaster deflection (amount).
+	kKotOREffectBlasterDeflectionDecrease = 57, ///< Lower blaster deflection (amount).
+	kKotOREffectDisguise                  = 62  ///< EFFECT_TYPE_DISGUISE (appearance.2da row).
 };
 
 /** An NWScript effect.

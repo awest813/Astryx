@@ -144,6 +144,7 @@ void Functions::actionForceFollowObject(Aurora::NWScript::FunctionContext &ctx) 
 		return;
 	Action action(kActionFollow, target);
 	action.range = ctx.getParams()[1].getFloat();
+	caller->setAttemptedMovementTarget(target);
 	caller->addAction(action);
 }
 
@@ -158,8 +159,11 @@ void Functions::setItemNonEquippable(Aurora::NWScript::FunctionContext &ctx) {
 	Item *item = ObjectContainer::toItem(ctx.getParams()[0].getObject());
 	if (!item)
 		return;
-	_game->getModule().setGlobalBoolean(
-		Common::String::format("__item_nonequip_%s", item->getTag().c_str()), true);
+	const bool nonEquippable = ctx.getParams()[1].getInt() != 0;
+	item->setNonEquippable(nonEquippable);
+	_game->getModule().setItemNonEquippable(item->getTag(), nonEquippable);
+	if (!item->getTemplateResRef().empty())
+		_game->getModule().setItemNonEquippable(item->getTemplateResRef(), nonEquippable);
 }
 
 void Functions::getButtonMashCheck(Aurora::NWScript::FunctionContext &ctx) {
@@ -227,7 +231,10 @@ void Functions::getLastDisarmed(Aurora::NWScript::FunctionContext &ctx) {
 }
 
 void Functions::getLastDisturbed(Aurora::NWScript::FunctionContext &ctx) {
-	ctx.getReturn() = static_cast<Aurora::NWScript::Object *>(nullptr);
+	Aurora::NWScript::Object *triggerer = ctx.getTriggerer();
+	if (!triggerer)
+		triggerer = _game->getModule().getPC();
+	ctx.getReturn() = triggerer;
 }
 
 void Functions::getLastLocked(Aurora::NWScript::FunctionContext &ctx) {
@@ -252,13 +259,28 @@ void Functions::versusTrapEffect(Aurora::NWScript::FunctionContext &ctx) {
 
 void Functions::addMultiClass(Aurora::NWScript::FunctionContext &ctx) {
 	// AddMultiClass(int nClassType, object oSource)
-	const int classId = ctx.getParams()[0].getInt();
+	const Class newClass = static_cast<Class>(ctx.getParams()[0].getInt());
 	Creature *creature = ObjectContainer::toCreature(getParamObject(ctx, 1));
 	if (!creature)
 		return;
 
-	creature->getCreatureInfo().incrementClassLevel(static_cast<Class>(classId));
-	creature->setMaxForcePoints(creature->computeMaxForcePoints());
+	CreatureInfo &info = creature->getCreatureInfo();
+	// Matches KotOR.js: do nothing if creature already has this class.
+	if (info.getClassLevel(newClass) > 0)
+		return;
+
+	info.incrementClassLevel(newClass);
+	if (isJediClass(newClass)) {
+		// Grant core Jedi level-1 feats if missing (Force Sensitivity, Lightsaber, Jedi Defense).
+		static const uint32_t kJediBaseFeats[] = { 13, 91, 94 };
+		for (uint32_t feat : kJediBaseFeats) {
+			if (!info.hasFeat(feat))
+				info.addFeat(feat);
+		}
+	}
+	const int maxFP = creature->computeMaxForcePoints();
+	creature->setMaxForcePoints(maxFP);
+	creature->setForcePoints(maxFP);
 }
 
 void Functions::actionEquipMostEffectiveArmor(Aurora::NWScript::FunctionContext &ctx) {
@@ -307,7 +329,7 @@ void Functions::getItemActivatedTarget(Aurora::NWScript::FunctionContext &ctx) {
 }
 
 void Functions::effectDisguise(Aurora::NWScript::FunctionContext &ctx) {
-	ctx.getReturn() = Effect(kKotOREffectVisual, ctx.getParams()[0].getInt());
+	ctx.getReturn() = Effect(kKotOREffectDisguise, ctx.getParams()[0].getInt());
 }
 
 void Functions::effectTrueSeeing(Aurora::NWScript::FunctionContext &ctx) {
@@ -436,7 +458,9 @@ void Functions::getNearestTrapToObject(Aurora::NWScript::FunctionContext &ctx) {
 }
 
 void Functions::getAttemptedMovementTarget(Aurora::NWScript::FunctionContext &ctx) {
-	ctx.getReturn() = static_cast<Aurora::NWScript::Object *>(nullptr);
+	Creature *caller = ObjectContainer::toCreature(ctx.getCaller());
+	ctx.getReturn() = static_cast<Aurora::NWScript::Object *>(
+		caller ? caller->getAttemptedMovementTarget() : nullptr);
 }
 
 void Functions::getBlockingCreature(Aurora::NWScript::FunctionContext &ctx) {
@@ -460,7 +484,11 @@ void Functions::getMovementRate(Aurora::NWScript::FunctionContext &ctx) {
 }
 
 void Functions::duplicateHeadAppearance(Aurora::NWScript::FunctionContext &ctx) {
-	(void)ctx;
+	Creature *target = ObjectContainer::toCreature(getParamObject(ctx, 0));
+	Creature *source = ObjectContainer::toCreature(getParamObject(ctx, 1));
+	if (!target || !source)
+		return;
+	target->setAppearanceType(source->getAppearanceType());
 }
 
 void Functions::getIsPlaceableObjectActionPossible(Aurora::NWScript::FunctionContext &ctx) {
@@ -592,7 +620,13 @@ void Functions::createItemOnFloor(Aurora::NWScript::FunctionContext &ctx) {
 }
 
 void Functions::setAvailableNPCId(Aurora::NWScript::FunctionContext &ctx) {
-	_game->getModule().setGlobalNumber("__available_npc_id", ctx.getParams()[0].getInt());
+	const int npc = ctx.getParams()[0].getInt();
+	_game->getModule().setGlobalNumber("__available_npc_id", npc);
+	if (ctx.getParams().size() > 1) {
+		Creature *creature = ObjectContainer::toCreature(ctx.getParams()[1].getObject());
+		if (creature)
+			_game->getModule().addAvailableNPCByObject(npc, creature);
+	}
 }
 
 void Functions::yavinHackCloseDoor(Aurora::NWScript::FunctionContext &ctx) {
