@@ -112,7 +112,18 @@ ItemActionResult applyWorkbenchUpgrade(Module &module, Creature &inventoryOwner,
 		return result;
 	}
 
-	if (!inventoryOwner.getInventory().hasItem(itemTag)) {
+	bool ownsTarget = inventoryOwner.getInventory().hasItem(itemTag);
+	if (!ownsTarget) {
+		for (int i = static_cast<int>(kInventorySlotHead); i < static_cast<int>(kInventorySlotMAX); ++i) {
+			const InventorySlot eqSlot = static_cast<InventorySlot>(i);
+			if (inventoryOwner.getCreatureInfo().isInventorySlotEquipped(eqSlot) &&
+			    inventoryOwner.getCreatureInfo().getEquippedItem(eqSlot).equalsIgnoreCase(itemTag)) {
+				ownsTarget = true;
+				break;
+			}
+		}
+	}
+	if (!ownsTarget) {
 		result.message = "Selected item is no longer in inventory.";
 		return result;
 	}

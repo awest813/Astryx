@@ -82,6 +82,28 @@ void WorkbenchMenu::fillItemList() {
 	if (!pc)
 		return;
 
+	static const KotORBase::InventorySlot kEquippedUpgradeSlots[] = {
+		KotORBase::kInventorySlotRightWeapon,
+		KotORBase::kInventorySlotLeftWeapon,
+		KotORBase::kInventorySlotBody
+	};
+	for (KotORBase::InventorySlot slot : kEquippedUpgradeSlots) {
+		if (!pc->getCreatureInfo().isInventorySlotEquipped(slot))
+			continue;
+		const Common::UString tag = pc->getCreatureInfo().getEquippedItem(slot);
+		if (tag.empty())
+			continue;
+		try {
+			const KotORBase::Item item(tag);
+			if (!KotORBase::isUpgradeableItem(item))
+				continue;
+			_itemTags.push_back(tag);
+			lb->addItem(item.getName() + " (Equipped)");
+		} catch (Common::Exception &e) {
+			warning("WorkbenchMenu::fillItemList: %s", e.what());
+		}
+	}
+
 	const auto &items = pc->getInventory().getItems();
 	for (const auto &entry : items) {
 		if (entry.second.count <= 0)

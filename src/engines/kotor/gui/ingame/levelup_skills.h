@@ -40,7 +40,7 @@ namespace KotOR {
  */
 class LevelUpSkillsMenu : public KotORBase::GUI {
 public:
-	LevelUpSkillsMenu(KotORBase::CreatureInfo &info, Console *console = nullptr);
+	LevelUpSkillsMenu(KotORBase::CreatureInfo &info, ::Engines::Console *console = nullptr);
 	~LevelUpSkillsMenu();
 
 	void callbackActive(Widget &widget) override;

@@ -58,7 +58,7 @@ static const char *kLegacyPowerButtonTags[] = {
 };
 
 /** Rows of the power list box. */
-static const uint32_t kPowerListRows = 8;
+static const uint32_t kPowerListRows = 4;
 
 LevelUpForcePowersMenu::LevelUpForcePowersMenu(KotORBase::CreatureInfo &info, Console *console) :
 		KotORBase::GUI(console),
@@ -131,7 +131,8 @@ void LevelUpForcePowersMenu::togglePower(uint32_t power) {
 
 void LevelUpForcePowersMenu::updateLabels() {
 	const int remaining = MAX<int>(_picks - static_cast<int>(_selectedPowers.size()), 0);
-	setWidgetText("REMAINING_SELECTIONS_LBL", Common::composeString(remaining));
+	const Common::UString remText = Common::composeString(remaining);
+	setWidgetText("REMAINING_SELECTIONS_LBL", remText);
 
 	fillPowerList();
 

@@ -57,7 +57,6 @@ void GUI::populateCharacterSheet(Creature &creature) {
 
 	setWidgetText("LBL_NAME", creature.getName());
 	setWidgetText("LBL_LEVEL_VAL", levelText);
-	setWidgetText("LBL_LEVEL", levelText);
 
 	const int numClasses = info.getNumClasses();
 	for (int i = 0; i < 2; ++i) {
@@ -71,26 +70,44 @@ void GUI::populateCharacterSheet(Creature &creature) {
 		}
 	}
 
-	if (numClasses == 1)
-		setWidgetText("LBL_CLASS", getClassDisplayName(info.getClassByPosition(0)));
-	else if (numClasses == 0)
-		setWidgetText("LBL_CLASS", "");
-
 	const Common::UString vitality = Common::composeString(creature.getCurrentHitPoints())
 	                               + "/" + Common::composeString(creature.getMaxHitPoints());
-	setStatPair("LBL_VIT_VAL", "VIT_VAL_LBL", vitality);
-	setStatPair("LBL_DEF_VAL", "DEF_VAL_LBL", Common::composeString(creature.getAC()));
+	static const char *const kVitLabels[] = { "LBL_VITALITY_STAT", "LBL_VIT_VAL", "VIT_VAL_LBL" };
+	setStatPairMany(kVitLabels, 3, vitality);
 
-	const int fort = 10 + creature.getSavingThrowBonus(kSavingThrowFortitude);
-	const int refl = 10 + creature.getSavingThrowBonus(kSavingThrowReflex);
-	const int will = 10 + creature.getSavingThrowBonus(kSavingThrowWill);
+	static const char *const kDefLabels[] = { "LBL_DEFENSE_STAT", "LBL_DEF_VAL", "DEF_VAL_LBL" };
+	setStatPairMany(kDefLabels, 3, Common::composeString(creature.getAC()));
 
-	setStatPair("LBL_FORT_VAL", "FORT_VAL_LBL", Common::composeString(fort));
-	setStatPair("LBL_REFL_VAL", "REFL_VAL_LBL", Common::composeString(refl));
-	setStatPair("LBL_WILL_VAL", "WILL_VAL_LBL", Common::composeString(will));
+	const int fort = creature.getSavingThrowBonus(kSavingThrowFortitude);
+	const int refl = creature.getSavingThrowBonus(kSavingThrowReflex);
+	const int will = creature.getSavingThrowBonus(kSavingThrowWill);
+
+	static const char *const kFortLabels[] = { "LBL_FORTITUDE_STAT", "LBL_FORT_VAL", "FORT_VAL_LBL" };
+	static const char *const kReflLabels[] = { "LBL_REFLEX_STAT",    "LBL_REFL_VAL", "REFL_VAL_LBL" };
+	static const char *const kWillLabels[] = { "LBL_WILL_STAT",      "LBL_WILL_VAL", "WILL_VAL_LBL" };
+	setStatPairMany(kFortLabels, 3, Common::composeString(fort));
+	setStatPairMany(kReflLabels, 3, Common::composeString(refl));
+	setStatPairMany(kWillLabels, 3, Common::composeString(will));
+
+	static const struct {
+		Ability ability;
+		const char *valTag;
+		const char *modTag;
+	} kCharAbilityTags[] = {
+		{ kAbilityStrength,     "LBL_STR", "LBL_STR_MOD" },
+		{ kAbilityDexterity,    "LBL_DEX", "LBL_DEX_MOD" },
+		{ kAbilityConstitution, "LBL_CON", "LBL_CON_MOD" },
+		{ kAbilityIntelligence, "LBL_INT", "LBL_INT_MOD" },
+		{ kAbilityWisdom,       "LBL_WIS", "LBL_WIS_MOD" },
+		{ kAbilityCharisma,     "LBL_CHA", "LBL_CHA_MOD" },
+	};
+	for (size_t i = 0; i < ARRAYSIZE(kCharAbilityTags); ++i) {
+		setWidgetText(kCharAbilityTags[i].valTag, Common::composeString(info.getAbilityScore(kCharAbilityTags[i].ability)));
+		setWidgetText(kCharAbilityTags[i].modTag, formatAbilityModifier(info.getAbilityModifier(kCharAbilityTags[i].ability)));
+	}
 
 	const Common::UString xp = Common::composeString(creature.getCurrentXP());
-	static const char *const kXPLabels[] = { "LBL_XP_VAL", "XP_VAL_LBL", "LBL_XP", "LBL_EXPERIENCE_STAT" };
+	static const char *const kXPLabels[] = { "LBL_EXPERIENCE_STAT", "LBL_XP_VAL", "XP_VAL_LBL", "LBL_XP" };
 	setStatPairMany(kXPLabels, 4, xp);
 
 	// XP for the next level (exptable.2da); blank at the level cap.
@@ -101,8 +118,10 @@ void GUI::populateCharacterSheet(Creature &creature) {
 	if (info.isJedi()) {
 		const Common::UString forcePoints = Common::composeString(creature.getForcePoints())
 		                                  + "/" + Common::composeString(creature.getMaxForcePoints());
-		static const char *const kForceLabels[] = { "LBL_FORCE_VAL", "FORCE_VAL_LBL", "FP_VAL_LBL", "LBL_FORCE" };
+		static const char *const kForceLabels[] = { "LBL_FORCE_STAT", "LBL_FORCE_VAL", "FORCE_VAL_LBL", "FP_VAL_LBL" };
 		setStatPairMany(kForceLabels, 4, forcePoints);
+	} else {
+		setWidgetText("LBL_FORCE_STAT", "0/0");
 	}
 
 	setWidgetText("LBL_BAB_VAL", Common::composeString(creature.getBAB()));

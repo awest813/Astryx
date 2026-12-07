@@ -57,8 +57,14 @@
 #include "src/engines/kotor/script/functions.h"
 #include "src/engines/kotor/gui/chargen/chargeninfo.h"
 #include "src/engines/kotor/gui/ingame/menu.h"
+#include "src/engines/kotor/gui/ingame/menu_abi.h"
 #include "src/engines/kotor/gui/ingame/galaxymap.h"
 #include "src/engines/kotor/gui/ingame/levelup.h"
+#include "src/engines/kotor/gui/ingame/levelup_abilities.h"
+#include "src/engines/kotor/gui/ingame/levelup_skills.h"
+#include "src/engines/kotor/gui/ingame/levelup_feats.h"
+#include "src/engines/kotor/gui/ingame/levelup_forcepowers.h"
+#include "src/engines/kotor/gui/ingame/workbench.h"
 #include "src/engines/kotor/gui/ingame/store.h"
 
 namespace Engines {
@@ -104,7 +110,105 @@ void Game::run() {
 			pumpFrames(10, tickModule);
 		};
 
+		const bool menusOnly   = std::getenv("ASTRYX_SCREENSHOT_MENUS") != nullptr;
 		const bool starMapOnly = std::getenv("ASTRYX_SCREENSHOT_STARMAPS") != nullptr;
+
+		if (menusOnly) {
+			_module->loadTexturePack();
+			std::unique_ptr<CharacterGenerationInfo> pcInfo(CharacterGenerationInfo::createRandomMaleSoldier());
+			_module->usePC(*pcInfo);
+			_module->load("ebo_m12aa");
+			if (_module->isLoaded()) {
+				_module->enter();
+				pumpFrames(20, true);
+				if (KotORBase::Creature *pc = _module->getPC()) {
+					pc->getCreatureInfo().incrementClassLevel(KotORBase::kClassSoldier);
+					pc->getCreatureInfo().incrementClassLevel(KotORBase::kClassSoldier);
+					KotORBase::applyJediClass(*pc, KotORBase::kClassJediGuardian);
+					pc->getCreatureInfo().setSkillRank(KotORBase::kSkillComputerUse, 3);
+					pc->getCreatureInfo().setSkillRank(KotORBase::kSkillDemolitions, 2);
+					pc->getCreatureInfo().setSkillRank(KotORBase::kSkillAwareness, 4);
+					pc->getCreatureInfo().setSkillRank(KotORBase::kSkillPersuade, 5);
+					pc->getCreatureInfo().setSkillRank(KotORBase::kSkillRepair, 2);
+					pc->getCreatureInfo().setSkillRank(KotORBase::kSkillTreatInjury, 4);
+					pc->getCreatureInfo().addForcePower(1);
+					pc->getCreatureInfo().addForcePower(2);
+					pc->setCurrentXP(10500);
+					pc->getInventory().addItem("g_w_lghtsbr01", 1);
+					pc->getInventory().addItem("g_w_sbrcrstl01", 1);
+					pc->getInventory().addItem("g_w_sbrcrstl14", 1);
+					pc->getInventory().addItem("g_i_medeqpmnt01", 5);
+					pc->getInventory().addItem("g_w_fraggren01", 3);
+					pc->getInventory().setGold(1250);
+					pc->equipItem("g_w_lghtsbr01", KotORBase::kInventorySlotRightWeapon);
+					_module->addDialogMessage("Master Zhar: The Force is strong with you, Padawan.");
+					_module->addDialogMessage("Bastila: We must find the Star Map in the ancient ruins.");
+
+					{
+						Menu menu(*_module, _console);
+						menu.show();
+						menu.showMenu("BTN_CHAR");
+						snap("menu_01_character.bmp", false);
+						menu.showMenu("BTN_ABI");
+						snap("menu_02_abilities_skills.bmp", false);
+						menu.showMenu("BTN_MSG");
+						snap("menu_03_messages.bmp", false);
+						menu.showMenu("BTN_JOU");
+						snap("menu_04_journal.bmp", false);
+						menu.showMenu("BTN_OPT");
+						snap("menu_05_options.bmp", false);
+						menu.hide();
+					}
+					{
+						MenuAbilities abi(*_module, _console);
+						abi.show();
+						abi.setTab(MenuAbilities::kTabFeats);
+						snap("menu_06_abilities_feats.bmp", false);
+						abi.setTab(MenuAbilities::kTabPowers);
+						snap("menu_07_abilities_powers.bmp", false);
+						abi.hide();
+					}
+					{
+						LevelUpGUI lvl(*_module, *pc, _console);
+						lvl.show();
+						snap("menu_08_levelup_main.bmp", false);
+						lvl.hide();
+					}
+					{
+						KotORBase::CreatureInfo copy = pc->getCreatureInfo();
+						LevelUpSkillsMenu sk(copy);
+						sk.show();
+						snap("menu_09_levelup_skills.bmp", false);
+						sk.hide();
+					}
+					{
+						KotORBase::CreatureInfo copy = pc->getCreatureInfo();
+						LevelUpFeatsMenu ft(copy);
+						ft.show();
+						snap("menu_10_levelup_feats.bmp", false);
+						ft.hide();
+					}
+					{
+						KotORBase::CreatureInfo copy = pc->getCreatureInfo();
+						LevelUpForcePowersMenu fp(copy);
+						fp.show();
+						snap("menu_11_levelup_powers.bmp", false);
+						fp.hide();
+					}
+					{
+						WorkbenchMenu wb(*_module, _console);
+						wb.show();
+						snap("menu_12_workbench.bmp", false);
+						wb.hide();
+					}
+				}
+				_module->leave();
+				_module->clear();
+			}
+			EventMan.requestQuit();
+			_module.reset();
+			return;
+		}
 
 		// 1. Main menu
 		if (!starMapOnly) {

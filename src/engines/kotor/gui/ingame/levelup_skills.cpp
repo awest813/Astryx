@@ -68,6 +68,7 @@ void LevelUpSkillsMenu::updateLabels() {
 	for (size_t i = 0; i < KotORBase::kSkillWidgetTagCount; ++i) {
 		const Common::UString rank = Common::composeString(_ranks[KotORBase::kSkillWidgetTags[i].skill]);
 		setWidgetText(KotORBase::kSkillWidgetTags[i].pointTag, rank);
+		setWidgetText(KotORBase::kSkillWidgetTags[i].altPointTag, rank);
 		setWidgetText(KotORBase::kSkillWidgetTags[i].legacyPointTag, rank);
 	}
 
@@ -79,29 +80,58 @@ void LevelUpSkillsMenu::updateLabels() {
 void LevelUpSkillsMenu::callbackActive(Widget &widget) {
 	const Common::UString &tag = widget.getTag();
 	const KotORBase::Class pcClass = _info.getLatestClass();
+	int nextLevel = 1;
+	for (int i = 0; i < _info.getNumClasses(); ++i)
+		nextLevel += _info.getLevelByPosition(i);
 
 	for (size_t i = 0; i < KotORBase::kSkillWidgetTagCount; ++i) {
 		const KotORBase::Skill skill = KotORBase::kSkillWidgetTags[i].skill;
-		if (tag == KotORBase::kSkillWidgetTags[i].plusTag || tag == KotORBase::kSkillWidgetTags[i].legacyPlusTag) {
-			const int cost = KotORBase::isClassSkill(pcClass, skill) ? 1 : 2;
+		const bool classSkill = KotORBase::isClassSkill(pcClass, skill);
+		const int cost = classSkill ? 1 : 2;
+		const uint32_t maxRank = static_cast<uint32_t>(classSkill ? (nextLevel + 3) : ((nextLevel + 3) / 2));
 
-			if (_remainingPoints >= cost) {
+		if (tag == KotORBase::kSkillWidgetTags[i].plusTag || tag == KotORBase::kSkillWidgetTags[i].legacyPlusTag) {
+			if (_remainingPoints >= cost && _ranks[skill] < maxRank) {
 				_ranks[skill]++;
 				_remainingPoints -= cost;
+				setWidgetText("COST_POINTS_LBL", Common::composeString(cost));
 				updateLabels();
 			}
 			return;
 		}
 		if (tag == KotORBase::kSkillWidgetTags[i].minusTag || tag == KotORBase::kSkillWidgetTags[i].legacyMinusTag) {
 			if (_ranks[skill] > _originalRanks[skill]) {
-				const int cost = KotORBase::isClassSkill(pcClass, skill) ? 1 : 2;
-
 				_ranks[skill]--;
 				_remainingPoints += cost;
+				setWidgetText("COST_POINTS_LBL", Common::composeString(cost));
 				updateLabels();
 			}
 			return;
 		}
+	}
+
+	if (tag == "BTN_RECOMMENDED") {
+		bool progress = true;
+		while (_remainingPoints > 0 && progress) {
+			progress = false;
+			for (int pass = 0; pass < 2 && _remainingPoints > 0; ++pass) {
+				for (int s = 0; s < KotORBase::kSkillMAX && _remainingPoints > 0; ++s) {
+					const KotORBase::Skill skill = static_cast<KotORBase::Skill>(s);
+					const bool classSkill = KotORBase::isClassSkill(pcClass, skill);
+					if ((pass == 0) != classSkill)
+						continue;
+					const int cost = classSkill ? 1 : 2;
+					const uint32_t maxRank = static_cast<uint32_t>(classSkill ? (nextLevel + 3) : ((nextLevel + 3) / 2));
+					if (_remainingPoints >= cost && _ranks[skill] < maxRank) {
+						_ranks[skill]++;
+						_remainingPoints -= cost;
+						progress = true;
+					}
+				}
+			}
+		}
+		updateLabels();
+		return;
 	}
 
 	if (tag == "BTN_BACK") {
@@ -110,13 +140,11 @@ void LevelUpSkillsMenu::callbackActive(Widget &widget) {
 	}
 
 	if (tag == "BTN_ACCEPT") {
-		if (_remainingPoints == 0) {
-			for (int i = 0; i < KotORBase::kSkillMAX; ++i)
-				_info.setSkillRank(static_cast<KotORBase::Skill>(i), _ranks[i]);
+		for (int i = 0; i < KotORBase::kSkillMAX; ++i)
+			_info.setSkillRank(static_cast<KotORBase::Skill>(i), _ranks[i]);
 
-			_accepted = true;
-			_returnCode = 1;
-		}
+		_accepted = true;
+		_returnCode = 1;
 		return;
 	}
 }

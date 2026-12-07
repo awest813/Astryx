@@ -37,12 +37,25 @@ namespace KotOR {
 
 class MenuAbilities : public KotORBase::MenuBase {
 public:
+	enum Tab {
+		kTabSkills = 0,
+		kTabFeats  = 1,
+		kTabPowers = 2
+	};
+
 	MenuAbilities(KotORBase::Module &module, ::Engines::Console *console = 0);
 
 	void update();
+	void setTab(Tab tab);
 
 protected:
 	void callbackActive(Widget &widget);
+
+private:
+	Tab _tab { kTabSkills };
+
+	void fillAbilityList();
+	void updateSelectedDetails();
 };
 
 } // End of namespace KotOR

@@ -752,23 +752,18 @@ static int abilityModifier(int score) {
 }
 
 Common::UString getClassDisplayName(Class charClass) {
-	uint32_t strRef = 0;
-
-	switch (charClass) {
-	case kClassSoldier:       strRef = 134; break;
-	case kClassScout:         strRef = 133; break;
-	case kClassScoundrel:     strRef = 135; break;
-	case kClassJediGuardian:  strRef = 89;  break;
-	case kClassJediConsular:  strRef = 90;  break;
-	case kClassJediSentinel:  strRef = 91;  break;
-	default:
-		break;
-	}
-
-	if (strRef) {
-		const Common::UString &localized = TalkMan.getString(strRef);
-		if (!localized.empty())
-			return localized;
+	try {
+		const Aurora::TwoDAFile &classes = TwoDAReg.get2DA("classes");
+		const size_t rowIdx = static_cast<size_t>(charClass);
+		if (rowIdx < classes.getRowCount()) {
+			const int strRef = classes.getRow(rowIdx).getInt("name");
+			if (strRef > 0) {
+				const Common::UString &localized = TalkMan.getString(static_cast<uint32_t>(strRef));
+				if (!localized.empty())
+					return localized;
+			}
+		}
+	} catch (...) {
 	}
 
 	switch (charClass) {

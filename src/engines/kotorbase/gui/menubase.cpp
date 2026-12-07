@@ -61,12 +61,16 @@ void MenuBase::callbackActive(Widget &widget) {
 }
 
 void MenuBase::updatePartyLeader(const Common::UString &widgetTag) {
-	const Common::UString &portrait = _module->getPartyLeader()->getPortrait();
-	getLabel(widgetTag)->setFill(portrait);
+	KotORBase::Creature *leader = _module->getPartyLeader();
+	Odyssey::WidgetLabel *label = getLabel(widgetTag);
+	if (leader && label)
+		label->setFill(leader->getPortrait());
 }
 
 void MenuBase::updatePartyMember(int index) {
 	Odyssey::WidgetButton *btnChange = getButton("BTN_CHANGE" + Common::composeString(index));
+	if (!btnChange)
+		return;
 	KotORBase::Creature *partyMember = _module->getPartyMemberByIndex(index);
 	if (partyMember) {
 		Common::UString texture = partyMember->getPortrait();

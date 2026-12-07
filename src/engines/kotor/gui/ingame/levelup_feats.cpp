@@ -57,7 +57,7 @@ static const FeatButtonMap kFeatButtons[] = {
 };
 
 /** Rows of the feat list box. */
-static const uint32_t kFeatListRows = 8;
+static const uint32_t kFeatListRows = 4;
 
 LevelUpFeatsMenu::LevelUpFeatsMenu(KotORBase::CreatureInfo &info, Console *console) :
 		KotORBase::GUI(console),
@@ -105,8 +105,9 @@ void LevelUpFeatsMenu::fillFeatList() {
 
 void LevelUpFeatsMenu::updateLabels() {
 	const int remaining = MAX<int>(_picks - static_cast<int>(_selectedFeats.size()), 0);
-	setWidgetText("REMAINING_SELECTIONS_LBL", Common::composeString(remaining));
-	setWidgetText("STD_REMAINING_SELECTIONS_LBL", Common::composeString(remaining));
+	const Common::UString remText = Common::composeString(remaining);
+	setWidgetText("REMAINING_SELECTIONS_LBL", remText);
+	setWidgetText("STD_REMAINING_SELECTIONS_LBL", remText);
 
 	fillFeatList();
 
