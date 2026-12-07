@@ -25,6 +25,8 @@
 #ifndef GRAPHICS_IMAGES_SCREENSHOT_H
 #define GRAPHICS_IMAGES_SCREENSHOT_H
 
+#include "src/common/ustring.h"
+
 namespace Graphics {
 
 /** Saves a screenshot to a file.
@@ -32,6 +34,12 @@ namespace Graphics {
  *  Warning: Unsafe outside the main thread.
  */
 bool takeScreenshot();
+
+/** Saves a screenshot to the exact @p filename path.
+ *
+ *  Warning: Unsafe outside the main thread.
+ */
+bool takeScreenshot(const Common::UString &filename);
 
 } // End of namespace Graphics
 

@@ -787,7 +787,8 @@ void HUD::updateTargetInformation(KotORBase::Object *object, float x, float y) {
 		updateTargetButtons(x, y);
 		showTargetButtons();
 	} else {
-		hideTargetButtons();
+		_floatingText.clear();
+	hideTargetButtons();
 	}
 
 	_targetDirty = false;
@@ -812,6 +813,7 @@ void HUD::hideTargetInformation() {
 		_targetHealth->hide();
 	}
 
+	_floatingText.clear();
 	hideTargetButtons();
 }
 

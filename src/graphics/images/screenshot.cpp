@@ -108,12 +108,11 @@ static bool writeBMP(const Common::UString &filename, const byte *data,
 	return true;
 }
 
-bool takeScreenshot() {
+bool takeScreenshot(const Common::UString &filename) {
 	Common::enforceMainThread();
 
-	Common::UString filename;
-	if (!constructFilename(filename))
-		return true;
+	if (filename.empty())
+		return false;
 
 	GLint m_viewport[4];
 
@@ -134,6 +133,16 @@ bool takeScreenshot() {
 
 	warning("Failed to take screenshot");
 	return false;
+}
+
+bool takeScreenshot() {
+	Common::enforceMainThread();
+
+	Common::UString filename;
+	if (!constructFilename(filename))
+		return true;
+
+	return takeScreenshot(filename);
 }
 
 } // End of namespace Graphics

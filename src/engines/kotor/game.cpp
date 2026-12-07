@@ -23,6 +23,7 @@
  */
 
 #include <cassert>
+#include <cstdlib>
 
 #include <algorithm>
 
@@ -54,6 +55,8 @@
 #include "src/engines/kotor/savedgame.h"
 
 #include "src/engines/kotor/script/functions.h"
+#include "src/engines/kotor/gui/chargen/chargeninfo.h"
+#include "src/engines/kotor/gui/ingame/menu.h"
 #include "src/engines/kotor/gui/ingame/levelup.h"
 #include "src/engines/kotor/gui/ingame/store.h"
 
@@ -79,6 +82,123 @@ KotORBase::Functions &Game::getFunctions() {
 
 void Game::run() {
 	_module = std::make_unique<Module>(*this, *_console);
+
+	if (const char *tourDir = std::getenv("ASTRYX_SCREENSHOT_TOUR")) {
+		const Common::UString outDir(tourDir);
+		auto pumpFrames = [&](int count, bool tickModule) {
+			for (int i = 0; i < count && !EventMan.quitRequested(); ++i) {
+				Events::Event ev;
+				while (EventMan.pollEvent(ev)) {
+					if (tickModule)
+						_module->addEvent(ev);
+				}
+				if (tickModule)
+					_module->processEventQueue();
+				EventMan.delay(25);
+			}
+		};
+		auto snap = [&](const char *name, bool tickModule) {
+			pumpFrames(8, tickModule);
+			GfxMan.takeScreenshotToFile(outDir + "/" + name);
+			pumpFrames(10, tickModule);
+		};
+
+		// 1. Main menu
+		{
+			MainMenu menu(*_gameVersion, *_module, _console);
+			menu.show();
+			snap("01_mainmenu.bmp", false);
+			menu.hide();
+		}
+
+		// 2. Endar Spire opening cutscene & gameplay
+		_module->loadTexturePack();
+		std::unique_ptr<CharacterGenerationInfo> pcInfo(CharacterGenerationInfo::createRandomMaleSoldier());
+		_module->usePC(*pcInfo);
+		_module->load("end_m01aa");
+		if (_module->isLoaded()) {
+			_module->enter();
+			pumpFrames(40, true);
+			// Advance into Trask's opening dialogue (after the initial black fade)
+			for (int step = 0; step < 3 && _module->isInConversation(); ++step) {
+				Events::Event keyEv;
+				keyEv.type = Events::kEventKeyDown;
+				keyEv.key.keysym.sym = SDLK_1;
+				keyEv.key.keysym.scancode = SDL_SCANCODE_1;
+				keyEv.key.keysym.mod = KMOD_NONE;
+				_module->addEvent(keyEv);
+				pumpFrames(15, true);
+			}
+			snap("02_endar_spire_opening.bmp", true);
+
+			// Finish Trask's opening dialog to reach live 3rd-person gameplay
+			for (int step = 0; step < 35 && _module->isInConversation(); ++step) {
+				Events::Event keyEv;
+				keyEv.type = Events::kEventKeyDown;
+				keyEv.key.keysym.sym = SDLK_1;
+				keyEv.key.keysym.scancode = SDL_SCANCODE_1;
+				keyEv.key.keysym.mod = KMOD_NONE;
+				_module->addEvent(keyEv);
+				pumpFrames(10, true);
+			}
+			pumpFrames(20, true);
+			snap("03_endar_spire_gameplay.bmp", true);
+
+			// 3. In-game Inventory, Equipment & Map screens (with starter gear)
+			if (KotORBase::Creature *pc = _module->getPC()) {
+				pc->getInventory().addItem("g_w_vbrdblswd01", 1);
+				pc->getInventory().addItem("g_i_medeqpmnt01", 3);
+				pc->getInventory().addItem("g_w_fraggren01", 2);
+				pc->getInventory().addItem("g_a_clothes01", 1);
+				pc->getInventory().setGold(250);
+				pc->equipItem("g_a_clothes01", KotORBase::kInventorySlotBody);
+				pc->equipItem("g_w_vbrdblswd01", KotORBase::kInventorySlotRightWeapon);
+			}
+			{
+				Menu menu(*_module, _console);
+				menu.show();
+				menu.showMenu("BTN_INV");
+				snap("04_endar_spire_inventory.bmp", false);
+				menu.showMenu("BTN_EQU");
+				snap("05_endar_spire_equipment.bmp", false);
+				menu.showMenu("BTN_MAP");
+				snap("06_endar_spire_map.bmp", false);
+				menu.hide();
+			}
+
+			// 4. Taris modules: Hideout (advance Carth intro), Upper City, Lower City, Undercity
+			_module->load("tar_m02af");
+			pumpFrames(45, true);
+			for (int step = 0; step < 5 && _module->isInConversation(); ++step) {
+				Events::Event keyEv;
+				keyEv.type = Events::kEventKeyDown;
+				keyEv.key.keysym.sym = SDLK_1;
+				keyEv.key.keysym.scancode = SDL_SCANCODE_1;
+				keyEv.key.keysym.mod = KMOD_NONE;
+				_module->addEvent(keyEv);
+				pumpFrames(12, true);
+			}
+			snap("07_taris_hideout.bmp", true);
+
+			const struct { const char *mod; const char *file; } kTarisShots[] = {
+				{ "tar_m02ab", "08_taris_upper_city.bmp" },
+				{ "tar_m03aa", "09_taris_lower_city.bmp" },
+				{ "tar_m04aa", "10_taris_undercity.bmp" }
+			};
+			for (const auto &shot : kTarisShots) {
+				_module->load(shot.mod);
+				pumpFrames(55, true);
+				snap(shot.file, true);
+			}
+
+			_module->leave();
+			_module->clear();
+		}
+
+		EventMan.requestQuit();
+		_module.reset();
+		return;
+	}
 
 	while (!EventMan.quitRequested()) {
 		mainMenu();

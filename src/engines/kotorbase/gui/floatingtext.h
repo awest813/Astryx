@@ -45,6 +45,7 @@ class FloatingTextManager {
 public:
 	void show(Object *object, const Common::UString &text, float duration = 6.0f);
 	void update(float dt);
+	void clear();
 
 private:
 	struct Entry {

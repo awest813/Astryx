@@ -112,6 +112,8 @@ public:
 
 	/** Take a screenshot. */
 	void takeScreenshot();
+	/** Take a screenshot to a specific file path on the next rendered frame. */
+	void takeScreenshotToFile(const Common::UString &filename);
 
 	/** Map the given world coordinates onto screen coordinates. */
 	bool project(float x, float y, float z, float &sX, float &sY, float &sZ);
@@ -239,6 +241,7 @@ private:
 	Cursor     *_cursor;       ///< The current cursor.
 
 	bool _takeScreenshot; ///< Should screenshot be taken?
+	Common::UString _screenshotFile; ///< Optional explicit screenshot output path.
 
 	uint32_t _renderableID;             ///< The last ID given to a renderable.
 	std::recursive_mutex _renderableIDMutex; ///< The mutex to govern renderable ID creation.

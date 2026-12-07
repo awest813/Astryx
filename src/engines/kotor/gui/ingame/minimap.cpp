@@ -79,10 +79,9 @@ void Minimap::buildFogTiles() {
 void Minimap::setMapExplored(const std::vector<bool> &explored) {
 	for (size_t i = 0; i < _fogTiles.size(); ++i) {
 		const bool fogged = i >= explored.size() || !explored[i];
-		if (fogged)
-			_fogTiles[i]->show();
-		else
-			_fogTiles[i]->hide();
+		// Fog tiles belong to this SubSceneQuad (added via add()); never call
+		// show(), which would also register them in the global GUIFront queue.
+		_fogTiles[i]->setColor(0.0f, 0.0f, 0.0f, fogged ? 0.85f : 0.0f);
 	}
 }
 

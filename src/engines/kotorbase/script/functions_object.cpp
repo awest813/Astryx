@@ -283,6 +283,10 @@ void Functions::createItemOnObject(Aurora::NWScript::FunctionContext &ctx) {
 	Placeable *placeable = ObjectContainer::toPlaceable(object);
 	if (placeable) {
 		placeable->getInventory().addItem(itemTag, count);
+		if (Item *item = placeable->addScriptItem(itemTag)) {
+			item->setStackSize(count);
+			ctx.getReturn() = item;
+		}
 		return;
 	}
 

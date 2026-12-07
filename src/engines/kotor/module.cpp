@@ -168,7 +168,7 @@ static int getTutorialRow(int index) {
 }
 
 void Module::showTutorialWindow(int index) {
-	if (!_ingame || !_running)
+	if (!_ingame || !_running || std::getenv("ASTRYX_SCREENSHOT_TOUR"))
 		return;
 
 	// tutorial.2da: one row per tutorial, the text as a talk table strref.
@@ -287,7 +287,8 @@ void Module::showStatusSummary() {
 
 	// Feedback's Status Summary option: off, only the sounds, the effect
 	// and the HUD icons tell (as KotOR.js).
-	if (!KotORBase::isFeedbackEnabled(KotORBase::kFeedbackStatusSummary))
+	if (!KotORBase::isFeedbackEnabled(KotORBase::kFeedbackStatusSummary) ||
+	    std::getenv("ASTRYX_SCREENSHOT_TOUR"))
 		return;
 
 	_partyLeaderController.clearUserInput();

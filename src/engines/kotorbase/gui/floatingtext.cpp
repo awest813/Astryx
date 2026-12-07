@@ -64,6 +64,14 @@ void FloatingTextManager::show(Object *object, const Common::UString &text, floa
 	_entries.push_back(std::move(entry));
 }
 
+void FloatingTextManager::clear() {
+	for (auto &entry : _entries) {
+		if (entry.label)
+			entry.label->hide();
+	}
+	_entries.clear();
+}
+
 void FloatingTextManager::update(float dt) {
 	for (auto it = _entries.begin(); it != _entries.end();) {
 		Object *object = ObjectContainer::toObject(*it->object);

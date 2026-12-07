@@ -474,8 +474,14 @@ void Functions::getLastAttacker(Aurora::NWScript::FunctionContext &ctx) {
 
 void Functions::actionSpeakString(Aurora::NWScript::FunctionContext &ctx) {
 	const Common::UString &str = ctx.getParams()[0].getString();
+	const int talkVolume = (ctx.getParams().size() > 1) ? ctx.getParams()[1].getInt() : 0;
 	Object *caller = ObjectContainer::toObject(ctx.getCaller());
 	if (!caller || str.empty())
+		return;
+
+	// TALKVOLUME_SILENT_TALK (3) and TALKVOLUME_SILENT_SHOUT (4) are internal
+	// AI broadcasts (e.g. "GEN_I_WAS_ATTACKED") and must never appear on screen.
+	if (talkVolume >= 3)
 		return;
 
 	_game->getModule().showFloatingText(caller, str);

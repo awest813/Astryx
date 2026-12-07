@@ -886,6 +886,16 @@ void GraphicsManager::setCursor(Cursor *cursor) {
 void GraphicsManager::takeScreenshot() {
 	lockFrame();
 
+	_screenshotFile.clear();
+	_takeScreenshot = true;
+
+	unlockFrame();
+}
+
+void GraphicsManager::takeScreenshotToFile(const Common::UString &filename) {
+	lockFrame();
+
+	_screenshotFile = filename;
 	_takeScreenshot = true;
 
 	unlockFrame();
@@ -1314,7 +1324,12 @@ void GraphicsManager::endScene() {
 	WindowMan.endScene();
 
 	if (_takeScreenshot) {
-		Graphics::takeScreenshot();
+		if (!_screenshotFile.empty()) {
+			Graphics::takeScreenshot(_screenshotFile);
+			_screenshotFile.clear();
+		} else {
+			Graphics::takeScreenshot();
+		}
 		_takeScreenshot = false;
 	}
 
