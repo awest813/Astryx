@@ -111,12 +111,43 @@ void Game::run() {
 			pumpFrames(10, tickModule);
 		};
 
+		const bool tarisKorrOnly = std::getenv("ASTRYX_SCREENSHOT_TARIS_KORR") != nullptr;
 		const bool hrakertOnly   = std::getenv("ASTRYX_SCREENSHOT_HRAKERT") != nullptr;
 		const bool act2Only      = std::getenv("ASTRYX_SCREENSHOT_ACT2") != nullptr;
 		const bool act1Only      = std::getenv("ASTRYX_SCREENSHOT_ACT1") != nullptr;
 		const bool dantooineOnly = std::getenv("ASTRYX_SCREENSHOT_DANTOOINE") != nullptr;
 		const bool menusOnly     = std::getenv("ASTRYX_SCREENSHOT_MENUS") != nullptr;
 		const bool starMapOnly   = std::getenv("ASTRYX_SCREENSHOT_STARMAPS") != nullptr;
+
+		if (tarisKorrOnly) {
+			_module->loadTexturePack();
+			std::unique_ptr<CharacterGenerationInfo> pcInfo(CharacterGenerationInfo::createRandomMaleSoldier());
+			_module->usePC(*pcInfo);
+			const struct { const char *mod; const char *file; } kShots[] = {
+				{ "tar_m02ae",  "tk_01_taris_cantina.bmp" },
+				{ "tar_m09aa",  "tk_02_taris_sith_base.bmp" },
+				{ "tar_m10aa",  "tk_03_taris_vulkar_base.bmp" },
+				{ "korr_m33aa", "tk_04_korriban_dreshdae.bmp" },
+				{ "korr_m35aa", "tk_05_korriban_academy.bmp" },
+				{ "korr_m37aa", "tk_06_korriban_ajunta_pall.bmp" },
+				{ "korr_m39aa", "tk_07_korriban_naga_sadow.bmp" }
+			};
+			_module->load(kShots[0].mod);
+			if (_module->isLoaded()) {
+				_module->enter();
+				for (size_t i = 0; i < ARRAYSIZE(kShots); ++i) {
+					if (i > 0)
+						_module->load(kShots[i].mod);
+					pumpFrames(40, true);
+					snap(kShots[i].file, true);
+				}
+				_module->leave();
+				_module->clear();
+			}
+			EventMan.requestQuit();
+			_module.reset();
+			return;
+		}
 
 		if (hrakertOnly) {
 			_module->loadTexturePack();

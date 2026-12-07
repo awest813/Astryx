@@ -66,6 +66,11 @@ public:
 
 	int getACBonus() const;
 	int getBaseACBonus() const;
+	int getMaxDexBonus() const;
+	int getCritThreat() const;
+	int getCritMultiplier() const;
+	bool isKeen() const;
+	int getMassiveCriticals() const;
 	int getEnhancementBonus() const;
 	int getDamageBonus() const;
 	int getAttackBonus() const;
@@ -87,6 +92,16 @@ public:
 
 	/** Bonus the item's Ability Bonus properties give to @p ability. */
 	int getAbilityBonus(Ability ability) const;
+	/** Bonus the item's Skill Bonus properties give to @p skill. */
+	int getSkillBonus(Skill skill) const;
+	/** Bonus the item's Saving Throw Bonus properties give to @p type. */
+	int getSavingThrowBonus(SavingThrow type) const;
+	/** Whether the item grants @p feat via Bonus Feat (itempropdef row 9). */
+	bool hasBonusFeat(uint32_t feat) const;
+	/** Whether the item grants @p immunityType via ImmunityMisc (itempropdef row 24). */
+	bool hasImmunity(int immunityType) const;
+	/** HP per round granted by Regeneration properties (itempropdef row 35). */
+	int getRegeneration() const;
 	/** The spells.2da rows the item's CastSpell properties cast. */
 	std::vector<int> getCastSpells() const;
 	/** The spells the consumable item template @p resRef (medpac, stim, grenade...) casts
@@ -151,6 +166,9 @@ private:
 	int _bodyVariation;
 	int _textureVariation;
 	int _acBonus;
+	int _maxDexBonus { -1 };    ///< baseitems.2da dexbonus (-1 = unlimited).
+	int _critThreat { 1 };      ///< baseitems.2da critthreat (1 = 20, 2 = 19-20, ...).
+	int _critMultiplier { 2 };  ///< baseitems.2da crithitmult (default 2).
 	int _stackSize; ///< Stack count (grenades, medpacs, etc. — default 1).
 	bool _droppable { false }; ///< UTI "Dropable": left as loot by a dead carrier.
 	bool _nonEquippable { false }; ///< SetItemNonEquippable runtime lock.

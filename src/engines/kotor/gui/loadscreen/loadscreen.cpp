@@ -22,7 +22,11 @@
  *  The loading screen gui
  */
 
+#include "src/common/random.h"
+
 #include "src/aurora/2dareg.h"
+#include "src/aurora/2dafile.h"
+#include "src/aurora/resman.h"
 #include "src/aurora/talkman.h"
 
 #include "src/engines/odyssey/panel.h"
@@ -40,10 +44,25 @@ LoadScreen::LoadScreen(const Common::UString &loadScreenName, Console *console) 
 
 	load("loadscreen");
 
-	getPanel("TGuiPanel")->setFill("load_" + loadScreenName);
+	const Common::UString fillName = "load_" + loadScreenName;
+	if (ResMan.hasResource(fillName, Aurora::kResourceImage))
+		getPanel("TGuiPanel")->setFill(fillName);
+	else
+		getPanel("TGuiPanel")->setFill("load_default");
 
-	// TODO: Add loading hints according to loadscreenhints.2da
-	getLabel("LBL_HINT")->setText("");
+	Common::UString hintText;
+	try {
+		const Aurora::TwoDAFile &hints = TwoDAReg.get2DA("loadscreenhints");
+		if (hints.getRowCount() > 0) {
+			const size_t row = static_cast<size_t>(RNG.getNext(0, static_cast<int>(hints.getRowCount())));
+			const int strRef = hints.getRow(row).getInt("gameplayhint");
+			if (strRef >= 0)
+				hintText = TalkMan.getString(static_cast<uint32_t>(strRef));
+		}
+	} catch (...) {
+	}
+	if (Odyssey::WidgetLabel *hintLabel = getLabel("LBL_HINT"))
+		hintLabel->setText(hintText);
 
 	addBackground(KotORBase::kBackgroundTypeLoad);
 

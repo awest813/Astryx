@@ -169,6 +169,12 @@ public:
 	int getAbilityModifier(Ability ability) const;
 	/** Ability score bonus of the equipped items' Ability Bonus properties. */
 	int getEquipmentAbilityBonus(Ability ability) const;
+	/** Skill rank bonus of the equipped items' Skill Bonus properties. */
+	int getEquipmentSkillBonus(Skill skill) const;
+	/** Saving throw bonus of the equipped items' Save Bonus properties. */
+	int getEquipmentSaveBonus(SavingThrow type) const;
+	/** Total HP/round regeneration from equipped items. */
+	int getEquipmentRegeneration() const;
 	/** Get the current Force Points. */
 	int getForcePoints() const;
 	/** Get the maximum Force Points. */
@@ -832,6 +838,7 @@ private:
 	bool _isResting { false };
 	bool _stealthMode { false };
 	int _disguiseEffectAppearance { -1 }; ///< Active EffectDisguise appearance.2da row, or -1.
+	float _regenTimer { 0.0f };           ///< Accumulator for 6s equipment regeneration ticks.
 	uint32_t _attemptedMovementTargetId { 0 }; ///< Last object targeted by ActionMoveToObject/Follow.
 };
 

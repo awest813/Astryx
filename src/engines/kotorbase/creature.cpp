@@ -233,12 +233,14 @@ int Creature::getSavingThrowBonus(SavingThrow type) const {
 		bonus += _savingThrowModifiers[type + 1];
 
 	// Conditioning (+1 / +2 / +3 to all saving throws).
-	if (_info.hasFeat(kFeatMasterConditioning))
+	if (hasFeat(kFeatMasterConditioning))
 		bonus += 3;
-	else if (_info.hasFeat(kFeatImprovedConditioning))
+	else if (hasFeat(kFeatImprovedConditioning))
 		bonus += 2;
-	else if (_info.hasFeat(kFeatConditioning))
+	else if (hasFeat(kFeatConditioning))
 		bonus += 1;
+
+	bonus += getEquipmentSaveBonus(type);
 
 	return bonus;
 }
@@ -327,6 +329,33 @@ int Creature::getEquipmentAbilityBonus(Ability ability) const {
 			bonus += equipped.second->getAbilityBonus(ability);
 
 	return bonus;
+}
+
+int Creature::getEquipmentSkillBonus(Skill skill) const {
+	int bonus = 0;
+	for (const auto &equipped : _equipment)
+		if (equipped.second)
+			bonus += equipped.second->getSkillBonus(skill);
+
+	return bonus;
+}
+
+int Creature::getEquipmentSaveBonus(SavingThrow type) const {
+	int bonus = 0;
+	for (const auto &equipped : _equipment)
+		if (equipped.second)
+			bonus += equipped.second->getSavingThrowBonus(type);
+
+	return bonus;
+}
+
+int Creature::getEquipmentRegeneration() const {
+	int total = 0;
+	for (const auto &equipped : _equipment)
+		if (equipped.second)
+			total += equipped.second->getRegeneration();
+
+	return total;
 }
 
 void Creature::setForcePoints(int fp) {
@@ -832,7 +861,13 @@ const CreatureInfo &Creature::getCreatureInfo() const {
 }
 
 bool Creature::hasFeat(uint32_t feat) const {
-	return _info.hasFeat(feat);
+	if (_info.hasFeat(feat))
+		return true;
+	for (const auto &equipped : _equipment) {
+		if (equipped.second && equipped.second->hasBonusFeat(feat))
+			return true;
+	}
+	return false;
 }
 
 float Creature::getCameraHeight() const {
@@ -1087,10 +1122,18 @@ int Creature::getBAB() const {
 }
 
 int Creature::getAC() const {
-	int ac = 10 + getAbilityModifier(kAbilityDexterity);
+	int dexMod = getAbilityModifier(kAbilityDexterity);
 	const Item *armor = getEquipedItem(kInventorySlotBody);
-	if (armor)
-		ac += armor->getACBonus();
+	if (armor && armor->getMaxDexBonus() >= 0)
+		dexMod = MIN(dexMod, armor->getMaxDexBonus());
+
+	int ac = 10 + dexMod;
+
+	// Sum AC bonuses across all equipped slots (body armor/robes, headgear, implants, belts, forearms).
+	for (const auto &equipped : _equipment) {
+		if (equipped.second)
+			ac += equipped.second->getACBonus();
+	}
 
 	// Dueling (+1 / +2 / +3 Defense when wielding a single one-handed weapon).
 	const Item *rightWeapon = getEquipedItem(kInventorySlotRightWeapon);
@@ -1098,28 +1141,28 @@ int Creature::getAC() const {
 	if (rightWeapon && !leftWeapon) {
 		const WeaponWield w = rightWeapon->getWeaponWield();
 		if (w != kWeaponWieldStaff && w != kWeaponWieldRifle && w != kWeaponWieldHeavy) {
-			if (_info.hasFeat(kFeatMasterDueling))
+			if (hasFeat(kFeatMasterDueling))
 				ac += 3;
-			else if (_info.hasFeat(kFeatImprovedDueling))
+			else if (hasFeat(kFeatImprovedDueling))
 				ac += 2;
-			else if (_info.hasFeat(kFeatDueling))
+			else if (hasFeat(kFeatDueling))
 				ac += 1;
 		}
 	}
 
 	// Jedi Sense (+2 / +4 / +6 Defense) and Scoundrel's Luck (+2 / +4 / +6 Defense).
-	if (_info.hasFeat(kFeatMasterSense))
+	if (hasFeat(kFeatMasterSense))
 		ac += 6;
-	else if (_info.hasFeat(kFeatKnightSense))
+	else if (hasFeat(kFeatKnightSense))
 		ac += 4;
-	else if (_info.hasFeat(kFeatJediSense))
+	else if (hasFeat(kFeatJediSense))
 		ac += 2;
 
-	if (_info.hasFeat(kFeatMasterScoundrelsLuck))
+	if (hasFeat(kFeatMasterScoundrelsLuck))
 		ac += 6;
-	else if (_info.hasFeat(kFeatImprovedScoundrelsLuck))
+	else if (hasFeat(kFeatImprovedScoundrelsLuck))
 		ac += 4;
-	else if (_info.hasFeat(kFeatScoundrelsLuck))
+	else if (hasFeat(kFeatScoundrelsLuck))
 		ac += 2;
 
 	ac += _armorClassModifier;
@@ -1384,12 +1427,18 @@ bool Creature::isImmune(int immunityType) const {
 		return true;
 
 	// Jedi Sentinel passive Force Immunity feats.
-	if (immunityType == kImmunityTypeFear && _info.hasFeat(kFeatForceImmunityFear))
+	if (immunityType == kImmunityTypeFear && hasFeat(kFeatForceImmunityFear))
 		return true;
-	if (immunityType == kImmunityTypeStun && _info.hasFeat(kFeatForceImmunityStun))
+	if (immunityType == kImmunityTypeStun && hasFeat(kFeatForceImmunityStun))
 		return true;
-	if (immunityType == kImmunityTypeParalysis && _info.hasFeat(kFeatForceImmunityParalysis))
+	if (immunityType == kImmunityTypeParalysis && hasFeat(kFeatForceImmunityParalysis))
 		return true;
+
+	// Equipped gear immunities (headgear, implants, belts, armor: Mind-Affecting, Poison, Critical Hits, etc.).
+	for (const auto &equipped : _equipment) {
+		if (equipped.second && equipped.second->hasImmunity(immunityType))
+			return true;
+	}
 
 	return false;
 }
@@ -1653,7 +1702,7 @@ int Creature::getSkillModifier(Skill skill) const {
 	if (skill < kSkillComputerUse || skill >= kSkillMAX)
 		return 0;
 
-	int bonus = _skillModifiers[static_cast<int>(skill)];
+	int bonus = _skillModifiers[static_cast<int>(skill)] + getEquipmentSkillBonus(skill);
 
 	// Ability modifiers for skills
 	switch (skill) {
@@ -2470,12 +2519,15 @@ void Creature::executeAttack(Object *target,
 		recordAttackResult(kAttackResultMiss, weaponUsed);
 		return;
 	}
-	// --- Critical hit system ---	// Threat on natural 20 (weapons may lower this, but 20 is the universal minimum).	// Critical Strike feat: threat on 19-20;
-	// Improved: 18-20.
-	int critThreat = 20 - featThreatRange;
+	// --- Critical hit system ---
+	// Base threat range from baseitems.2da critthreat (doubled if Keen), plus Critical Strike / Sniper Shot feat bonus.
+	int weaponThreat = rightWeapon ? rightWeapon->getCritThreat() : 1;
+	if (rightWeapon && rightWeapon->isKeen())
+		weaponThreat *= 2;
+	int critThreat = MAX(2, 21 - weaponThreat - featThreatRange);
 	bool isThreat = (d20 >= critThreat);
 	bool isCrit = false;
-	if (isThreat) {
+	if (isThreat && !(targetCreature && targetCreature->isImmune(kImmunityTypeCriticalHits))) {
 		// Confirmation roll — same bonus, must also hit AC.
 		int confirmD20 = RNG.getNext(1, 21);
 		int confirmRoll = confirmD20 + attackBonus;
@@ -2490,8 +2542,9 @@ void Creature::executeAttack(Object *target,
 	else
 		// Unarmed: 1 + Str modifier (minimum 1 die).
 		damage = 1 + getAbilityModifier(kAbilityStrength);
-	// On a confirmed critical, double the weapon dice (not the fixed modifiers).
+	// On a confirmed critical, multiply the weapon dice by crithitmult (default 2) + Massive Criticals.
 	if (isCrit) {
+		const int critMult = rightWeapon ? rightWeapon->getCritMultiplier() : 2;
 		int dieDamage;
 		int modDamage;
 		if (rightWeapon && leftWeapon) {
@@ -2509,8 +2562,12 @@ void Creature::executeAttack(Object *target,
 			dieDamage = damage - mod;
 			modDamage = mod;
 		}
-		// Double the dice portion only.
-		damage = dieDamage * 2 + modDamage;
+		// Multiply the dice portion only, then add Massive Criticals from equipped weapons.
+		damage = dieDamage * critMult + modDamage;
+		if (rightWeapon)
+			damage += rightWeapon->getMassiveCriticals();
+		if (leftWeapon)
+			damage += leftWeapon->getMassiveCriticals();
 	}
 	// Apply feat and effect damage bonuses.
 	damage += featDamageMod + _damageModifier;
@@ -3235,6 +3292,17 @@ void Creature::updateEffects(float dt) {
 		} else {
 			++it;
 		}
+	}
+	// Equipment regeneration (implants, robes, belts): heal once per 6s round when alive and injured.
+	const int equipRegen = getEquipmentRegeneration();
+	if (equipRegen > 0 && !isDead() && _currentHitPoints < _maxHitPoints) {
+		_regenTimer += dt;
+		while (_regenTimer >= 6.0f) {
+			_regenTimer -= 6.0f;
+			_currentHitPoints = MIN(_maxHitPoints, _currentHitPoints + equipRegen);
+		}
+	} else {
+		_regenTimer = 0.0f;
 	}
 	updateLastingVisuals(dt);
 }

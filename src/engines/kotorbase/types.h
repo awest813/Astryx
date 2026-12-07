@@ -503,16 +503,28 @@ enum EffectType {
 /** Item property types: KotOR I's itempropdef.2da rows, as KotOR.js'
  *  ModuleItemProperty and nwscript.nss' ITEM_PROPERTY_* have them. */
 enum ItemPropertyType {
-	kItemPropertyAbilityBonus     =  0,
-	kItemPropertyACBonus          =  1,
-	kItemPropertyEnhancementBonus =  5,
-	kItemPropertyCastSpell        = 10, ///< "Activate Item".
-	kItemPropertyDamageBonus      = 11,
-	kItemPropertyAttackBonus      = 38,
-	kItemPropertyUseLimitAlign    = 43,
-	kItemPropertyUseLimitClass    = 44,
-	kItemPropertyUseLimitRace     = 45,
-	kItemPropertyUseLimitFeat     = 57
+	kItemPropertyAbilityBonus            =  0,
+	kItemPropertyACBonus                 =  1,
+	kItemPropertyEnhancementBonus        =  5,
+	kItemPropertyBonusFeat               =  9,
+	kItemPropertyCastSpell               = 10, ///< "Activate Item".
+	kItemPropertyDamageBonus             = 11,
+	kItemPropertyDamageResistance        = 16,
+	kItemPropertyDamageImmunity          = 17,
+	kItemPropertyImmunityMisc            = 24,
+	kItemPropertySavingThrowBonus        = 26, ///< IPRP_SAVEELEMENT (0 = Universal / All).
+	kItemPropertySavingThrowBonusSpecific = 27, ///< IPRP_SAVINGTHROW (0=All, 1=Fort, 2=Ref, 3=Will).
+	kItemPropertyKeen                    = 29,
+	kItemPropertyMassiveCriticals        = 31,
+	kItemPropertyOnHit                   = 32,
+	kItemPropertyRegeneration            = 35,
+	kItemPropertySkillBonus              = 36,
+	kItemPropertyAttackBonus             = 38,
+	kItemPropertyUseLimitAlign           = 43,
+	kItemPropertyUseLimitClass           = 44,
+	kItemPropertyUseLimitRace            = 45,
+	kItemPropertyUseLimitFeat            = 57,
+	kItemPropertyDisguise                = 59
 };
 
 /** World-space map note marker for minimap rendering. */

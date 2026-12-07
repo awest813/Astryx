@@ -97,6 +97,91 @@ int Item::getBaseACBonus() const {
 	return _acBonus;
 }
 
+int Item::getMaxDexBonus() const {
+	return _maxDexBonus;
+}
+
+int Item::getCritThreat() const {
+	return _critThreat;
+}
+
+int Item::getCritMultiplier() const {
+	return _critMultiplier;
+}
+
+bool Item::isKeen() const {
+	return hasItemProperty(kItemPropertyKeen);
+}
+
+int Item::getMassiveCriticals() const {
+	int sum = 0;
+	for (const ItemPropertyData &prop : _properties) {
+		if (prop.type == kItemPropertyMassiveCriticals)
+			sum += (prop.costValue > 0) ? damageCostAmount(prop.costValue) : prop.amount();
+	}
+	return sum;
+}
+
+int Item::getSkillBonus(Skill skill) const {
+	int bonus = 0;
+	for (const ItemPropertyData &prop : _properties) {
+		if ((prop.type == kItemPropertySkillBonus) && (prop.subtype == static_cast<int>(skill)))
+			bonus += prop.amount();
+	}
+	return bonus;
+}
+
+int Item::getSavingThrowBonus(SavingThrow type) const {
+	int bonus = 0;
+	for (const ItemPropertyData &prop : _properties) {
+		if (prop.type == kItemPropertySavingThrowBonus) {
+			// iprp_saveelement row 0 = Universal (all saves)
+			if (prop.subtype == 0)
+				bonus += prop.amount();
+		} else if (prop.type == kItemPropertySavingThrowBonusSpecific) {
+			// iprp_savingthrow: 0=All, 1=Fortitude, 2=Reflex, 3=Will
+			if (prop.subtype == 0 ||
+			    (prop.subtype == 1 && type == kSavingThrowFortitude) ||
+			    (prop.subtype == 2 && type == kSavingThrowReflex) ||
+			    (prop.subtype == 3 && type == kSavingThrowWill)) {
+				bonus += prop.amount();
+			}
+		}
+	}
+	return bonus;
+}
+
+bool Item::hasBonusFeat(uint32_t feat) const {
+	for (const ItemPropertyData &prop : _properties) {
+		if (prop.type == kItemPropertyBonusFeat && static_cast<uint32_t>(prop.subtype) == feat)
+			return true;
+	}
+	return false;
+}
+
+bool Item::hasImmunity(int immunityType) const {
+	for (const ItemPropertyData &prop : _properties) {
+		if (prop.type != kItemPropertyImmunityMisc)
+			continue;
+		// iprp_immunity.2da rows -> ImmunityType enum
+		if ((prop.subtype == 2 && immunityType == kImmunityTypeMindSpells) ||
+		    (prop.subtype == 3 && immunityType == kImmunityTypePoison) ||
+		    (prop.subtype == 4 && immunityType == kImmunityTypeDisease) ||
+		    (prop.subtype == 5 && immunityType == kImmunityTypeFear) ||
+		    (prop.subtype == 6 && immunityType == kImmunityTypeKnockdown) ||
+		    (prop.subtype == 7 && immunityType == kImmunityTypeParalysis) ||
+		    (prop.subtype == 8 && immunityType == kImmunityTypeCriticalHits) ||
+		    (prop.subtype == 9 && immunityType == kImmunityTypeDeath)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+int Item::getRegeneration() const {
+	return getPropertyBonusSum(kItemPropertyRegeneration);
+}
+
 int Item::getEnhancementBonus() const {
 	return getPropertyBonusSum(kItemPropertyEnhancementBonus);
 }
@@ -126,7 +211,10 @@ void Item::load(const Aurora::GFF3Struct &gff) {
 	_maxAttackRange = twoDA.getFloat("maxattackrange");
 	_numDice = twoDA.getInt("numdice");
 	_dieToRoll = twoDA.getInt("dietoroll");
-	_acBonus = twoDA.getInt("ACBonus");
+	_acBonus = twoDA.empty("baseac") ? twoDA.getInt("ACBonus") : twoDA.getInt("baseac");
+	_maxDexBonus = twoDA.empty("dexbonus") ? -1 : twoDA.getInt("dexbonus");
+	_critThreat = twoDA.empty("critthreat") ? 1 : (twoDA.getInt("critthreat") > 1 ? twoDA.getInt("critthreat") : 1);
+	_critMultiplier = twoDA.empty("crithitmult") ? 2 : (twoDA.getInt("crithitmult") > 2 ? twoDA.getInt("crithitmult") : 2);
 
 	for (int i = 0; i < 5; i++) {
 		const Common::UString column = Common::String::format("reqfeat%d", i);
