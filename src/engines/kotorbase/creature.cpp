@@ -280,7 +280,7 @@ SubRace Creature::getSubRace() const {
 float Creature::getMovementSpeedMultiplier() const {
 	int totalPercent = 0;
 	for (const ActiveEffect &effect : _effects) {
-		if (effect.type == kEffectSpeed)
+		if (!effect.expired && effect.type == kEffectSpeed)
 			totalPercent += effect.value;
 	}
 	return std::clamp(1.0f + static_cast<float>(totalPercent) / 100.0f, 0.25f, 2.0f);
@@ -2578,7 +2578,7 @@ void Creature::executeAttack(Object *target,
 			modDamage = mod;
 		}
 		// Multiply the dice portion only, then add Massive Criticals from equipped weapons.
-		damage = dieDamage * critMult + modDamage;
+		damage = MAX(1, dieDamage) * critMult + modDamage;
 		if (rightWeapon)
 			damage += rightWeapon->getMassiveCriticals();
 		if (leftWeapon)

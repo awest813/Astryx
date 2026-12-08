@@ -780,7 +780,7 @@ void Functions::actionGiveItem(Aurora::NWScript::FunctionContext &ctx) {
 	Placeable *callerPlc = ObjectContainer::toPlaceable(callerObj);
 	Creature *target     = ObjectContainer::toCreature(giveTo);
 	Placeable *targetPlc = ObjectContainer::toPlaceable(giveTo);
-	if (!itemObj || (!target && !targetPlc))
+	if (!itemObj || (!target && !targetPlc) || callerObj == giveTo)
 		return;
 
 	Common::UString resRef = itemObj->getTemplateResRef();
@@ -837,7 +837,7 @@ void Functions::actionTakeItem(Aurora::NWScript::FunctionContext &ctx) {
 	Placeable *callerPlc = ObjectContainer::toPlaceable(callerObj);
 	Creature *source     = ObjectContainer::toCreature(takeFrom);
 	Placeable *sourcePlc = ObjectContainer::toPlaceable(takeFrom);
-	if (!itemObj || (!source && !sourcePlc))
+	if (!itemObj || (!source && !sourcePlc) || callerObj == takeFrom)
 		return;
 
 	Common::UString resRef = itemObj->getTemplateResRef();

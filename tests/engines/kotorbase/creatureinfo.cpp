@@ -271,3 +271,24 @@ GTEST_TEST(KotORBaseCreatureInfo, blueprintCarriesItsInventory) {
 	EXPECT_EQ(info.getInventory().getItems().at("g_i_medeqpmnt01").count, 2);
 }
 
+GTEST_TEST(KotORBaseCreatureInfo, disguiseAppearanceRoundTrips) {
+	// Active EffectDisguise (e.g. Manaan Envirosuit appearance 181) survives copy & GFF save/load.
+	CreatureInfo src;
+	EXPECT_EQ(src.getDisguiseAppearance(), -1);
+	src.setDisguiseAppearance(181);
+	EXPECT_EQ(src.getDisguiseAppearance(), 181);
+
+	CreatureInfo copied(src);
+	EXPECT_EQ(copied.getDisguiseAppearance(), 181);
+
+	Aurora::GFF3Writer writer(MKTAG('U', 'T', 'C', ' '));
+	src.save(*writer.getTopLevel());
+	Common::MemoryWriteStreamDynamic out(true);
+	writer.write(out);
+	Aurora::GFF3File saved(new Common::MemoryReadStream(out.getData(), out.size()));
+
+	CreatureInfo reloaded;
+	reloaded.read(saved.getTopLevel());
+	EXPECT_EQ(reloaded.getDisguiseAppearance(), 181);
+}
+
