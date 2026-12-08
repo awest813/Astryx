@@ -862,6 +862,8 @@ bool ActionExecutor::moveTo(const glm::vec2 &location, float range, const Execut
 			path.waypoints.assign(1, location); // No known route: straight on.
 	}
 	path.goal = location;
+	if (path.waypoints.empty())
+		path.waypoints.assign(1, location);
 	path.waypoints.back() = location;
 
 	const glm::vec2 target = nextWaypoint(path.waypoints, origin, kWaypointReach);

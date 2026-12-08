@@ -46,7 +46,8 @@ void PartyLeaderController::clearUserInput() {
 }
 
 void PartyLeaderController::stopMovement() {
-	_module->getPartyLeader()->playDefaultAnimation();
+	if (Creature *partyLeader = _module->getPartyLeader())
+		partyLeader->playDefaultAnimation();
 	_moving = false;
 }
 
@@ -64,8 +65,11 @@ bool PartyLeaderController::handleEvent(const Events::Event &e) {
 				_backwardMovementWanted = (e.type == Events::kEventKeyDown);
 				return true;
 			} else if ((e.key.keysym.scancode == SDL_SCANCODE_X) && (e.type == Events::kEventKeyUp)) {
-				if (!_moving)
-					_module->getPartyLeader()->playDrawWeaponAnimation();
+				if (!_moving) {
+					if (Creature *partyLeader = _module->getPartyLeader())
+						if (!partyLeader->isDead())
+							partyLeader->playDrawWeaponAnimation();
+				}
 
 				return true;
 			}
@@ -86,6 +90,11 @@ bool PartyLeaderController::handleEvent(const Events::Event &e) {
 
 bool PartyLeaderController::processMovement(float frameTime) {
 	Creature *partyLeader = _module->getPartyLeader();
+	Area *area = _module->getCurrentArea();
+	if (!partyLeader || !area || partyLeader->isDead()) {
+		_moving = false;
+		return false;
+	}
 
 	bool moveForwards = _forwardMovementWanted && !_backwardMovementWanted;
 	bool moveBackwards = !_forwardMovementWanted && _backwardMovementWanted;
@@ -118,10 +127,10 @@ bool PartyLeaderController::processMovement(float frameTime) {
 		newY = y - moveRate * cos(yaw) * frameTime;
 	}
 
-	float z = _module->getCurrentArea()->evaluateElevation(newX, newY);
+	float z = area->evaluateElevation(newX, newY);
 	if (z != FLT_MIN) {
-		if (_module->getCurrentArea()->walkable(glm::vec3(x, y, z + 0.1f),
-		                                        glm::vec3(newX, newY, z + 0.1f))) {
+		if (area->walkable(glm::vec3(x, y, z + 0.1f),
+		                   glm::vec3(newX, newY, z + 0.1f))) {
 			partyLeader->setPosition(newX, newY, z);
 			_module->movedPartyLeader();
 		}

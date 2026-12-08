@@ -163,14 +163,18 @@ void DialogGUI::callbackKeyInput(const Events::Key &key,
 	if (type == Events::kEventKeyDown) {
 		switch (key) {
 			case Events::kKeyUp:
-				getListBox("LB_REPLIES")->selectPreviousItem();
+				if (Odyssey::WidgetListBox *lb = getListBox("LB_REPLIES"))
+					lb->selectPreviousItem();
 				break;
 			case Events::kKeyDown:
-				getListBox("LB_REPLIES")->selectNextItem();
+				if (Odyssey::WidgetListBox *lb = getListBox("LB_REPLIES"))
+					lb->selectNextItem();
 				break;
 			case Events::kKeyReturn:
 			case Events::kKeyKPEnter: {
-				int selected = getListBox("LB_REPLIES")->getSelectedIndex();
+				int selected = 0;
+				if (Odyssey::WidgetListBox *lb = getListBox("LB_REPLIES"))
+					selected = lb->getSelectedIndex();
 				if (selected < 0)
 					selected = 0;
 				pickReply(selected);

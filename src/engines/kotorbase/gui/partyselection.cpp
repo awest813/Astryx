@@ -24,6 +24,7 @@
 
 #include "src/common/endianness.h"
 #include "src/common/strutil.h"
+#include "src/common/util.h"
 
 #include "src/aurora/2dareg.h"
 #include "src/aurora/2dafile.h"
@@ -103,8 +104,14 @@ void PartySelectionGUI::callbackActive(Widget &widget) {
 	else if (tag.beginsWith("BTN_NPC")) {
 		Common::UString tmp(tag);
 		tmp.replaceAll("BTN_NPC", "");
-		int index;
-		Common::parseString(tmp, index);
+		int index = -1;
+		try {
+			Common::parseString(tmp, index);
+		} catch (...) {
+			return;
+		}
+		if (index < 0 || index >= _slotCount)
+			return;
 		_activeSlot = index;
 		onSelectionChanged();
 
@@ -135,8 +142,10 @@ const Common::UString PartySelectionGUI::getPortrait(const Common::UString &temp
 	                                                         Aurora::kFileTypeUTC,
 	                                                         MKTAG('U', 'T', 'C', ' ')));
 
-	if (!utc)
-		throw Common::Exception("Invalid creature template: %s", templ.c_str());
+	if (!utc) {
+		warning("PartySelectionGUI::getPortrait(): Invalid creature template: %s", templ.c_str());
+		return "";
+	}
 
 	const Aurora::GFF3Struct &gff = utc->getTopLevel();
 	Common::UString portrait;
@@ -178,8 +187,10 @@ void PartySelectionGUI::onSelectionChanged() {
 			checkBox->setBorderColor(0.0f, 0.0f, 0.0f, 0.0f);
 	}
 
-	const bool activeSlotSelected = (_activeSlot != -1) && (_config.slotSelected[_activeSlot]);
-	getButton("BTN_ACCEPT")->setText(activeSlotSelected ? "Remove" : "Add");
+	const bool activeSlotSelected = (_activeSlot >= 0 && _activeSlot < _slotCount) &&
+	                                _config.slotSelected[_activeSlot];
+	if (Odyssey::WidgetButton *btnAccept = getButton("BTN_ACCEPT"))
+		btnAccept->setText(activeSlotSelected ? "Remove" : "Add");
 }
 
 } // End of namespace KotOR

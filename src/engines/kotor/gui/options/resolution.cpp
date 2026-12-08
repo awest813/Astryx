@@ -111,7 +111,8 @@ OptionsResolutionMenu::OptionsResolutionMenu(Console *console) : KotORBase::GUI(
 
 void OptionsResolutionMenu::callbackActive(Widget &widget) {
 	if (widget.getTag() == "BTN_OK") {
-		const int index = getListBox("LB_RESOLUTIONS")->getSelectedIndex();
+		Odyssey::WidgetListBox *lbRes = getListBox("LB_RESOLUTIONS");
+		const int index = lbRes ? lbRes->getSelectedIndex() : -1;
 
 		if (index >= 0 && static_cast<size_t>(index) < _modes.size()) {
 			try {

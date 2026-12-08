@@ -181,9 +181,9 @@ static std::vector<Creature *> getParty(Module &module) {
 void Encounter::update(Area &area, Module &module) {
 	const double now = module.getPlayTime();
 
-	std::vector<Creature *> entered, exited;
+	std::vector<uint32_t> enteredIDs, exitedIDs;
 	std::set<uint32_t> inside;
-	Creature *hostileInside = nullptr;
+	uint32_t hostileInsideID = Aurora::kObjectIDInvalid;
 
 	for (Creature *creature : getParty(module)) {
 		if (creature->isDead())
@@ -202,37 +202,48 @@ void Encounter::update(Area &area, Module &module) {
 
 		if (isInside) {
 			inside.insert(creature->getID());
-			if (qualifies && !hostileInside)
-				hostileInside = creature;
+			if (qualifies && (hostileInsideID == Aurora::kObjectIDInvalid))
+				hostileInsideID = creature->getID();
 		}
 
 		if (!qualifies)
 			continue;
 
 		if (isInside && !wasInside)
-			entered.push_back(creature);
+			enteredIDs.push_back(creature->getID());
 		else if (!isInside && wasInside)
-			exited.push_back(creature);
+			exitedIDs.push_back(creature->getID());
 	}
 
 	_inside.swap(inside);
 
-	for (Creature *creature : exited)
-		runScript(kScriptExit, this, creature);
+	for (uint32_t creatureID : exitedIDs) {
+		if (Creature *creature = ObjectContainer::toCreature(ObjectMan.findObject(creatureID)))
+			runScript(kScriptExit, this, creature);
+	}
 
-	for (Creature *creature : entered) {
+	for (uint32_t creatureID : enteredIDs) {
+		Creature *creature = ObjectContainer::toCreature(ObjectMan.findObject(creatureID));
+		if (!creature)
+			continue;
+
 		runScript(kScriptEnter, this, creature);
 
+		// Re-lookup after OnEntered script: it may have killed or destroyed the creature.
+		creature = ObjectContainer::toCreature(ObjectMan.findObject(creatureID));
 		// The OnEntered script may have switched the encounter off.
-		if (_rules.fire()) {
+		if (creature && _rules.fire()) {
 			spawn(area, module, *creature, _rules.getSpawnCount(static_cast<int>(getLivingSpawns().size())));
 			_nextReplacement = now + EncounterRules::kHeartbeatInterval;
 		}
 	}
 
 	// A continuous encounter replaces fallen creatures while the party stays.
+	Creature *hostileInside = (hostileInsideID != Aurora::kObjectIDInvalid)
+		? ObjectContainer::toCreature(ObjectMan.findObject(hostileInsideID)) : nullptr;
 	int alive = static_cast<int>(getLivingSpawns().size());
-	if (hostileInside && (now >= _nextReplacement) && _rules.wantsReplacements(true, alive)) {
+	if (hostileInside && !hostileInside->isDead() &&
+	    (now >= _nextReplacement) && _rules.wantsReplacements(true, alive)) {
 		spawn(area, module, *hostileInside, _rules.getSpawnCount(alive));
 		_nextReplacement = now + EncounterRules::kHeartbeatInterval;
 

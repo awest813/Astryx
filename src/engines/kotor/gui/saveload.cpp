@@ -101,15 +101,22 @@ SaveLoadMenu::SaveLoadMenu(KotORBase::Module &module,
 void SaveLoadMenu::callbackActive(Widget &widget) {
 	const Common::UString &tag = widget.getTag();
 	if (tag == "BTN_SAVELOAD") {
-		int selectedIndex = getListBox("LB_GAMES")->getSelectedIndex();
-		if (selectedIndex == -1)
+		Odyssey::WidgetListBox *lbGames = getListBox("LB_GAMES");
+		if (!lbGames)
+			return;
+		const int selectedIndex = lbGames->getSelectedIndex();
+		if (selectedIndex < 0)
 			return;
 		switch (_type) {
 			case kSaveLoadMenuTypeLoad:
-				tryLoadGame(_saveDirs[selectedIndex]);
+				if (static_cast<size_t>(selectedIndex) < _saveDirs.size())
+					tryLoadGame(_saveDirs[selectedIndex]);
 				break;
 			case kSaveLoadMenuTypeSave:
-				trySaveGame(selectedIndex > 0 ? _saveDirs[selectedIndex - 1] : getNewSaveDirectory());
+				if (selectedIndex == 0)
+					trySaveGame(getNewSaveDirectory());
+				else if (static_cast<size_t>(selectedIndex - 1) < _saveDirs.size())
+					trySaveGame(_saveDirs[selectedIndex - 1]);
 				break;
 			default:
 				break;
@@ -120,12 +127,15 @@ void SaveLoadMenu::callbackActive(Widget &widget) {
 
 void SaveLoadMenu::callbackKeyInput(const Events::Key &key, const Events::EventType &type) {
 	if (type == Events::kEventKeyDown) {
+		Odyssey::WidgetListBox *lbGames = getListBox("LB_GAMES");
+		if (!lbGames)
+			return;
 		switch (key) {
 			case Events::kKeyUp:
-				getListBox("LB_GAMES")->selectPreviousItem();
+				lbGames->selectPreviousItem();
 				break;
 			case Events::kKeyDown:
-				getListBox("LB_GAMES")->selectNextItem();
+				lbGames->selectNextItem();
 				break;
 			default:
 				break;

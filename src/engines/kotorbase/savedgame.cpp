@@ -196,8 +196,13 @@ void SavedGame::fillFromModuleSAV(const Aurora::ERFFile &erf) {
 }
 
 void SavedGame::fillFromModuleIFO(const Aurora::GFF3File &gff) {
+	if (!gff.getTopLevel().hasField("Mod_PlayerList")) {
+		warning("Player list not found in module IFO");
+		return;
+	}
+
 	const Aurora::GFF3List &playerList = gff.getTopLevel().getList("Mod_PlayerList");
-	if (!playerList.empty()) {
+	if (!playerList.empty() && playerList[0]) {
 		const Aurora::GFF3Struct *playerGff = playerList[0];
 		_pcGender = playerGff->getUint("Gender");
 		_pcPosition[0] = playerGff->getDouble("XPosition");
