@@ -360,13 +360,33 @@ ItemActionResult useInventoryItem(Creature &target, Creature &inventoryOwner, co
 			return result;
 		}
 
+		// Antidote kits cure poison even when no item spell script is attached.
+		if (itemClassIs(item, "antidote") || tag.toLower().contains("antidote")) {
+			if (isTargetDroid) {
+				result.message = "Droids cannot use antidotes.";
+				return result;
+			}
+			target.removeEffectsByType(kEffectPoison);
+			inventoryOwner.getCreatureInfo().removeInventoryItem(tag, 1);
+			if (module) {
+				module->playSound("gui_actuse");
+				module->showFloatingText(&target, "Poison Cured");
+			}
+			result.success = true;
+			result.message = "Poison cured.";
+			return result;
+		}
+
 		// No script: the built-in effects (Repair skill for droids, Treat Injury for organics).
 		if (heal > 0) {
 			const int skillBonus = MAX(0, target.getSkillRank(isDroidRepair ? kSkillRepair : kSkillTreatInjury));
-			target.applyEffect(Effect(kKotOREffectHeal, heal + skillBonus));
+			const int totalHeal = heal + skillBonus;
+			target.applyEffect(Effect(kKotOREffectHeal, totalHeal));
 			inventoryOwner.getCreatureInfo().removeInventoryItem(tag, 1);
-			if (module)
+			if (module) {
 				module->playSound("gui_actuse");
+				module->showFloatingText(&target, Common::String::format(isDroidRepair ? "Repaired +%d" : "+%d HP", totalHeal));
+			}
 			result.success = true;
 			result.message = "Item used.";
 			return result;

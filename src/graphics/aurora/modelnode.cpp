@@ -921,9 +921,62 @@ void ModelNode::renderGeometryEnvMappedOver(Mesh &mesh) {
 			}
 		}
 
-		glBlendFunc(GL_ONE, GL_ZERO);
+		const float effectiveAlpha = CLIP(mesh.alpha, 0.0f, 1.0f);
+		const bool customAlpha = (effectiveAlpha > 0.0f && effectiveAlpha < 0.999f);
+		const bool isSkybox = mesh.isBackgroundGeometry ||
+		                      _name.toLower().contains("sky") ||
+		                      (_model && _model->getName().toLower().contains("sky"));
+		const bool applyObjectLighting =
+			GfxMan.isWorldLightingEnabled() &&
+			mesh.data->textures.size() == 1 &&
+			!isSkybox && animatedUnits.empty();
+		const size_t activePointLights = applyObjectLighting ? GfxMan.getActiveWorldPointLightCount() : 0;
+		const bool hasSelfIllum = applyObjectLighting &&
+			(mesh.selfIllum[0] > 0.001f || mesh.selfIllum[1] > 0.001f || mesh.selfIllum[2] > 0.001f);
+
+		if (customAlpha) {
+			glColor4f(1.0f, 1.0f, 1.0f, effectiveAlpha);
+			glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+		} else {
+			glBlendFunc(GL_ONE, GL_ZERO);
+		}
+
+		if (applyObjectLighting) {
+			glEnable(GL_LIGHTING);
+			glEnable(GL_LIGHT0);
+			for (size_t k = 0; k < activePointLights; ++k)
+				glEnable(static_cast<GLenum>(GL_LIGHT1 + k));
+			glEnable(GL_NORMALIZE);
+			glEnable(GL_COLOR_MATERIAL);
+			glColorMaterial(GL_FRONT_AND_BACK, GL_AMBIENT_AND_DIFFUSE);
+			if (hasSelfIllum) {
+				const GLfloat emission[4] = {
+					CLIP(mesh.selfIllum[0], 0.0f, 1.0f),
+					CLIP(mesh.selfIllum[1], 0.0f, 1.0f),
+					CLIP(mesh.selfIllum[2], 0.0f, 1.0f),
+					1.0f
+				};
+				glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, emission);
+			}
+		}
 
 		mesh.data->rawMesh->render();
+
+		if (applyObjectLighting) {
+			if (hasSelfIllum) {
+				static const GLfloat kZeroEmission[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+				glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, kZeroEmission);
+			}
+			glDisable(GL_COLOR_MATERIAL);
+			glDisable(GL_NORMALIZE);
+			for (size_t k = 0; k < activePointLights; ++k)
+				glDisable(static_cast<GLenum>(GL_LIGHT1 + k));
+			glDisable(GL_LIGHT0);
+			glDisable(GL_LIGHTING);
+		}
+
+		if (customAlpha)
+			glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
 
 		for (size_t unit : animatedUnits) {
 			TextureMan.activeTexture(unit);

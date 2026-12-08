@@ -2871,7 +2871,18 @@ void Creature::executeAttack(Object *target,
 		playSoundSetBark(kSoundSetCriticalHit);
 	// Bashing a door or container: its Hardness soaks the blow; it breaks at 0 HP.
 	if (Situated *situated = ObjectContainer::toSituated(target)) {
+		const int effectiveDamage = BashRules::damageAfterHardness(damage, situated->getHardness());
 		situated->takeBashDamage(damage, this);
+		if (Module *mod = area ? area->getModule() : nullptr) {
+			if (isFeedbackEnabled(kFeedbackFloatingNumbers)) {
+				if (situated->isDead())
+					mod->showFloatingText(situated, "Bashed Open");
+				else if (effectiveDamage <= 0)
+					mod->showFloatingText(situated, "Absorbed");
+				else
+					mod->showFloatingText(situated, Common::String::format("-%d", effectiveDamage));
+			}
+		}
 		if (situated->isDead())
 			cancelCombat();
 		return;
@@ -3461,6 +3472,18 @@ void Creature::think(Area *area) {
 			break;
 		default:
 			break;
+	}
+}
+
+void Creature::removeEffectsByType(EffectType type) {
+	for (auto it = _effects.begin(); it != _effects.end(); ) {
+		if (it->type == type) {
+			ActiveEffect copy = *it;
+			it = _effects.erase(it);
+			removeEffect(copy);
+		} else {
+			++it;
+		}
 	}
 }
 

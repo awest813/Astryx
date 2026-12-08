@@ -378,6 +378,7 @@ public:
 	};
 
 	void applyEffect(EffectType type, float duration, int value = 0, int spellId = -1);
+	void removeEffectsByType(EffectType type);
 	void updateEffects(float dt);
 	bool hasEffect(EffectType type) const;
 	bool hasSpellEffect(int spellId) const;
