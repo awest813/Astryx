@@ -111,6 +111,7 @@ void Game::run() {
 			pumpFrames(10, tickModule);
 		};
 
+		const bool leviathanOnly = std::getenv("ASTRYX_SCREENSHOT_LEVIATHAN") != nullptr;
 		const bool tarisKorrOnly = std::getenv("ASTRYX_SCREENSHOT_TARIS_KORR") != nullptr;
 		const bool hrakertOnly   = std::getenv("ASTRYX_SCREENSHOT_HRAKERT") != nullptr;
 		const bool act2Only      = std::getenv("ASTRYX_SCREENSHOT_ACT2") != nullptr;
@@ -118,6 +119,36 @@ void Game::run() {
 		const bool dantooineOnly = std::getenv("ASTRYX_SCREENSHOT_DANTOOINE") != nullptr;
 		const bool menusOnly     = std::getenv("ASTRYX_SCREENSHOT_MENUS") != nullptr;
 		const bool starMapOnly   = std::getenv("ASTRYX_SCREENSHOT_STARMAPS") != nullptr;
+
+		if (leviathanOnly) {
+			_module->loadTexturePack();
+			std::unique_ptr<CharacterGenerationInfo> pcInfo(CharacterGenerationInfo::createRandomMaleSoldier());
+			_module->usePC(*pcInfo);
+			const struct { const char *mod; const char *file; } kShots[] = {
+				{ "ebo_m40aa", "lev_01_ebon_hawk_captured.bmp" },
+				{ "lev_m40aa", "lev_02_detention_block.bmp" },
+				{ "lev_m40ab", "lev_03_command_deck.bmp" },
+				{ "lev_m40ad", "lev_04_bridge_saul.bmp" },
+				{ "lev_m40ac", "lev_05_hangar_malak.bmp" },
+				{ "M12ab",     "lev_06_turret_minigame.bmp" },
+				{ "ebo_m40ad", "lev_07_post_leviathan_hawk.bmp" }
+			};
+			_module->load(kShots[0].mod);
+			if (_module->isLoaded()) {
+				_module->enter();
+				for (size_t i = 0; i < ARRAYSIZE(kShots); ++i) {
+					if (i > 0)
+						_module->load(kShots[i].mod);
+					pumpFrames(45, true);
+					snap(kShots[i].file, true);
+				}
+				_module->leave();
+				_module->clear();
+			}
+			EventMan.requestQuit();
+			_module.reset();
+			return;
+		}
 
 		if (tarisKorrOnly) {
 			_module->loadTexturePack();

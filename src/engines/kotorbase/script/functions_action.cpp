@@ -36,6 +36,7 @@
 
 #include "src/engines/kotorbase/types.h"
 #include "src/engines/kotorbase/door.h"
+#include "src/engines/kotorbase/placeable.h"
 #include "src/engines/kotorbase/item.h"
 #include "src/engines/kotorbase/location.h"
 #include "src/engines/kotorbase/module.h"
@@ -771,23 +772,44 @@ void Functions::actionBarkString(Aurora::NWScript::FunctionContext &ctx) {
 
 void Functions::actionGiveItem(Aurora::NWScript::FunctionContext &ctx) {
 	// ActionGiveItem(object oItem, object oGiveTo)
-	// Transfer an item from the caller's inventory to oGiveTo's inventory.
-	Object *itemObj  = ObjectContainer::toObject(ctx.getParams()[0].getObject());
-	Object *giveTo   = ObjectContainer::toObject(ctx.getParams()[1].getObject());
-	Creature *caller = ObjectContainer::toCreature(ctx.getCaller());
-	Creature *target = ObjectContainer::toCreature(giveTo);
-	if (!itemObj || !target)
+	// Transfer an item from the caller's inventory (creature or placeable) to oGiveTo's inventory.
+	Object *itemObj      = ObjectContainer::toObject(ctx.getParams()[0].getObject());
+	Object *giveTo       = ObjectContainer::toObject(ctx.getParams()[1].getObject());
+	Object *callerObj    = ObjectContainer::toObject(ctx.getCaller());
+	Creature *caller     = ObjectContainer::toCreature(callerObj);
+	Placeable *callerPlc = ObjectContainer::toPlaceable(callerObj);
+	Creature *target     = ObjectContainer::toCreature(giveTo);
+	Placeable *targetPlc = ObjectContainer::toPlaceable(giveTo);
+	if (!itemObj || (!target && !targetPlc))
 		return;
-	// Determine the item's resRef to add to the target's inventory.
+
 	Common::UString resRef = itemObj->getTemplateResRef();
 	if (resRef.empty())
 		resRef = itemObj->getTag();
 	if (resRef.empty())
 		return;
-	_game->getModule().getInventoryOf(*target).addItem(resRef);
-	// Remove from caller's inventory if they own it.
-	if (caller)
-		_game->getModule().getInventoryOf(*caller).removeItem(resRef);
+
+	Item *item = dynamic_cast<Item *>(itemObj);
+	const int count = item ? MAX(1, item->getStackSize()) : 1;
+
+	if (target)
+		_game->getModule().getInventoryOf(*target).addItem(resRef, count);
+	else
+		targetPlc->getInventory().addItem(resRef, count);
+
+	if (caller) {
+		for (int s = 0; s < kInventorySlotMAX; ++s) {
+			const InventorySlot slot = static_cast<InventorySlot>(s);
+			Item *eq = caller->getEquipedItem(slot);
+			if (eq && (eq == itemObj || eq->getTemplateResRef().equalsIgnoreCase(resRef))) {
+				caller->equipItem("", slot);
+				break;
+			}
+		}
+		_game->getModule().getInventoryOf(*caller).removeItem(resRef, count);
+	} else if (callerPlc) {
+		callerPlc->getInventory().removeItem(resRef, count);
+	}
 
 	noteItemTransfer(itemObj->getName(), caller, target);
 }
@@ -807,21 +829,44 @@ void Functions::noteItemTransfer(const Common::UString &name, Creature *from, Cr
 
 void Functions::actionTakeItem(Aurora::NWScript::FunctionContext &ctx) {
 	// ActionTakeItem(object oItem, object oTakeFrom)
-	// Remove an item from oTakeFrom's inventory (give it to the caller).
-	Object *itemObj   = ObjectContainer::toObject(ctx.getParams()[0].getObject());
-	Object *takeFrom  = ObjectContainer::toObject(ctx.getParams()[1].getObject());
-	Creature *caller  = ObjectContainer::toCreature(ctx.getCaller());
-	Creature *source  = ObjectContainer::toCreature(takeFrom);
-	if (!itemObj || !source)
+	// Remove an item from oTakeFrom's inventory (creature or placeable) and give it to the caller.
+	Object *itemObj      = ObjectContainer::toObject(ctx.getParams()[0].getObject());
+	Object *takeFrom     = ObjectContainer::toObject(ctx.getParams()[1].getObject());
+	Object *callerObj    = ObjectContainer::toObject(ctx.getCaller());
+	Creature *caller     = ObjectContainer::toCreature(callerObj);
+	Placeable *callerPlc = ObjectContainer::toPlaceable(callerObj);
+	Creature *source     = ObjectContainer::toCreature(takeFrom);
+	Placeable *sourcePlc = ObjectContainer::toPlaceable(takeFrom);
+	if (!itemObj || (!source && !sourcePlc))
 		return;
+
 	Common::UString resRef = itemObj->getTemplateResRef();
 	if (resRef.empty())
 		resRef = itemObj->getTag();
 	if (resRef.empty())
 		return;
-	_game->getModule().getInventoryOf(*source).removeItem(resRef);
+
+	Item *item = dynamic_cast<Item *>(itemObj);
+	const int count = item ? MAX(1, item->getStackSize()) : 1;
+
+	if (source) {
+		for (int s = 0; s < kInventorySlotMAX; ++s) {
+			const InventorySlot slot = static_cast<InventorySlot>(s);
+			Item *eq = source->getEquipedItem(slot);
+			if (eq && (eq == itemObj || eq->getTemplateResRef().equalsIgnoreCase(resRef))) {
+				source->equipItem("", slot);
+				break;
+			}
+		}
+		_game->getModule().getInventoryOf(*source).removeItem(resRef, count);
+	} else {
+		sourcePlc->getInventory().removeItem(resRef, count);
+	}
+
 	if (caller)
-		_game->getModule().getInventoryOf(*caller).addItem(resRef);
+		_game->getModule().getInventoryOf(*caller).addItem(resRef, count);
+	else if (callerPlc)
+		callerPlc->getInventory().addItem(resRef, count);
 
 	noteItemTransfer(itemObj->getName(), source, caller);
 }
