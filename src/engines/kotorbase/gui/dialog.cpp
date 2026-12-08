@@ -106,6 +106,9 @@ void DialogGUI::stopConversation() {
 	_replyIds.clear();
 	_owner.clear();
 	_curSpeaker.clear();
+	_autoAdvance = false;
+	_autoAdvanceDelay = 0.0f;
+	_pickedReply = false;
 	_isActive = false;
 }
 
@@ -151,6 +154,9 @@ void DialogGUI::callbackActive(Widget &widget) {
 		return;
 
 	Odyssey::WidgetListBox *lbReplies = getListBox("LB_REPLIES");
+	if (!lbReplies)
+		return;
+
 	lbReplies->selectItemByWidgetTag(tag);
 
 	int selectedIndex = lbReplies->getSelectedIndex();
@@ -334,32 +340,34 @@ void DialogGUI::update(int width, int height) {
 
 	_frame->setRectangleHeight(rh);
 
-	Odyssey::WidgetLabel *lblMessage = getLabel("LBL_MESSAGE");
-	lblMessage->setHorizontalTextAlign(Graphics::Aurora::kHAlignCenter);
-	lblMessage->setVerticalTextAlign(Graphics::Aurora::kVAlignBottom);
-	lblMessage->setPosition(-w / 2.0f, hh - rh, -1.0f);
-	lblMessage->setWidth(w);
-	lblMessage->setHeight(rh);
-
-	Odyssey::WidgetListBox *lbReplies = getListBox("LB_REPLIES");
-	lbReplies->setAdjustHeight(true);
-	lbReplies->setPosition(-w / 2.0f, -hh, -1.0f);
-	lbReplies->setWidth(w);
-	lbReplies->setHeight(rh);
-	lbReplies->setSoundHoverItem("gui_actscroll");
-	lbReplies->setSoundClickItem("gui_actuse");
-
 	float r, g, b;
 	getTextColor(r, g, b);
 
-	lblMessage->setTextColor(r, g, b, 1.0f);
-	lbReplies->setItemTextColor(r, g, b, 1.0f);
+	Odyssey::WidgetLabel *lblMessage = getLabel("LBL_MESSAGE");
+	if (lblMessage) {
+		lblMessage->setHorizontalTextAlign(Graphics::Aurora::kHAlignCenter);
+		lblMessage->setVerticalTextAlign(Graphics::Aurora::kVAlignBottom);
+		lblMessage->setPosition(-w / 2.0f, hh - rh, -1.0f);
+		lblMessage->setWidth(w);
+		lblMessage->setHeight(rh);
+		lblMessage->setTextColor(r, g, b, 1.0f);
+	}
 
-	lbReplies->createItemWidgets(9);
+	Odyssey::WidgetListBox *lbReplies = getListBox("LB_REPLIES");
+	if (lbReplies) {
+		lbReplies->setAdjustHeight(true);
+		lbReplies->setPosition(-w / 2.0f, -hh, -1.0f);
+		lbReplies->setWidth(w);
+		lbReplies->setHeight(rh);
+		lbReplies->setSoundHoverItem("gui_actscroll");
+		lbReplies->setSoundClickItem("gui_actuse");
+		lbReplies->setItemTextColor(r, g, b, 1.0f);
+		lbReplies->createItemWidgets(9);
+	}
 }
 
 void DialogGUI::refresh() {
-	const Aurora::DLGFile::Line *curEntry = _dlg->getCurrentEntry();
+	const Aurora::DLGFile::Line *curEntry = _dlg ? _dlg->getCurrentEntry() : nullptr;
 	if (!curEntry) {
 		_isActive = false;
 		releaseStunts();
@@ -387,9 +395,13 @@ void DialogGUI::refresh() {
 		if (barker && !bark.empty())
 			_module.showFloatingText(barker, bark, 4.0f);
 
+		Aurora::DLGFile *activeDlg = _dlg.get();
 		_dlg->pickReply(Aurora::DLGFile::kEndLine);
-		_isActive = false;
-		releaseStunts();
+		// Guard against EndConversation scripts that stopped or started a new dialog.
+		if (_dlg.get() == activeDlg) {
+			_isActive = false;
+			releaseStunts();
+		}
 		return;
 	}
 
@@ -435,15 +447,18 @@ void DialogGUI::refresh() {
 	}
 	_replyIds.clear();
 	Odyssey::WidgetListBox *lbReplies = getListBox("LB_REPLIES");
-	lbReplies->removeAllItems();
+	if (lbReplies)
+		lbReplies->removeAllItems();
 
 	if (replies.empty()) {
 		// The NPC's closing line: show it, and end the conversation (running
 		// its EndConversation script) once the player continues.
 		const uint32_t endLine = Aurora::DLGFile::kEndLine; // push_back() would ODR-use the constant
 		_replyIds.push_back(endLine);
-		lbReplies->addItem("1. [END DIALOGUE]");
-		lbReplies->refreshItemWidgets();
+		if (lbReplies) {
+			lbReplies->addItem("1. [END DIALOGUE]");
+			lbReplies->refreshItemWidgets();
+		}
 		return;
 	}
 
@@ -452,6 +467,9 @@ void DialogGUI::refresh() {
 			it != replies.end();
 			++it) {
 		const Aurora::DLGFile::Line *reply = *it;
+		if (!reply)
+			continue;
+
 		_replyIds.push_back(reply->id);
 
 		text = reply->text.getString();
@@ -461,9 +479,11 @@ void DialogGUI::refresh() {
 			text = "[CONTINUE]";
 
 		text = Common::String::format("%d. %s", index++, text.c_str());
-		lbReplies->addItem(text);
+		if (lbReplies)
+			lbReplies->addItem(text);
 	}
-	lbReplies->refreshItemWidgets();
+	if (lbReplies)
+		lbReplies->refreshItemWidgets();
 }
 
 void DialogGUI::setMessage(const Common::UString &text) {
@@ -711,7 +731,9 @@ void DialogGUI::update(float frameTime) {
 }
 
 void DialogGUI::playSounds() {
-	const Aurora::DLGFile::Line *entry = _dlg->getCurrentEntry();
+	const Aurora::DLGFile::Line *entry = _dlg ? _dlg->getCurrentEntry() : nullptr;
+	if (!entry)
+		return;
 
 	if (!entry->voice.empty())
 		_voice = std::make_unique<Sound::ChannelHandle>(::Engines::playSound(entry->voice, Sound::kSoundTypeVoice));
@@ -754,7 +776,12 @@ void DialogGUI::pickReply(int index) {
 	}
 
 	_pickedReply = true;
+	Aurora::DLGFile *activeDlg = _dlg.get();
 	_dlg->pickReply(_replyIds[index]);
+	// Action/EndConversation scripts may have stopped this dialog or started a new one.
+	if (_dlg.get() != activeDlg)
+		return;
+
 	if (_dlg->hasEnded()) {
 		stopSounds();
 		_module.clearDialogPlaceableCamera();
@@ -770,11 +797,7 @@ void DialogGUI::makeLookAtPC(const Common::UString &tag) {
 	if (!pc)
 		return;
 
-	Area *area = _module.getCurrentArea();
-	if (!area)
-		return;
-
-	Object *o = area->getObjectByTag(tag);
+	Object *o = findParticipant(tag);
 	if (!o)
 		return;
 
@@ -796,11 +819,7 @@ void DialogGUI::makeLookAtPC(const Common::UString &tag) {
 }
 
 void DialogGUI::playDefaultAnimations(const Common::UString &tag) {
-	Area *area = _module.getCurrentArea();
-	if (!area)
-		return;
-
-	Object *o = area->getObjectByTag(tag);
+	Object *o = findParticipant(tag);
 	if (!o)
 		return;
 
@@ -813,11 +832,7 @@ void DialogGUI::playDefaultAnimations(const Common::UString &tag) {
 }
 
 void DialogGUI::playTalkAnimations(const Common::UString &tag) {
-	Area *area = _module.getCurrentArea();
-	if (!area)
-		return;
-
-	Object *o = area->getObjectByTag(tag);
+	Object *o = findParticipant(tag);
 	if (!o)
 		return;
 
@@ -825,7 +840,9 @@ void DialogGUI::playTalkAnimations(const Common::UString &tag) {
 	if (!creature)
 		return;
 
-	const Aurora::DLGFile::Line* entry = _dlg->getCurrentEntry();
+	const Aurora::DLGFile::Line *entry = _dlg ? _dlg->getCurrentEntry() : nullptr;
+	if (!entry)
+		return;
 	// animationID 0: tlknorm, 1: tlkslow, 2: tlksad, 3: tlkforce, etc.
 	Common::UString anim = "tlknorm";
 	if (entry->animation == 1) anim = "tlkslow";

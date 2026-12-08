@@ -437,7 +437,11 @@ bool DLGFile::evaluateEntries(const std::vector<Link> &entries,
 		if (!runScript(e->active1) || !runScript(e->active2))
 			continue;
 
-		assert(e->index < _entriesNPC.size());
+		if (e->index >= _entriesNPC.size()) {
+			warning("DLGFile::evaluateEntries(): Entry index %u out of range (%zu)",
+			        e->index, _entriesNPC.size());
+			continue;
+		}
 
 		active = _entriesNPC.begin() + e->index;
 		break;
@@ -456,7 +460,11 @@ bool DLGFile::evaluateReplies(const std::vector<Link> &entries,
 		if (!runScript(e->active1) || !runScript(e->active2))
 			continue;
 
-		assert(e->index < _entriesPC.size());
+		if (e->index >= _entriesPC.size()) {
+			warning("DLGFile::evaluateReplies(): Reply index %u out of range (%zu)",
+			        e->index, _entriesPC.size());
+			continue;
+		}
 
 		active.push_back(&_entriesPC[e->index].line);
 	}
