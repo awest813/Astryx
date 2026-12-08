@@ -106,6 +106,9 @@ void Animation::update(Model *model,
 	float scale = model->getAnimationScale(_name);
 	for (NodeList::iterator n = nodeList.begin(); n != nodeList.end(); ++n) {
 		ModelNode *animNode = (*n)->_nodedata;
+		if (!animNode || animNode->_nodeNumber >= modelNodeMap.size())
+			continue;
+
 		ModelNode *target = modelNodeMap[animNode->_nodeNumber];
 		if (!target)
 			continue;
@@ -124,7 +127,8 @@ void Animation::update(Model *model,
 
 		if (!animNode->_orientationFrames.empty()) {
 			glm::quat ori(interpolateOrientation(animNode, nextFrame));
-			target->setBufferedOrientation(ori.x, ori.y, ori.z, Common::rad2deg(acosf(ori.w) * 2.0f));
+			const float clampedW = CLIP(ori.w, -1.0f, 1.0f);
+			target->setBufferedOrientation(ori.x, ori.y, ori.z, Common::rad2deg(acosf(clampedW) * 2.0f));
 		}
 	}
 }
@@ -170,6 +174,13 @@ static void normQuaternion(float  xIn , float  yIn , float  zIn , float  qIn,
                            float &xOut, float &yOut, float &zOut, float &qOut) {
 
 	const float magnitude = sqrt(dotQuaternion(xIn, yIn, zIn, qIn, xIn, yIn, zIn, qIn));
+	if (magnitude <= 1e-6f) {
+		xOut = 0.0f;
+		yOut = 0.0f;
+		zOut = 0.0f;
+		qOut = 1.0f;
+		return;
+	}
 
 	xOut = xIn / magnitude;
 	yOut = yIn / magnitude;
@@ -199,7 +210,11 @@ glm::vec3 Animation::interpolatePosition(ModelNode *animNode, float time) const 
 
 	const PositionKeyFrame &next = animNode->_positionFrames[lastFrame + 1];
 
-	const float f = (time - last.time) / (next.time - last.time);
+	const float span = next.time - last.time;
+	if (span <= 1e-6f)
+		return glm::vec3(next.x, next.y, next.z);
+
+	const float f = (time - last.time) / span;
 	const float x = f * next.x + (1.0f - f) * last.x;
 	const float y = f * next.y + (1.0f - f) * last.y;
 	const float z = f * next.z + (1.0f - f) * last.z;
@@ -230,12 +245,16 @@ glm::quat Animation::interpolateOrientation(ModelNode *animNode, float time) con
 
 	const QuaternionKeyFrame &next = animNode->_orientationFrames[lastFrame + 1];
 
-	const float f = (time - last.time) / (next.time - last.time);
+	const float span = next.time - last.time;
+	if (span <= 1e-6f)
+		return glm::quat(next.q, next.x, next.y, next.z);
 
-	/* If the angle is > 90°, we need to flip the direction of one quaternion to
-	   get a smooth transition instead of wild jumps. */
-	const float angle = acos(dotQuaternion(last.x, last.y, last.z, last.q, next.x, next.y, next.z, next.q));
-	const float dir   = (angle >= (M_PI / 2)) ? -1.0f : 1.0f;
+	const float f = (time - last.time) / span;
+
+	/* If the angle is > 90° (dot product <= 0), flip one quaternion to
+	   take the shortest arc instead of wild jumps. */
+	const float dot = dotQuaternion(last.x, last.y, last.z, last.q, next.x, next.y, next.z, next.q);
+	const float dir = (dot <= 0.0f) ? -1.0f : 1.0f;
 
 	float x = f * dir * next.x + (1.0f - f) * last.x;
 	float y = f * dir * next.y + (1.0f - f) * last.y;

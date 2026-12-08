@@ -186,20 +186,27 @@ void MenuEquipment::callbackActive(Widget &widget) {
 			return;
 
 		if (tag == "BTN_EQUIP") {
-			int selectedIndex = getListBox("LB_ITEMS")->getSelectedIndex();
+			Odyssey::WidgetListBox *lbItems = getListBox("LB_ITEMS");
+			if (!lbItems)
+				return;
+			int selectedIndex = lbItems->getSelectedIndex();
 			if (selectedIndex < 0 || selectedIndex > static_cast<int>(_visibleItems.size()))
 				return; // Nothing (valid) selected; row 0 is "none" and unequips.
 			Common::UString itemTag = selectedIndex > 0 ? _visibleItems[selectedIndex - 1] : "";
 
 			// Not without the proficiencies (as KotOR.js' CanEquipItem).
-			if ((selectedIndex > 0) && !_usableItems[selectedIndex - 1])
+			if ((selectedIndex > 0) &&
+			    (static_cast<size_t>(selectedIndex - 1) >= _usableItems.size() || !_usableItems[selectedIndex - 1]))
 				return;
 
 			KotORBase::Creature *pc = _module->getPC();
 			KotORBase::Creature *partyLeader = _module->getPartyLeader();
+			if (!pc || !partyLeader)
+				return;
 			partyLeader->equipItem(itemTag, _selectedSlot, pc->getCreatureInfo());
 			KotORBase::refreshCreatureEquipmentUpgrades(*partyLeader, *_module);
-			_module->getCurrentArea()->addToObjectMap(partyLeader);
+			if (KotORBase::Area *area = _module->getCurrentArea())
+				area->addToObjectMap(partyLeader);
 
 			fillEquipedItems();
 			fillEquipableItemsList();
@@ -227,12 +234,15 @@ void MenuEquipment::callbackActive(Widget &widget) {
 
 void MenuEquipment::callbackKeyInput(const Events::Key &key, const Events::EventType &type) {
 	if (type == Events::kEventKeyDown) {
+		Odyssey::WidgetListBox *lbItems = getListBox("LB_ITEMS");
+		if (!lbItems)
+			return;
 		switch (key) {
 			case Events::kKeyUp:
-				getListBox("LB_ITEMS")->selectPreviousItem();
+				lbItems->selectPreviousItem();
 				break;
 			case Events::kKeyDown:
-				getListBox("LB_ITEMS")->selectNextItem();
+				lbItems->selectNextItem();
 				break;
 			default:
 				break;
@@ -263,14 +273,18 @@ void MenuEquipment::fillEquipedItems() {
 }
 
 Common::UString MenuEquipment::getEquipedItemIcon(KotORBase::InventorySlot slot) const {
-	KotORBase::Item *item = _module->getPartyLeader()->getEquipedItem(slot);
+	KotORBase::Creature *leader = _module->getPartyLeader();
+	KotORBase::Item *item = leader ? leader->getEquipedItem(slot) : nullptr;
 	return item ? item->getIcon() : "";
 }
 
 void MenuEquipment::fillEquipableItemsList() {
-	KotORBase::Inventory &inv = _module->getPC()->getInventory();
-
+	KotORBase::Creature *pc = _module->getPC();
 	Odyssey::WidgetListBox *lbItems = getListBox("LB_ITEMS");
+	if (!pc || !lbItems)
+		return;
+
+	KotORBase::Inventory &inv = pc->getInventory();
 	lbItems->removeAllItems();
 	lbItems->addItem("None|inone|1");
 
