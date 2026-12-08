@@ -43,6 +43,7 @@
 #include "src/aurora/2dafile.h"
 #include "src/aurora/gff3file.h"
 #include "src/aurora/gff3writer.h"
+#include "src/aurora/nwscript/ncsfile.h"
 
 #include "src/engines/kotorbase/creatureinfo.h"
 #include "src/engines/kotorbase/effect.h"
@@ -441,4 +442,19 @@ GTEST_TEST(KotORNWScriptFuncs, doorActionConstantsMatchNwscript) {
 
 GTEST_TEST(KotORNWScriptFuncs, poisonEffectUsesDedicatedType) {
 	EXPECT_EQ(static_cast<int>(kKotOREffectPoison), 33);
+}
+
+GTEST_TEST(KotORNWScriptFuncs, ncsInfiniteLoopTerminatesViaInstructionLimit) {
+	// Minimal valid NCS V1.0 script: 8-byte header, 5-byte size op (0x42, len=19),
+	// and a 6-byte JMP 0 (0x1D 0x00 0x00000000) that jumps back to itself forever.
+	static const byte kLoopScript[19] = {
+		'N', 'C', 'S', ' ', 'V', '1', '.', '0',
+		0x42, 0x00, 0x00, 0x00, 0x13,
+		0x1D, 0x00, 0x00, 0x00, 0x00, 0x00
+	};
+
+	Aurora::NWScript::NCSFile ncs(new Common::MemoryReadStream(kLoopScript, sizeof(kLoopScript)));
+	// Must return cleanly when the VM instruction limit triggers instead of hanging forever.
+	ncs.run(static_cast<Aurora::NWScript::Object *>(nullptr), nullptr);
+	SUCCEED();
 }

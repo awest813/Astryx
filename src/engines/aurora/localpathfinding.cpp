@@ -139,10 +139,16 @@ bool LocalPathfinding::buildWalkmeshAround(std::vector<glm::vec3> &path, float h
 	glm::vec2 lastPoint = path.back();
 	glm::vec2 anglePoint = path[1];
 
-	// Compute the angle with the vertical .
+	// Compute the angle with the vertical.
 	glm::vec2 relatAnglePoint = anglePoint - glm::vec2(path[0]);
-	_angle = acos(relatAnglePoint[1] / glm::length(relatAnglePoint));
-	if (relatAnglePoint[0] > 0.f) _angle = M_PI - _angle;
+	const float relatLen = glm::length(relatAnglePoint);
+	if (relatLen > 1e-6f) {
+		const float cosAngle = CLIP(relatAnglePoint[1] / relatLen, -1.0f, 1.0f);
+		_angle = acos(cosAngle);
+		if (relatAnglePoint[0] > 0.f) _angle = M_PI - _angle;
+	} else {
+		_angle = 0.0f;
+	}
 
 	// Work in the virtual plan centered in (_xCenter, _yCenter) and rotated by an angle _angle
 	// in the XY plan.

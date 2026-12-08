@@ -82,6 +82,7 @@ bool DialogGUI::isComputer() const {
 
 void DialogGUI::startConversation(const Common::UString &name, Aurora::NWScript::Object *owner) {
 	try {
+		stopSounds();
 		releaseStunts();
 		_module.clearDialogPlaceableCamera();
 		_dlg = std::make_unique<Aurora::DLGFile>(name, owner);
@@ -93,6 +94,7 @@ void DialogGUI::startConversation(const Common::UString &name, Aurora::NWScript:
 		refresh();
 	} catch (Common::Exception &e) {
 		warning("Failed to start conversation %s: %s", name.c_str(), e.what());
+		stopConversation();
 	}
 }
 
@@ -686,7 +688,7 @@ void DialogGUI::armAutoAdvance(const Aurora::DLGFile::Line &entry,
 }
 
 void DialogGUI::update(float frameTime) {
-	if (!_isActive || !_autoAdvance)
+	if (!_isActive || !_autoAdvance || _module.isConversationPaused())
 		return;
 
 	if (_autoAdvanceDelay < 0.0f) {
@@ -726,7 +728,7 @@ void DialogGUI::stopSounds() {
 }
 
 void DialogGUI::pickReply(int index) {
-	if ((int)_replyIds.size() <= index)
+	if (!_dlg || index < 0 || static_cast<size_t>(index) >= _replyIds.size())
 		return;
 
 	// Actors are still acting out the line (ActionPauseConversation).
@@ -764,7 +766,11 @@ void DialogGUI::makeLookAtPC(const Common::UString &tag) {
 	if (!pc)
 		return;
 
-	Object *o = _module.getCurrentArea()->getObjectByTag(tag);
+	Area *area = _module.getCurrentArea();
+	if (!area)
+		return;
+
+	Object *o = area->getObjectByTag(tag);
 	if (!o)
 		return;
 
@@ -786,7 +792,11 @@ void DialogGUI::makeLookAtPC(const Common::UString &tag) {
 }
 
 void DialogGUI::playDefaultAnimations(const Common::UString &tag) {
-	Object *o = _module.getCurrentArea()->getObjectByTag(tag);
+	Area *area = _module.getCurrentArea();
+	if (!area)
+		return;
+
+	Object *o = area->getObjectByTag(tag);
 	if (!o)
 		return;
 
@@ -799,7 +809,11 @@ void DialogGUI::playDefaultAnimations(const Common::UString &tag) {
 }
 
 void DialogGUI::playTalkAnimations(const Common::UString &tag) {
-	Object *o = _module.getCurrentArea()->getObjectByTag(tag);
+	Area *area = _module.getCurrentArea();
+	if (!area)
+		return;
+
+	Object *o = area->getObjectByTag(tag);
 	if (!o)
 		return;
 

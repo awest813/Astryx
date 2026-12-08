@@ -175,21 +175,25 @@ float AStar::getEuclideanDistance(float xA, float yA, float xB, float yB) const 
 }
 
 void AStar::reconstructPath(Node &endNode, std::vector<Node> &closedList, std::vector<uint32_t> &path) {
-	Node &cNode = endNode;
-	path.push_back(endNode.face);
-	path.push_back(endNode.parent);
+	Node cNode = endNode;
+	path.push_back(cNode.face);
 
-	while (cNode.parent != UINT32_MAX) {
+	const size_t maxSteps = closedList.size() + 1;
+	size_t steps = 0;
+	while (cNode.parent != UINT32_MAX && steps < maxSteps) {
+		bool found = false;
 		for (std::vector<Node>::iterator n = closedList.begin(); n != closedList.end(); ++n) {
 			if (cNode.parent != (*n).face)
 				continue;
 
 			cNode = (*n);
-			if (cNode.parent != UINT32_MAX)
-				path.push_back(cNode.parent);
-
+			path.push_back(cNode.face);
+			found = true;
 			break;
 		}
+		if (!found)
+			break;
+		++steps;
 	}
 	std::reverse(path.begin(), path.end());
 }

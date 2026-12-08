@@ -404,8 +404,15 @@ const Variable &NCSFile::execute(const ObjectReference owner, const ObjectRefere
 	_owner     = owner;
 	_triggerer = triggerer;
 
-	while (executeStep())
-		;
+	static const uint32_t kMaxInstructions = 1000000;
+	uint32_t instructions = 0;
+	while (executeStep()) {
+		if (++instructions >= kMaxInstructions) {
+			warning("NCSFile::execute(): Script \"%s\" exceeded max instruction limit (%u); aborting",
+			        _name.c_str(), kMaxInstructions);
+			break;
+		}
+	}
 
 	if (!_stack.empty())
 		_return = _stack.top();

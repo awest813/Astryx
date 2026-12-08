@@ -125,6 +125,12 @@ void Pathfinding::smoothPath(float startX, float startY, float endX, float endY,
 
 	// Fill the tunnel vector and the related left/right vector.
 	getVerticesTunnel(facePath, tunnel, tunnelLeftRight);
+	if (tunnel.size() != tunnelLeftRight.size()) {
+		// Degenerate walkmesh faces produced mismatched tunnel parity: fall back to direct segment.
+		path.push_back(start);
+		path.push_back(end);
+		return;
+	}
 	// Add the ending point.
 	tunnel.push_back(end);
 	tunnel.push_back(end);
@@ -136,7 +142,14 @@ void Pathfinding::smoothPath(float startX, float startY, float endX, float endY,
 	uint32_t feeler[2] = {0, 0};
 	glm::vec3 feelerVector[2] = {glm::vec3(0.f, 0.f, 0.f), glm::vec3(0.f, 0.f, 0.f)};
 
-	for (size_t c = 1; c < tunnel.size(); ++c ) {
+	const size_t maxIterations = tunnel.size() * tunnel.size() + 64;
+	size_t iterations = 0;
+	for (size_t c = 1; c < tunnel.size(); ++c) {
+		if (++iterations > maxIterations) {
+			warning("Pathfinding::smoothPath(): funnel exceeded iteration cap; using direct fallback");
+			funnelIdx.clear();
+			break;
+		}
 		// Get the vector between the apex and the next vertex on the path of faces.
 		glm::vec3 v = tunnel[c] - tunnel[apex];
 
@@ -224,8 +237,12 @@ void Pathfinding::getVerticesTunnel(std::vector<uint32_t> &facePath, std::vector
 				break;
 			}
 
-			if (startVert == _polygonEdges)
-				error("No different vertices found");
+			if (startVert == _polygonEdges) {
+				warning("Pathfinding::getVerticesTunnel(): degenerate adjacent faces share all vertices");
+				tunnel.clear();
+				tunnelLeftRight.clear();
+				return;
+			}
 
 			tunnel.push_back(pVerts[(startVert + 1) % _polygonEdges]);
 			tunnel.push_back(pVerts[(startVert + 2) % _polygonEdges]);

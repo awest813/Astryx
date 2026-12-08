@@ -1264,7 +1264,7 @@ void Module::runCinematicBeat(float duration) {
 
 	while (elapsed < duration && isRunning() && !EventMan.quitRequested()) {
 		const uint32_t now = SDL_GetTicks();
-		_frameTime = (now - _prevTimestamp) / 1000.f;
+		_frameTime = CLIP((now - _prevTimestamp) / 1000.f, 0.0f, 0.25f);
 		_prevTimestamp = now;
 		elapsed += _frameTime;
 
@@ -1302,7 +1302,15 @@ void Module::playMovie(const Common::UString &resRef, bool allowSkip) {
 
 	_moviePlaying = true;
 	const int videoEffect = getGlobalNumber("__video_effect");
-	::Engines::playVideo(resRef, allowSkip, videoEffect >= 0 ? videoEffect : -1);
+	try {
+		::Engines::playVideo(resRef, allowSkip, videoEffect >= 0 ? videoEffect : -1);
+	} catch (...) {
+		_moviePlaying = false;
+		for (uint32_t i = 0; i < locksHeld; i++)
+			GfxMan.lockFrame();
+		updateFrameTimestamp();
+		throw;
+	}
 	_moviePlaying = false;
 
 	for (uint32_t i = 0; i < locksHeld; i++)
@@ -1336,7 +1344,7 @@ void Module::playMovieQueue(bool canSkip) {
 	debugC(Common::kDebugEngineLogic, 1, "PlayMovieQueue (canSkip: %d, count: %zu)",
 	       canSkip ? 1 : 0, _movieQueue.size());
 
-	while (!_movieQueue.empty()) {
+	while (!_movieQueue.empty() && !EventMan.quitRequested()) {
 		Common::UString movie = _movieQueue.front();
 		_movieQueue.erase(_movieQueue.begin());
 		playMovie(movie, canSkip);
@@ -1371,7 +1379,7 @@ void Module::processEventQueue() {
 		return;
 
 	uint32_t now = SDL_GetTicks();
-	_frameTime = (now - _prevTimestamp) / 1000.f;
+	_frameTime = CLIP((now - _prevTimestamp) / 1000.f, 0.0f, 0.25f);
 	_prevTimestamp = now;
 
 	// The party has fallen: the world slows down as the screen fades.
@@ -1949,12 +1957,13 @@ void Module::updateSelection() {
 
 void Module::handleDelayedInteractions() {
 	if (_delayedContainer) {
-		openContainer(_delayedContainer);
+		Object *container = _delayedContainer;
 		_delayedContainer = nullptr;
+		openContainer(container);
 	}
 	if (_delayedConversation) {
-		startConversation(_delayedConversation->name, _delayedConversation->owner);
-		_delayedConversation.reset();
+		std::unique_ptr<DelayedConversation> conversation = std::move(_delayedConversation);
+		startConversation(conversation->name, conversation->owner);
 	}
 }
 
@@ -2605,17 +2614,27 @@ void Module::reviveParty() {
 void Module::handleActions() {
 	uint32_t now = EventMan.getTimestamp();
 
-	while (!_delayedActions.empty()) {
-		ActionQueue::iterator action = _delayedActions.begin();
+	static const uint32_t kMaxActionsPerTick = 256;
+	uint32_t executed = 0;
 
-		if (now < action->timestamp)
+	while (!_delayedActions.empty() && executed < kMaxActionsPerTick) {
+		ActionQueue::iterator it = _delayedActions.begin();
+
+		if (now < it->timestamp)
 			break;
 
-		if (action->type == kActionScript)
-			ScriptContainer::runScript(action->script, action->state,
-			                           action->owner, action->triggerer);
+		// Copy and erase BEFORE running the script: runScript() may unload/change
+		// the module (clearing _delayedActions) or queue new delayed actions.
+		const Action action = *it;
+		_delayedActions.erase(it);
+		++executed;
 
-		_delayedActions.erase(action);
+		if (action.type == kActionScript) {
+			if (action.owner.getId() != Aurora::kObjectIDInvalid && !*action.owner)
+				continue;
+			ScriptContainer::runScript(action.script, action.state,
+			                           action.owner, action.triggerer);
+		}
 	}
 }
 

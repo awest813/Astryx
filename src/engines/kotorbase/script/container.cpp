@@ -169,6 +169,20 @@ bool ScriptContainer::runScript(const Common::UString &script,
 	if (script.empty())
 		return true;
 
+	static const int kMaxScriptRecursionDepth = 32;
+	static thread_local int sRecursionDepth = 0;
+	if (sRecursionDepth >= kMaxScriptRecursionDepth) {
+		warning("ScriptContainer::runScript(): max recursion depth (%d) reached for \"%s\"; aborting",
+		        kMaxScriptRecursionDepth, script.c_str());
+		return false;
+	}
+
+	struct DepthGuard {
+		int &depth;
+		explicit DepthGuard(int &d) : depth(d) { ++depth; }
+		~DepthGuard() { --depth; }
+	} guard(sRecursionDepth);
+
 	try {
 		Aurora::NWScript::NCSFile ncs(script);
 

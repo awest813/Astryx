@@ -245,10 +245,11 @@ void CameraController::processRotation(float frameTime) {
 		const float smoothT = t * t * (3.0f - 2.0f * t);
 
 		float diff = _restoreDestYaw - _restoreStartYaw;
-		while (diff < -static_cast<float>(M_PI))
-			diff += 2.0f * static_cast<float>(M_PI);
-		while (diff > static_cast<float>(M_PI))
-			diff -= 2.0f * static_cast<float>(M_PI);
+		if (!std::isfinite(diff)) {
+			diff = 0.0f;
+		} else {
+			diff = std::remainder(diff, 2.0f * static_cast<float>(M_PI));
+		}
 
 		_yaw = _restoreStartYaw + diff * smoothT;
 		_pitch = _restoreStartPitch + (_restoreDestPitch - _restoreStartPitch) * smoothT;
