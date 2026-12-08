@@ -106,6 +106,13 @@ public:
 	int getDamageResistance(int damageType) const;
 	/** Percentage damage immunity (0..100) for @p damageType bitmask (itempropdef row 17). */
 	int getDamageImmunityPercent(int damageType) const;
+	/** On-Hit item property (itempropdef row 32: Stun, Slow, Poison, Horror, Droid Stun). */
+	struct OnHitEffect {
+		int subtype { 0 };
+		int dc { 14 };
+		int chancePercent { 50 };
+	};
+	std::vector<OnHitEffect> getOnHitEffects() const;
 	/** The spells.2da rows the item's CastSpell properties cast. */
 	std::vector<int> getCastSpells() const;
 	/** The spells the consumable item template @p resRef (medpac, stim, grenade...) casts

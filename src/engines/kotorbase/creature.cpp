@@ -2243,11 +2243,16 @@ void Creature::applyEffectPart(const Engines::KotORBase::Effect &effect, float d
 			modifier(effect.getAmount(), 0, effect.getLimit());
 			break;
 		case kKotOREffectKnockdown:
-			timed(kEffectKnockdown, 3.0f);
+			if (!isImmune(kImmunityTypeKnockdown))
+				timed(kEffectKnockdown, 3.0f);
 			break;
 		case kKotOREffectStunned:
+			if (!isImmune(kImmunityTypeStun) && !isImmune(kImmunityTypeMindSpells))
+				timed(kEffectStun, 6.0f);
+			break;
 		case kKotOREffectParalyze:
-			timed(kEffectStun, 6.0f);
+			if (!isImmune(kImmunityTypeParalysis) && !isImmune(kImmunityTypeMindSpells))
+				timed(kEffectStun, 6.0f);
 			break;
 		case kKotOREffectHaste:
 			timed(kEffectSpeed, durationOverride >= 0.0f ? durationOverride : 30.0f, 50);
@@ -2702,10 +2707,22 @@ void Creature::executeAttack(Object *target,
 			damage = MAX(1, (damage * 3 + 1) / 2);
 	}
 	int damageType = kDamageTypeBludgeoning;
-	if (rightWeapon && rightWeapon->isRangedWeapon())
-		damageType = kDamageTypeEnergy;
-	else if (rightWeapon)
-		damageType = kDamageTypeSlashing;
+	bool isIonWeapon = false;
+	if (rightWeapon) {
+		const Common::UString wClass = rightWeapon->getItemClass().toLower();
+		const Common::UString wTag = rightWeapon->getTag().toLower();
+		isIonWeapon = wClass.contains("ion") || wTag.contains("ion");
+		if (isIonWeapon || rightWeapon->isRangedWeapon() || hasLightsaberEquipped())
+			damageType = kDamageTypeEnergy;
+		else if (rightWeapon->getWeaponWield() == kWeaponWieldBaton)
+			damageType = kDamageTypeBludgeoning;
+		else
+			damageType = kDamageTypeSlashing;
+	}
+	// Ion weapons deal bonus anti-droid damage (+1d6) against droids.
+	if (isIonWeapon && targetCreature && targetCreature->getRace() == kRaceDroid)
+		damage += RNG.getNext(1, 7);
+
 	if (targetCreature) {
 		int immunity = targetCreature->getDamageImmunityPercent(damageType);
 		if (immunity > 0)
@@ -2718,6 +2735,10 @@ void Creature::executeAttack(Object *target,
 			if (concealRoll <= targetCreature->getConcealment()) {
 				recordAttackResult(kAttackResultMiss, weaponUsed);
 				debugC(Common::kDebugEngineLogic, 1, "Attack concealed against \"%s\"", target->getTag().c_str());
+				if (Module *mod = area ? area->getModule() : nullptr) {
+					if (isFeedbackEnabled(kFeedbackFloatingNumbers))
+						mod->showFloatingText(target, "Miss");
+				}
 				return;
 			}
 		}
@@ -2726,6 +2747,50 @@ void Creature::executeAttack(Object *target,
 			damage = MAX(1, damage - 2);
 		damage = targetCreature->absorbDamage(damage, damageType);
 		targetCreature->recordDamageTaken(damage, damageType, this);
+
+		// Weapon On-Hit properties (Stun Baton, Bondar crystal, Poison blades, Ion Droid Stun, etc.).
+		auto applyWeaponOnHit = [&](const Item *w) {
+			if (!w)
+				return;
+			for (const Item::OnHitEffect &onHit : w->getOnHitEffects()) {
+				if (RNG.getNext(1, 101) > onHit.chancePercent)
+					continue;
+				switch (onHit.subtype) {
+					case 0: // Stun
+						if (!targetCreature->isImmune(kImmunityTypeStun) &&
+						    !targetCreature->isImmune(kImmunityTypeMindSpells) &&
+						    !targetCreature->rollSavingThrow(kSavingThrowFortitude, onHit.dc))
+							targetCreature->applyEffect(kEffectStun, 6.0f);
+						break;
+					case 1: // Slow
+						if (!targetCreature->rollSavingThrow(kSavingThrowWill, onHit.dc))
+							targetCreature->applyEffect(Effect(kKotOREffectMovementSpeedDecrease, 50), 12.0f);
+						break;
+					case 2: // Poison
+						if (!targetCreature->isImmune(kImmunityTypePoison) &&
+						    !targetCreature->rollSavingThrow(kSavingThrowFortitude, onHit.dc))
+							targetCreature->applyEffect(Effect(kKotOREffectPoison, 2, 6), 6.0f);
+						break;
+					case 3: // Horror / Fear
+						if (!targetCreature->isImmune(kImmunityTypeFear) &&
+						    !targetCreature->isImmune(kImmunityTypeMindSpells) &&
+						    !targetCreature->rollSavingThrow(kSavingThrowWill, onHit.dc))
+							targetCreature->applyEffect(kEffectStun, 6.0f);
+						break;
+					case 4: // Droid Stun
+						if (targetCreature->getRace() == kRaceDroid &&
+						    !targetCreature->isImmune(kImmunityTypeStun) &&
+						    !targetCreature->rollSavingThrow(kSavingThrowFortitude, onHit.dc))
+							targetCreature->applyEffect(Effect(kKotOREffectDroidStun), 6.0f);
+						break;
+					default:
+						break;
+				}
+			}
+		};
+		applyWeaponOnHit(rightWeapon);
+		if (leftWeapon && !ranged)
+			applyWeaponOnHit(leftWeapon);
 
 		// Critical Strike / Sniper Shot stun on hit (Fortitude save DC = level + STR/INT mod).
 		const bool isCritStrike = (activeFeat == kFeatCriticalStrike ||
@@ -2774,9 +2839,13 @@ void Creature::executeAttack(Object *target,
 		mod->addMessage(Common::String::format("%s -> %s: %s (%d + %d = %d vs AC %d) for %d dmg",
 			aName.c_str(), tName.c_str(), isCrit ? "Critical Hit" : "Hit",
 			d20, attackBonus, attackRoll, targetAC, damage));
-		if (isFeedbackEnabled(kFeedbackFloatingNumbers))
-			mod->showFloatingText(target, isCrit ? Common::String::format("Crit -%d", damage)
-			                                     : Common::String::format("-%d", damage));
+		if (isFeedbackEnabled(kFeedbackFloatingNumbers)) {
+			if (damage <= 0)
+				mod->showFloatingText(target, "Absorbed");
+			else
+				mod->showFloatingText(target, isCrit ? Common::String::format("Crit -%d", damage)
+				                                     : Common::String::format("-%d", damage));
+		}
 	}
 	// A Min1HP target left at 1 HP is still alive: no kill bookkeeping.
 	if (hp <= 0) {

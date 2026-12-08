@@ -230,6 +230,26 @@ int Item::getDamageImmunityPercent(int damageType) const {
 	return total > 100 ? 100 : total;
 }
 
+std::vector<Item::OnHitEffect> Item::getOnHitEffects() const {
+	static const int kChanceTable[] = { 25, 50, 75, 100 };
+	std::vector<OnHitEffect> effects;
+	for (const ItemPropertyData &prop : _properties) {
+		if (prop.type != kItemPropertyOnHit)
+			continue;
+		OnHitEffect e;
+		e.subtype = prop.subtype;
+		// iprp_onhitcost: DC = 10 + costValue * 2 (typical range 14..26).
+		e.dc = (prop.costValue > 0) ? (10 + prop.costValue * 2) : 14;
+		// iprp_onhitdc / param1Value: 0=25%, 1=50%, 2=75%, 3=100% (default 50%).
+		if (prop.param1Value >= 0 && prop.param1Value < 4)
+			e.chancePercent = kChanceTable[prop.param1Value];
+		else
+			e.chancePercent = 50;
+		effects.push_back(e);
+	}
+	return effects;
+}
+
 int Item::getEnhancementBonus() const {
 	return getPropertyBonusSum(kItemPropertyEnhancementBonus);
 }
