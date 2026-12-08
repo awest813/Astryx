@@ -116,6 +116,7 @@ public:
 private:
 	void readNodeControllers(Model_KotOR::ParserContext &ctx, uint32_t offset,
 	                         uint32_t count, std::vector<float> &dataFloat, std::vector<uint32_t> &dataInt);
+	void readLight(Model_KotOR::ParserContext &ctx);
 	void readPositionController(uint8_t columnCount, uint16_t rowCount, uint16_t timeIndex,
 	                            uint16_t dataIndex, std::vector<float> &data);
 	void readOrientationController(uint8_t columnCount, uint16_t rowCount, uint16_t timeIndex,

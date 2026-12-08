@@ -223,7 +223,7 @@ void Functions::getHasSkill(Aurora::NWScript::FunctionContext &ctx) {
 		return;
 	}
 
-	ctx.getReturn() = creature->getSkillRank(KotORBase::Skill(nSkill)) > 0;
+	ctx.getReturn() = creature->hasSkill(KotORBase::Skill(nSkill)) ? 1 : 0;
 }
 
 void Functions::getSkillRank(Aurora::NWScript::FunctionContext &ctx) {

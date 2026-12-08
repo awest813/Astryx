@@ -834,16 +834,84 @@ void Area::show() {
 	else
 		GfxMan.resetFog();
 
+	// Collect dynamic room MDL lights (e.g. Taris Upper/Lower City, Cantina, Undercity, Sewers).
+	std::vector<Graphics::GraphicsManager::WorldPointLight> roomPointLights;
+	float keyLightR = 0.0f, keyLightG = 0.0f, keyLightB = 0.0f;
+	float keyLightRadius = 0.0f;
+	for (const auto &room : _rooms) {
+		Graphics::Aurora::Model *roomModel = room ? room->getModel() : nullptr;
+		if (!roomModel)
+			continue;
+		float rx = 0.0f, ry = 0.0f, rz = 0.0f;
+		roomModel->getPosition(rx, ry, rz);
+		for (Graphics::Aurora::ModelNode *node : roomModel->getNodes()) {
+			const Graphics::Aurora::ModelNode::Light *light = node ? node->getLight() : nullptr;
+			if (!light || !light->affectDynamic || light->ambientOnly || light->radius < 1.0f)
+				continue;
+			const float mult = std::clamp(light->multiplier, 0.0f, 2.0f);
+			const float lr = std::clamp(light->color[0] * mult, 0.0f, 1.0f);
+			const float lg = std::clamp(light->color[1] * mult, 0.0f, 1.0f);
+			const float lb = std::clamp(light->color[2] * mult, 0.0f, 1.0f);
+			if (lr + lg + lb < 0.05f)
+				continue;
+
+			// Huge-radius lights (e.g. Taris auroralight01 with radius >= 50) act as area key lights.
+			if (light->radius >= 50.0f) {
+				if (light->radius > keyLightRadius) {
+					keyLightRadius = light->radius;
+					keyLightR = lr;
+					keyLightG = lg;
+					keyLightB = lb;
+				}
+				continue;
+			}
+
+			float wx = rx, wy = ry, wz = rz;
+			for (const Graphics::Aurora::ModelNode *p = node; p; p = p->getParent()) {
+				float px = 0.0f, py = 0.0f, pz = 0.0f;
+				p->getPosition(px, py, pz);
+				wx += px;
+				wy += py;
+				wz += pz;
+			}
+
+			Graphics::GraphicsManager::WorldPointLight pl;
+			pl.x = wx;
+			pl.y = wy;
+			pl.z = wz;
+			pl.r = lr * 0.65f;
+			pl.g = lg * 0.65f;
+			pl.b = lb * 0.65f;
+			pl.radius = light->radius;
+			roomPointLights.push_back(pl);
+		}
+	}
+
 	// Configure directional + ambient lighting for unlightmapped dynamic objects (creatures, doors, placeables).
-	float ambR = 0.58f, ambG = 0.58f, ambB = 0.60f;
-	float diffR = 0.62f, diffG = 0.62f, diffB = 0.60f;
+	float ambR = 0.52f, ambG = 0.52f, ambB = 0.55f;
+	float diffR = 0.55f, diffG = 0.55f, diffB = 0.54f;
 	if (_are) {
 		const uint32_t dynAmb = _are->getTopLevel().getUint("DynAmbientColor", 0);
 		if (dynAmb != 0) {
 			// Retail .are color is 0x00BBGGRR; clamp floors so dark interiors stay legible while keeping mood tint.
-			ambR = std::clamp((static_cast<float>( dynAmb        & 0xFF) / 255.0f) * 1.35f + 0.20f, 0.30f, 0.85f);
-			ambG = std::clamp((static_cast<float>((dynAmb >>  8) & 0xFF) / 255.0f) * 1.35f + 0.20f, 0.30f, 0.85f);
-			ambB = std::clamp((static_cast<float>((dynAmb >> 16) & 0xFF) / 255.0f) * 1.35f + 0.20f, 0.30f, 0.85f);
+			const float rawR = static_cast<float>( dynAmb        & 0xFF) / 255.0f;
+			const float rawG = static_cast<float>((dynAmb >>  8) & 0xFF) / 255.0f;
+			const float rawB = static_cast<float>((dynAmb >> 16) & 0xFF) / 255.0f;
+			ambR = std::clamp(rawR * 1.25f + 0.18f, 0.26f, 0.82f);
+			ambG = std::clamp(rawG * 1.25f + 0.18f, 0.26f, 0.82f);
+			ambB = std::clamp(rawB * 1.25f + 0.18f, 0.26f, 0.82f);
+
+			// When SunDiffuseColor is 0 (as in all Taris modules), tint the directional key light
+			// from the room's primary MDL key light if present, else a soft lift of DynAmbientColor.
+			if (keyLightRadius > 0.0f) {
+				diffR = std::clamp(keyLightR * 0.70f + 0.15f, 0.30f, 0.85f);
+				diffG = std::clamp(keyLightG * 0.70f + 0.15f, 0.30f, 0.85f);
+				diffB = std::clamp(keyLightB * 0.70f + 0.15f, 0.30f, 0.85f);
+			} else {
+				diffR = std::clamp(rawR * 0.65f + 0.32f, 0.34f, 0.80f);
+				diffG = std::clamp(rawG * 0.65f + 0.32f, 0.34f, 0.80f);
+				diffB = std::clamp(rawB * 0.65f + 0.32f, 0.34f, 0.80f);
+			}
 		}
 		const uint32_t sunDiff = _are->getTopLevel().getUint("SunDiffuseColor", 0);
 		if (sunDiff != 0) {
@@ -853,6 +921,7 @@ void Area::show() {
 		}
 	}
 	GfxMan.setWorldLighting(true, ambR, ambG, ambB, diffR, diffG, diffB);
+	GfxMan.setWorldPointLights(roomPointLights);
 
 	GfxMan.unlockFrame();
 
@@ -1817,8 +1886,41 @@ void Area::detectTraps(Creature &creature, bool rollDice) {
 		_lastTrapDetected[creature.getID()] = trigger->getID();
 
 		// The mine's model can now be clicked on.
-		if (!wasDetected)
+		if (!wasDetected) {
 			addToObjectMap(trigger);
+			if (_module)
+				_module->showFloatingText(trigger, "Mine Detected");
+		}
+	}
+
+	// Also detect traps armed on doors and placeables (containers, consoles).
+	for (const auto &obj : _objects) {
+		Situated *situated = ObjectContainer::toSituated(obj.get());
+		if (!situated)
+			continue;
+
+		const Trap &trap = situated->getTrap();
+		if (!trap.isActive() || !trap.isDetectable() || trap.isDetectedBy(creature.getID()))
+			continue;
+
+		float tx, ty, tz;
+		situated->getPosition(tx, ty, tz);
+		if (glm::distance(glm::vec2(x, y), glm::vec2(tx, ty)) > TrapRules::kDetectRange)
+			continue;
+
+		const int roll = TrapRules::checkRoll(rollDice, 10, RNG.getNext(1, 21));
+		if (!TrapRules::detects(awareness, roll, trap.getDetectDC()))
+			continue;
+
+		debugC(Common::kDebugEngineLogic, 1, "\"%s\" spotted trap on \"%s\" (Awareness %d + %d vs DC %d)",
+		       creature.getTag().c_str(), situated->getTag().c_str(), awareness, roll, trap.getDetectDC());
+
+		const bool wasDetected = trap.isDetected();
+		situated->setTrapDetectedBy(&creature);
+		_lastTrapDetected[creature.getID()] = situated->getID();
+
+		if (!wasDetected && _module)
+			_module->showFloatingText(situated, "Trap Detected");
 	}
 }
 

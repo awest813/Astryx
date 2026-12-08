@@ -71,10 +71,22 @@ ModelNode::Dangly::Dangly() : period(1.0f), tightness(1.0f), displacement(1.0f),
 ModelNode::MeshData::MeshData() : rawMesh(0), envMapMode(kModeEnvironmentBlendedUnder) {
 }
 
+ModelNode::Light::Light() : radius(0.0f), multiplier(1.0f), priority(5),
+	ambientOnly(false), dynamic(false), affectDynamic(true) {
+	color[0] = 1.0f;
+	color[1] = 1.0f;
+	color[2] = 1.0f;
+}
+
 ModelNode::Mesh::Mesh() : shininess(1.0f), alpha(1.0f), tilefade(0), render(false),
 	shadow(false), beaming(false), inheritcolor(false), rotatetexture(false),
 	isTransparent(false), hasTransparencyHint(false), transparencyHint(false),
-	data(0), dangly(0), skin(0) {
+	isBackgroundGeometry(false), data(0), dangly(0), skin(0) {
+	wirecolor[0] = wirecolor[1] = wirecolor[2] = 0.0f;
+	ambient[0]   = ambient[1]   = ambient[2]   = 1.0f;
+	diffuse[0]   = diffuse[1]   = diffuse[2]   = 1.0f;
+	specular[0]  = specular[1]  = specular[2]  = 0.0f;
+	selfIllum[0] = selfIllum[1] = selfIllum[2] = 0.0f;
 }
 
 ModelNode::MaterialConfiguration::MaterialConfiguration() :
@@ -749,22 +761,33 @@ void ModelNode::renderGeometryNormal(Mesh &mesh) {
 	if (customAlpha)
 		glColor4f(1.0f, 1.0f, 1.0f, effectiveAlpha);
 
-	// Apply area directional + ambient lighting to unlightmapped dynamic objects
-	// (creatures, placeables, doors, items — single-texture non-skybox/VFX meshes).
+	// Apply world-space directional + room MDL point lighting to unlightmapped
+	// dynamic objects (creatures, placeables, doors, items — single-texture non-skybox/VFX).
+	// Light positions and attenuation were bound in world space by GraphicsManager::renderWorld().
 	const bool applyObjectLighting =
 		GfxMan.isWorldLightingEnabled() &&
 		mesh.data->textures.size() == 1 &&
 		!isSkybox && !additiveBlending && !punchThrough && !isDecal && !isWater;
+	const size_t activePointLights = applyObjectLighting ? GfxMan.getActiveWorldPointLightCount() : 0;
+	const bool hasSelfIllum = applyObjectLighting &&
+		(mesh.selfIllum[0] > 0.001f || mesh.selfIllum[1] > 0.001f || mesh.selfIllum[2] > 0.001f);
 	if (applyObjectLighting) {
-		static const GLfloat kLightPos[4] = { 0.35f, 0.45f, 0.82f, 0.0f };
 		glEnable(GL_LIGHTING);
 		glEnable(GL_LIGHT0);
+		for (size_t k = 0; k < activePointLights; ++k)
+			glEnable(static_cast<GLenum>(GL_LIGHT1 + k));
 		glEnable(GL_NORMALIZE);
 		glEnable(GL_COLOR_MATERIAL);
 		glColorMaterial(GL_FRONT_AND_BACK, GL_AMBIENT_AND_DIFFUSE);
-		glLightfv(GL_LIGHT0, GL_POSITION, kLightPos);
-		glLightfv(GL_LIGHT0, GL_AMBIENT, GfxMan.getWorldAmbient());
-		glLightfv(GL_LIGHT0, GL_DIFFUSE, GfxMan.getWorldDiffuse());
+		if (hasSelfIllum) {
+			const GLfloat emission[4] = {
+				CLIP(mesh.selfIllum[0], 0.0f, 1.0f),
+				CLIP(mesh.selfIllum[1], 0.0f, 1.0f),
+				CLIP(mesh.selfIllum[2], 0.0f, 1.0f),
+				1.0f
+			};
+			glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, emission);
+		}
 	}
 
 	if (additiveBlending) {
@@ -777,8 +800,14 @@ void ModelNode::renderGeometryNormal(Mesh &mesh) {
 	mesh.data->rawMesh->renderImmediate();
 
 	if (applyObjectLighting) {
+		if (hasSelfIllum) {
+			static const GLfloat kZeroEmission[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+			glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, kZeroEmission);
+		}
 		glDisable(GL_COLOR_MATERIAL);
 		glDisable(GL_NORMALIZE);
+		for (size_t k = 0; k < activePointLights; ++k)
+			glDisable(static_cast<GLenum>(GL_LIGHT1 + k));
 		glDisable(GL_LIGHT0);
 		glDisable(GL_LIGHTING);
 	}
@@ -1307,6 +1336,10 @@ ModelNode::Mesh *ModelNode::getMesh() const {
 	}
 
 	return NULL; // No mesh found in the root state.
+}
+
+const ModelNode::Light *ModelNode::getLight() const {
+	return _light.get();
 }
 
 TextureHandle *ModelNode::getTextures(uint32_t &count) {

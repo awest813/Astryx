@@ -48,6 +48,8 @@ public:
 	/** Loop this animation of the room model. Return false if it has none. */
 	bool playAnimation(const Common::UString &anim);
 
+	Graphics::Aurora::Model *getModel() const { return _model.get(); }
+
 private:
 	Common::UString _resRef;
 	std::unique_ptr<Graphics::Aurora::Model> _model;

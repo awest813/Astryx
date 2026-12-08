@@ -392,9 +392,12 @@ enum BaseItem {
 enum FeatID {
 	kFeatImprovedJediDefense         =   1, ///< FEAT_ADVANCED_JEDI_DEFENSE
 	kFeatTwoWeaponFighting           =   3,
+	kFeatCaution                     =   7,
 	kFeatCriticalStrike              =   8,
 	kFeatImprovedTwoWeapon           =   9, ///< FEAT_TWO_WEAPON_ADVANCED
+	kFeatEmpathy                     =  10,
 	kFeatFlurry                      =  11,
+	kFeatGearHead                    =  12,
 	kFeatConditioning                =  13,
 	kFeatImprovedPowerAttack         =  17,
 	kFeatImprovedPowerBlast          =  18,
@@ -457,7 +460,13 @@ enum FeatID {
 	kFeatMasterSense                 = 109,
 	kFeatDueling                     = 113,
 	kFeatImprovedDueling             = 114,
-	kFeatMasterDueling               = 115
+	kFeatMasterDueling               = 115,
+	kFeatImprovedCaution             = 117,
+	kFeatMasterCaution               = 118,
+	kFeatImprovedGearHead            = 119,
+	kFeatMasterGearHead              = 120,
+	kFeatImprovedEmpathy             = 121,
+	kFeatMasterEmpathy               = 122
 };
 
 enum CameraMode {

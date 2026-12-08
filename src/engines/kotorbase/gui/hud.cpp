@@ -530,8 +530,11 @@ ActionMenuInput HUD::gatherActionMenuInput() {
 		input.targetCanBeBashed = situated && situated->canBeBashed();
 
 		Trigger *trigger = dynamic_cast<Trigger *>(target);
-		input.targetIsMine = trigger && trigger->isTrap() && trigger->isTrapActive() &&
-		                     trigger->isTrapDetected() && trigger->isTrapDisarmable();
+		const bool triggerMine = trigger && trigger->isTrap() && trigger->isTrapActive() &&
+		                         trigger->isTrapDetected() && trigger->isTrapDisarmable();
+		const bool situatedTrap = situated && situated->getTrapActive() &&
+		                          situated->getTrap().isDetected() && situated->getTrapDisarmable();
+		input.targetIsMine = triggerMine || situatedTrap;
 	}
 
 	for (const Creature::ItemPower &power : leader->getEquippedItemPowers())

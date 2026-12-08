@@ -295,10 +295,59 @@ float Creature::getRunRate() const {
 	return (_stealthMode ? _walkRate : _runRate) * getMovementSpeedMultiplier();
 }
 
+bool Creature::isTrainedOnlySkill(Skill skill) {
+	return skill == kSkillDemolitions || skill == kSkillStealth || skill == kSkillSecurity;
+}
+
+bool Creature::hasSkill(Skill skill) const {
+	if (skill < kSkillComputerUse || skill >= kSkillMAX)
+		return false;
+	if (isTrainedOnlySkill(skill))
+		return _info.getSkillRank(skill) > 0;
+	return getSkillRank(skill) > 0;
+}
+
 int Creature::getSkillRank(Skill skill) const {
+	if (skill < kSkillComputerUse || skill >= kSkillMAX)
+		return 0;
+
 	int baseRank = _info.getSkillRank(skill);
+	// Trained-only skills (Demolitions, Stealth, Security) cannot be used with
+	// zero base ranks unless boosted by an explicit skill effect or item bonus.
+	if (isTrainedOnlySkill(skill) && baseRank <= 0 &&
+	    _skillModifiers[static_cast<int>(skill)] <= 0 &&
+	    getEquipmentSkillBonus(skill) <= 0)
+		return 0;
+
 	int modified = baseRank + getSkillModifier(skill);
 	return (modified < 0) ? 0 : modified;
+}
+
+int Creature::getSkillFeatBonus(Skill skill) const {
+	switch (skill) {
+		case kSkillDemolitions:
+		case kSkillStealth:
+			if (hasFeat(kFeatMasterCaution))   return 3;
+			if (hasFeat(kFeatImprovedCaution)) return 2;
+			if (hasFeat(kFeatCaution))         return 1;
+			return 0;
+		case kSkillAwareness:
+		case kSkillPersuade:
+		case kSkillTreatInjury:
+			if (hasFeat(kFeatMasterEmpathy))   return 3;
+			if (hasFeat(kFeatImprovedEmpathy)) return 2;
+			if (hasFeat(kFeatEmpathy))         return 1;
+			return 0;
+		case kSkillComputerUse:
+		case kSkillRepair:
+		case kSkillSecurity:
+			if (hasFeat(kFeatMasterGearHead))   return 3;
+			if (hasFeat(kFeatImprovedGearHead)) return 2;
+			if (hasFeat(kFeatGearHead))         return 1;
+			return 0;
+		default:
+			return 0;
+	}
 }
 
 int Creature::getAbilityScore(Ability ability) const {
@@ -1754,20 +1803,20 @@ int Creature::getSkillModifier(Skill skill) const {
 	if (skill < kSkillComputerUse || skill >= kSkillMAX)
 		return 0;
 
-	int bonus = _skillModifiers[static_cast<int>(skill)] + getEquipmentSkillBonus(skill);
+	int bonus = _skillModifiers[static_cast<int>(skill)] + getEquipmentSkillBonus(skill) + getSkillFeatBonus(skill);
 
-	// Ability modifiers for skills
+	// Ability modifiers for skills (verified against retail skills.2da)
 	switch (skill) {
 		case kSkillComputerUse:
 		case kSkillDemolitions:
 		case kSkillRepair:
-		case kSkillSecurity:
 			bonus += getAbilityModifier(kAbilityIntelligence);
 			break;
 		case kSkillStealth:
 			bonus += getAbilityModifier(kAbilityDexterity);
 			break;
 		case kSkillAwareness:
+		case kSkillSecurity:
 		case kSkillTreatInjury:
 			bonus += getAbilityModifier(kAbilityWisdom);
 			break;

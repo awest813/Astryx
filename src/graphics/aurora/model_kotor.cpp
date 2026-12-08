@@ -115,6 +115,9 @@ static const uint32_t kControllerTypeSizeMid              = 484;
 static const uint32_t kControllerTypeSizeMid_Y            = 488;
 static const uint32_t kControllerTypeSelfIllumColor       = 100;
 static const uint32_t kControllerTypeAlpha                = 128;
+static const uint32_t kControllerTypeLightColor           =  76;
+static const uint32_t kControllerTypeLightRadius          =  88;
+static const uint32_t kControllerTypeLightMultiplier      = 140;
 
 namespace Graphics {
 
@@ -513,6 +516,34 @@ void ModelNode_KotOR::load(Model_KotOR::ParserContext &ctx) {
 	Model::readArray(*ctx.mdl, ctx.offModelData + controllerDataOffset,
 	                 controllerDataCount, controllerDataInt);
 
+	if (ctx.flags & kNodeFlagHasLight)
+		_light = std::make_unique<Light>();
+
+	float parsedSelfIllum[3] = { 0.0f, 0.0f, 0.0f };
+	bool hasParsedSelfIllum = false;
+
+	// Capture self-illumination color if present in node controllers (applied once _mesh is created).
+	{
+		const uint32_t savedPos = ctx.mdl->seek(ctx.offModelData + controllerKeyOffset);
+		for (uint32_t i = 0; i < controllerKeyCount; ++i) {
+			const uint32_t ctype = ctx.mdl->readUint32LE();
+			ctx.mdl->skip(2);
+			const uint16_t rCount = ctx.mdl->readUint16LE();
+			ctx.mdl->skip(2); // timeIndex
+			const uint16_t dIndex = ctx.mdl->readUint16LE();
+			const uint8_t cCount  = ctx.mdl->readByte();
+			ctx.mdl->skip(3);
+			if (ctype == kControllerTypeSelfIllumColor && rCount > 0 && cCount >= 3 &&
+			    static_cast<size_t>(dIndex) + 2 < controllerDataFloat.size()) {
+				parsedSelfIllum[0] = controllerDataFloat[dIndex + 0];
+				parsedSelfIllum[1] = controllerDataFloat[dIndex + 1];
+				parsedSelfIllum[2] = controllerDataFloat[dIndex + 2];
+				hasParsedSelfIllum = true;
+			}
+		}
+		ctx.mdl->seek(savedPos);
+	}
+
 	readNodeControllers(ctx, ctx.offModelData + controllerKeyOffset,
 	                    controllerKeyCount, controllerDataFloat, controllerDataInt);
 
@@ -520,8 +551,7 @@ void ModelNode_KotOR::load(Model_KotOR::ParserContext &ctx) {
 		throw Common::Exception("Unknown node flags %04X", ctx.flags);
 
 	if (ctx.flags & kNodeFlagHasLight) {
-		// TODO: Light
-		ctx.mdl->skip(0x5C);
+		readLight(ctx);
 	}
 
 	if (ctx.flags & kNodeFlagHasEmitter) {
@@ -535,6 +565,11 @@ void ModelNode_KotOR::load(Model_KotOR::ParserContext &ctx) {
 
 	if (ctx.flags & kNodeFlagHasMesh) {
 		readMesh(ctx);
+		if (_mesh && hasParsedSelfIllum) {
+			_mesh->selfIllum[0] = parsedSelfIllum[0];
+			_mesh->selfIllum[1] = parsedSelfIllum[1];
+			_mesh->selfIllum[2] = parsedSelfIllum[2];
+		}
 	}
 
 	if (ctx.flags & kNodeFlagHasSkin) {
@@ -651,9 +686,45 @@ void ModelNode_KotOR::readNodeControllers(Model_KotOR::ParserContext &ctx,
 			case kControllerTypeOrientation:
 				readOrientationController(columnCount, rowCount, timeIndex, dataIndex, dataFloat, dataInt);
 				break;
+			case kControllerTypeLightColor:
+				if (_light && rowCount > 0 && columnCount >= 3 &&
+				    static_cast<size_t>(dataIndex) + 2 < dataFloat.size()) {
+					_light->color[0] = dataFloat[dataIndex + 0];
+					_light->color[1] = dataFloat[dataIndex + 1];
+					_light->color[2] = dataFloat[dataIndex + 2];
+				}
+				break;
+			case kControllerTypeLightRadius:
+				if (_light && rowCount > 0 && columnCount >= 1 &&
+				    static_cast<size_t>(dataIndex) < dataFloat.size()) {
+					_light->radius = dataFloat[dataIndex];
+				}
+				break;
+			case kControllerTypeLightMultiplier:
+				if (_light && rowCount > 0 && columnCount >= 1 &&
+				    static_cast<size_t>(dataIndex) < dataFloat.size()) {
+					_light->multiplier = dataFloat[dataIndex];
+				}
+				break;
 		}
 	}
 	ctx.mdl->seek(pos);
+}
+
+void ModelNode_KotOR::readLight(Model_KotOR::ParserContext &ctx) {
+	if (!_light)
+		_light = std::make_unique<Light>();
+
+	ctx.mdl->skip(4);  // flareRadius
+	ctx.mdl->skip(12); // unknown array
+	ctx.mdl->skip(48); // 4 flare array definitions (sizes, positions, colorShifts, textures)
+
+	_light->priority      = ctx.mdl->readUint32LE();
+	_light->ambientOnly   = ctx.mdl->readUint32LE() != 0;
+	_light->dynamic       = ctx.mdl->readUint32LE() != 0;
+	_light->affectDynamic = ctx.mdl->readUint32LE() != 0;
+
+	ctx.mdl->skip(12); // shadowFlag, generateFlareFlag, fadingLightFlag
 }
 
 void ModelNode_KotOR::buildMaterial() {

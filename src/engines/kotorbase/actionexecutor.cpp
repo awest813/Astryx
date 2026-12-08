@@ -345,8 +345,11 @@ void ActionExecutor::executeOpenLock(Action &action, const ExecutionContext &ctx
 		// Only the key opens it; no skill check.
 		const Common::UString &keyTag = situated->getKeyTag();
 		unlocked = getLootInventory(*ctx.area->_module, *creature).hasItem(keyTag) || creature->getInventory().hasItem(keyTag);
-		if (!unlocked)
+		if (!unlocked) {
 			status("ActionSpeakString [%s]: A specific key is required to open this.", creature->getTag().c_str());
+			if (ctx.area && ctx.area->_module)
+				ctx.area->_module->showFloatingText(situated, "Key Required");
+		}
 
 	} else {
 		// d20 + Security against the lock DC. Out of combat a failed attempt
@@ -358,6 +361,8 @@ void ActionExecutor::executeOpenLock(Action &action, const ExecutionContext &ctx
 		unlocked = TrapRules::unlocks(security, roll, dc);
 		debugC(Common::kDebugEngineLogic, 1, "Security check by \"%s\": %d + %d vs DC %d: %s",
 		       creature->getTag().c_str(), roll, security, dc, unlocked ? "success" : "failure");
+		if (!unlocked && ctx.area && ctx.area->_module)
+			ctx.area->_module->showFloatingText(situated, "Security Failed");
 	}
 
 	if (!unlocked) {
@@ -365,13 +370,22 @@ void ActionExecutor::executeOpenLock(Action &action, const ExecutionContext &ctx
 		return;
 	}
 
+	if (ctx.area && ctx.area->_module)
+		ctx.area->_module->showFloatingText(situated, "Unlocked");
+
 	const uint32_t targetID = situated->getID();
 	situated->setLocked(false);
 	situated->runScript(kScriptUnlock, situated, creature);
 
 	// The OnUnlock script may have destroyed the object.
-	if (door && (ObjectMan.findObject(targetID) == static_cast<Aurora::NWScript::Object *>(door)))
-		door->open(creature);
+	if (ObjectMan.findObject(targetID) == static_cast<Aurora::NWScript::Object *>(situated)) {
+		if (door) {
+			door->open(creature);
+		} else if (Placeable *placeable = ObjectContainer::toPlaceable(situated)) {
+			if (placeable->hasInventory() && !placeable->isOpen())
+				placeable->open(creature);
+		}
+	}
 }
 
 void ActionExecutor::executeLock(Action &action, const ExecutionContext &ctx) {
@@ -516,8 +530,12 @@ void ActionExecutor::executeTrapAction(Action &action, const ExecutionContext &c
 
 	if (!trap->isActive() || !trap->isDisarmable()) {
 		status("ActionSpeakString [%s]: This cannot be disarmed.", creature->getTag().c_str());
+		if (ctx.area && ctx.area->_module)
+			ctx.area->_module->showFloatingText(target, "Cannot Disarm");
 		return;
 	}
+
+	creature->playAnimation("unlockcntr", false);
 
 	const bool recover = type == kActionRecoverTrap;
 
@@ -533,6 +551,8 @@ void ActionExecutor::executeTrapAction(Action &action, const ExecutionContext &c
 	       (int)result);
 
 	if (result == TrapRules::kDisarmSetOff) {
+		if (ctx.area && ctx.area->_module)
+			ctx.area->_module->showFloatingText(target, mine ? "Mine Triggered!" : "Trap Triggered!");
 		if (mine)
 			mine->fireTrap(creature);
 		else
@@ -542,12 +562,20 @@ void ActionExecutor::executeTrapAction(Action &action, const ExecutionContext &c
 
 	if (result == TrapRules::kDisarmFailed) {
 		status("ActionSpeakString [%s]: Failed to disarm the mine.", creature->getTag().c_str());
+		if (ctx.area && ctx.area->_module)
+			ctx.area->_module->showFloatingText(target, "Disarm Failed");
 		return;
 	}
 
 	const Common::UString item = trap->getItemResRef();
 	if (recover && !item.empty() && (item != "****"))
 		getLootInventory(*ctx.area->_module, *creature).addItem(item);
+
+	if (ctx.area && ctx.area->_module) {
+		ctx.area->_module->showFloatingText(target,
+		                                    recover ? "Mine Recovered"
+		                                            : (mine ? "Mine Disarmed" : "Trap Disarmed"));
+	}
 
 	if (mine)
 		mine->disableTrap();

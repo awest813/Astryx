@@ -193,14 +193,23 @@ public:
 	/** Disable world-space distance fog. */
 	void resetFog();
 
+	struct WorldPointLight {
+		float x { 0.0f }, y { 0.0f }, z { 0.0f };
+		float r { 1.0f }, g { 1.0f }, b { 1.0f };
+		float radius { 10.0f };
+	};
+
 	/** Configure directional + ambient lighting for unlightmapped world objects. */
 	void setWorldLighting(bool enabled, float ambR, float ambG, float ambB,
 	                      float diffR, float diffG, float diffB);
-	/** Disable world object lighting. */
+	/** Configure world-space point lights extracted from room MDL light nodes. */
+	void setWorldPointLights(const std::vector<WorldPointLight> &lights);
+	/** Disable world object lighting and clear room point lights. */
 	void resetWorldLighting();
 	bool isWorldLightingEnabled() const { return _worldLightingEnabled; }
 	const float *getWorldAmbient() const { return _worldAmbient; }
 	const float *getWorldDiffuse() const { return _worldDiffuse; }
+	size_t getActiveWorldPointLightCount() const { return _activePointLightCount; }
 
 private:
 	enum ProjectType {
@@ -265,6 +274,8 @@ private:
 	bool  _worldLightingEnabled { false };
 	float _worldAmbient[4] { 0.55f, 0.55f, 0.58f, 1.0f };
 	float _worldDiffuse[4] { 0.65f, 0.65f, 0.62f, 1.0f };
+	std::vector<WorldPointLight> _worldPointLights;
+	size_t _activePointLightCount { 0 };
 
 	uint32_t _renderableID;             ///< The last ID given to a renderable.
 	std::recursive_mutex _renderableIDMutex; ///< The mutex to govern renderable ID creation.

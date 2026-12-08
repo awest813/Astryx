@@ -26,6 +26,7 @@
 #define GRAPHICS_AURORA_MODELNODE_H
 
 #include <list>
+#include <memory>
 #include <vector>
 
 #include "external/glm/ext/quaternion_float.hpp"
@@ -206,6 +207,18 @@ public:
 		MeshData();
 	};
 
+	struct Light {
+		float color[3];      ///< Light RGB color.
+		float radius;        ///< Attenuation radius in world units.
+		float multiplier;    ///< Intensity multiplier.
+		uint32_t priority;   ///< Light priority (1 = highest).
+		bool ambientOnly;    ///< Ambient-only fill light.
+		bool dynamic;        ///< Dynamic flag.
+		bool affectDynamic;  ///< Affects dynamic objects (creatures, doors, placeables).
+
+		Light();
+	};
+
 	struct Mesh {
 		float wirecolor[3]; ///< Color of the wireframe.
 		float ambient  [3]; ///< Ambient color.
@@ -289,6 +302,7 @@ protected:
 	bool _dirtyRender; ///< Rendering information needs updating.
 
 	Mesh *_mesh;
+	std::unique_ptr<Light> _light;
 	ModelNode *_rootStateNode;
 
 	Common::BoundingBox _boundBox;
@@ -390,6 +404,7 @@ public:
 	std::list<ModelNode *> &getChildren(); ///< Get the node's children.
 
 	Mesh *getMesh() const;
+	const Light *getLight() const;
 
 	/** Is this node in front of that other node? */
 	bool isInFrontOf(const ModelNode &node) const;

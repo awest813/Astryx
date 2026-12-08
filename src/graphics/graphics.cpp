@@ -22,6 +22,7 @@
  *  The global graphics manager.
  */
 
+#include <algorithm>
 #include <cassert>
 #include <cstring>
 
@@ -1127,6 +1128,56 @@ bool GraphicsManager::renderWorld() {
 		glDisable(GL_FOG);
 	}
 
+	// Configure GL_LIGHT0 (directional key) and up to 4 nearest room MDL point lights
+	// in world space (using the active camera view matrix) before per-object transforms.
+	_activePointLightCount = 0;
+	if (_worldLightingEnabled) {
+		static const GLfloat kLightDir[4] = { 0.35f, 0.45f, 0.82f, 0.0f };
+		static const GLfloat kZeroColor[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+		glLightfv(GL_LIGHT0, GL_POSITION, kLightDir);
+		glLightfv(GL_LIGHT0, GL_AMBIENT, _worldAmbient);
+		glLightfv(GL_LIGHT0, GL_DIFFUSE, _worldDiffuse);
+		glLightfv(GL_LIGHT0, GL_SPECULAR, kZeroColor);
+
+		if (!_worldPointLights.empty()) {
+			// Pick up to 4 closest room point lights to the camera position.
+			static const size_t kMaxPointLights = 4;
+			std::vector<std::pair<float, size_t>> ranked;
+			ranked.reserve(_worldPointLights.size());
+			for (size_t i = 0; i < _worldPointLights.size(); ++i) {
+				const WorldPointLight &l = _worldPointLights[i];
+				const float dx = l.x - cPos[0];
+				const float dy = l.y - cPos[1];
+				const float dz = l.z - cPos[2];
+				const float distSq = dx * dx + dy * dy + dz * dz;
+				const float maxRange = l.radius * 1.5f + 25.0f;
+				if (distSq <= maxRange * maxRange)
+					ranked.emplace_back(distSq, i);
+			}
+			std::sort(ranked.begin(), ranked.end(),
+			          [](const std::pair<float, size_t> &a, const std::pair<float, size_t> &b) {
+				          return a.first < b.first;
+			          });
+
+			const size_t count = std::min(ranked.size(), kMaxPointLights);
+			for (size_t k = 0; k < count; ++k) {
+				const WorldPointLight &l = _worldPointLights[ranked[k].second];
+				const GLenum lightId = static_cast<GLenum>(GL_LIGHT1 + k);
+				const GLfloat pos[4] = { l.x, l.y, l.z, 1.0f };
+				const GLfloat diff[4] = { l.r, l.g, l.b, 1.0f };
+				const float rad = std::max(l.radius, 1.0f);
+				glLightfv(lightId, GL_POSITION, pos);
+				glLightfv(lightId, GL_AMBIENT, kZeroColor);
+				glLightfv(lightId, GL_DIFFUSE, diff);
+				glLightfv(lightId, GL_SPECULAR, kZeroColor);
+				glLightf(lightId, GL_CONSTANT_ATTENUATION, 1.0f);
+				glLightf(lightId, GL_LINEAR_ATTENUATION, 1.5f / rad);
+				glLightf(lightId, GL_QUADRATIC_ATTENUATION, 2.0f / (rad * rad));
+			}
+			_activePointLightCount = count;
+		}
+	}
+
 	// Draw opaque objects
 	for (std::list<Queueable *>::const_reverse_iterator o = objects.rbegin();
 	     o != objects.rend(); ++o) {
@@ -1488,8 +1539,14 @@ void GraphicsManager::setWorldLighting(bool enabled, float ambR, float ambG, flo
 	_worldDiffuse[3] = 1.0f;
 }
 
+void GraphicsManager::setWorldPointLights(const std::vector<WorldPointLight> &lights) {
+	_worldPointLights = lights;
+}
+
 void GraphicsManager::resetWorldLighting() {
 	_worldLightingEnabled = false;
+	_worldPointLights.clear();
+	_activePointLightCount = 0;
 }
 
 bool GraphicsManager::isGL3() const {

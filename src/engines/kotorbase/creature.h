@@ -161,8 +161,14 @@ public:
 
 	// Attributes
 
-	/** Get the current rank of the specified skill, with skill effects and ability changes. */
+	/** Is this skill trained-only (untrained == 0 in retail skills.2da)? */
+	static bool isTrainedOnlySkill(Skill skill);
+	/** Does the creature have usable ranks in this skill? */
+	bool hasSkill(Skill skill) const;
+	/** Get the current rank of the specified skill, with skill effects, feats, and ability changes. */
 	int getSkillRank(Skill skill) const;
+	/** Skill rank bonus from skill feats (Caution, Empathy, Gear Head). */
+	int getSkillFeatBonus(Skill skill) const;
 	/** Get the current score of the specified ability, with equipment and effects. */
 	int getAbilityScore(Ability ability) const;
 	/** The modifier of the current ability score: floor((score - 10) / 2). */
