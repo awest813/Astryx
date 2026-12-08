@@ -1209,6 +1209,7 @@ void Creature::playDrawWeaponAnimation() {
 				_model->playAnimation("g5w1");
 				break;
 			case kWeaponWieldRifle:
+			case kWeaponWieldHeavy:
 				_model->playAnimation("g7w1");
 				break;
 			default:
@@ -1218,6 +1219,7 @@ void Creature::playDrawWeaponAnimation() {
 	}
 	if (rightWeapon && leftWeapon) {
 		switch (rightWeapon->getWeaponWield()) {
+			case kWeaponWieldBaton:
 			case kWeaponWieldSword:
 				_model->playAnimation("g4w1");
 				break;
@@ -1253,8 +1255,25 @@ void Creature::playAttackAnimation() {
 		return;
 
 	Common::UString anim = chooseAttackAnimation(weapon, engaged, RNG.getNext(0, 1000), hasAnimation);
-	if (anim.empty())
-		anim = (weapon >= 5 && weapon <= 7) ? Common::String::format("b%da1", weapon) : Common::String::format("g%da1", weapon);
+	if (anim.empty()) {
+		const Common::UString primary = (weapon >= 5 && weapon <= 7)
+			? Common::String::format("b%da1", weapon)
+			: Common::String::format("g%da1", weapon);
+		if (_model->canPlayAnimation(primary)) {
+			anim = primary;
+		} else {
+			// Fallback for simple/large species (beasts, droids, Rancor, Kinrath, Rakghoul).
+			static const char *const kFallbackAnims[] = { "attack1", "a1", "g8a1", "g1a1", "b5a1" };
+			for (const char *candidate : kFallbackAnims) {
+				if (_model->canPlayAnimation(candidate)) {
+					anim = candidate;
+					break;
+				}
+			}
+			if (anim.empty())
+				anim = primary;
+		}
+	}
 
 	_model->playAnimation(anim);
 
@@ -2424,11 +2443,13 @@ void Creature::executeAttack(Object *target,
 	Item *leftWeapon = getEquipedItem(kInventorySlotLeftWeapon);
 	Object *weaponUsed = rightWeapon ? static_cast<Object *>(rightWeapon)
 									 : static_cast<Object *>(leftWeapon);
-	// Determine attack stat: Dex for ranged, Str for melee.
+	// Determine attack stat: Dex for ranged, max(Str, Dex) for lightsabers (KotOR Finesse), Str for other melee.
 	bool ranged = (rightWeapon && rightWeapon->isRangedWeapon()) ||
 		(leftWeapon && leftWeapon->isRangedWeapon());
 	int abMod = ranged ? getAbilityModifier(kAbilityDexterity)
-					   : getAbilityModifier(kAbilityStrength);
+	                   : (hasLightsaberEquipped()
+	                      ? MAX(getAbilityModifier(kAbilityStrength), getAbilityModifier(kAbilityDexterity))
+	                      : getAbilityModifier(kAbilityStrength));
 
 	// Flanking bonus (+2)
 	int flankingMod = 0;
@@ -2500,17 +2521,24 @@ void Creature::executeAttack(Object *target,
 		}
 
 		// Two-Weapon Fighting penalty when dual-wielding or wielding a double-bladed weapon.
+		// Balanced off-hand weapons (Short Lightsaber, Stun Baton, Vibroblade) reduce the penalty by 2.
 		const bool dualWielding = (rightWeapon && leftWeapon) ||
 			(rightWeapon && rightWeapon->getWeaponWield() == kWeaponWieldStaff);
 		if (dualWielding) {
+			int twfPenalty = 6;
 			if (_info.hasFeat(kFeatMasterTwoWeapon))
-				featAttackMod -= 0;
+				twfPenalty = 0;
 			else if (_info.hasFeat(kFeatImprovedTwoWeapon))
-				featAttackMod -= 2;
+				twfPenalty = 2;
 			else if (_info.hasFeat(kFeatTwoWeaponFighting))
-				featAttackMod -= 4;
-			else
-				featAttackMod -= 6;
+				twfPenalty = 4;
+
+			if (leftWeapon &&
+			    (leftWeapon->getBaseItem() == kBaseItemShortLightsaber ||
+			     leftWeapon->getWeaponWield() == kWeaponWieldBaton)) {
+				twfPenalty = MAX(0, twfPenalty - 2);
+			}
+			featAttackMod -= twfPenalty;
 		}
 	}
 	// Full attack bonus = BAB - iterative penalty + ability mod + feats.
@@ -2528,27 +2556,46 @@ void Creature::executeAttack(Object *target,
 	int targetAC = targetCreature ? targetCreature->getAC() : 10;
 	// --- Lightsaber Deflection (Blaster attacks only) ---
 	if (ranged && targetCreature && targetCreature->hasLightsaberEquipped()) {
-		// Rule: Opposed roll. If Deflect roll >= Attack roll, the bolt is deflected.
+		// Rule: Opposed roll (d20 + BAB + Jedi Defense + crystal/effect deflection bonus vs Attack roll).
 		int deflectD20 = RNG.getNext(1, 21);
-		int deflectBonus = targetCreature->getBAB() + targetCreature->getAbilityModifier(kAbilityDexterity);
+		int deflectBonus = targetCreature->getBAB() +
+		                   targetCreature->getAbilityModifier(kAbilityDexterity) +
+		                   targetCreature->getBlasterDeflectionBonus();
 		if (targetCreature->getCreatureInfo().hasFeat(kFeatMasterJediDefense))
-			deflectBonus += 10;
-		else if (targetCreature->getCreatureInfo().hasFeat(kFeatImprovedJediDefense))
 			deflectBonus += 6;
+		else if (targetCreature->getCreatureInfo().hasFeat(kFeatImprovedJediDefense))
+			deflectBonus += 3;
 		int deflectTotal = deflectD20 + deflectBonus;
 		if (deflectTotal >= attackRoll) {
-			debugC(Common::kDebugEngineLogic, 1, "DEFLECTED: Blaster bolt from \"%s\" deflected by \"%s\" (Deflect %d vs Attack %d)", _tag.c_str(), targetCreature->getTag().c_str(), deflectTotal, attackRoll);
+			const bool reflectBack = (deflectTotal >= attackRoll + 5) && !isDead();
+			debugC(Common::kDebugEngineLogic, 1, "%s: Blaster bolt from \"%s\" deflected by \"%s\" (Deflect %d vs Attack %d)",
+			       reflectBack ? "REFLECTED" : "DEFLECTED", _tag.c_str(), targetCreature->getTag().c_str(), deflectTotal, attackRoll);
 			if (Module *mod = area ? area->getModule() : nullptr) {
 				const Common::UString aName = _name.empty() ? _tag : _name;
 				const Common::UString tName = target->getName().empty() ? target->getTag() : target->getName();
-				mod->addMessage(Common::String::format("%s -> %s: Deflected (%d vs %d)", aName.c_str(), tName.c_str(), deflectTotal, attackRoll));
+				mod->addMessage(Common::String::format("%s -> %s: %s (%d vs %d)", aName.c_str(), tName.c_str(),
+				                                       reflectBack ? "Reflected" : "Deflected", deflectTotal, attackRoll));
 				if (isFeedbackEnabled(kFeedbackFloatingNumbers))
-					mod->showFloatingText(target, "Deflected");
+					mod->showFloatingText(target, reflectBack ? "Reflected" : "Deflected");
 			}
-			// Trigger a deflect animation if possible
-			targetCreature->playAnimation("g8g1", false, 0.4f);
+			// Play the stance-matched lightsaber parry/deflect animation (g2g1 single, g3g1 double, g4g1 dual).
+			const int targetWeaponNum = targetCreature->getWeaponAnimationNumber();
+			const Common::UString deflectAnim = (targetWeaponNum >= 2 && targetWeaponNum <= 4)
+				? Common::String::format("g%dg1", targetWeaponNum)
+				: Common::UString("g2g1");
+			targetCreature->playAnimation(deflectAnim, false, 0.4f);
+
+			if (reflectBack) {
+				const int reflectedDmg = rightWeapon ? MAX(1, computeWeaponDamage(rightWeapon)) : 4;
+				applyEffect(Effect(kKotOREffectDamage, reflectedDmg, kDamageTypeEnergy));
+				recordDamageTaken(reflectedDmg, kDamageTypeEnergy, targetCreature);
+				if (Module *mod = area ? area->getModule() : nullptr) {
+					if (isFeedbackEnabled(kFeedbackFloatingNumbers))
+						mod->showFloatingText(this, Common::String::format("-%d", reflectedDmg));
+				}
+			}
+
 			recordAttackResult(kAttackResultMiss, weaponUsed);
-			// Quick block/deflect animation
 			return;
 		}
 	}
@@ -3132,6 +3179,7 @@ int Creature::getWeaponAnimationNumber() const {
 			case kWeaponWieldPistol:
 				return 5;
 			case kWeaponWieldRifle:
+			case kWeaponWieldHeavy:
 				return 7;
 			default:
 				return -1;
@@ -3139,6 +3187,7 @@ int Creature::getWeaponAnimationNumber() const {
 	}
 	if (rightWeapon && leftWeapon) {
 		switch (rightWeapon->getWeaponWield()) {
+			case kWeaponWieldBaton:
 			case kWeaponWieldSword:
 				return 4;
 			case kWeaponWieldPistol:

@@ -1024,8 +1024,11 @@ void ModelNode_KotOR::readSkin(Model_KotOR::ParserContext &ctx) {
 }
 
 void ModelNode_KotOR::readSaber(Model_KotOR::ParserContext &ctx) {
-	if (ctx.textureCount == 0)
+	if (ctx.textureCount == 0 || ctx.vertexCount < 96) {
+		if (ctx.vertexCount < 96)
+			warning("ModelNode_KotOR::readSaber(): expected >= 96 vertices, got %u", ctx.vertexCount);
 		return;
+	}
 
 	// Load special saber data
 
