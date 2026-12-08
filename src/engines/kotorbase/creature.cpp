@@ -133,7 +133,7 @@ void Creature::show() {
 	if (_visible)
 		return;
 	_visible = true;
-	if (_model)
+	if (_model && (_invisibility <= 0 || isPartyMember()))
 		_model->show();
 }
 
@@ -2030,9 +2030,21 @@ void Creature::adjustEffectModifiers(const ActiveEffect &effect, int sign) {
 		case kKotOREffectDamageImmunityDecrease:
 			adjustDamageImmunity(effect.subType, -value);
 			break;
-		case kKotOREffectInvisibility:
-			_invisibility += sign;
+		case kKotOREffectInvisibility: {
+			const bool wasInvisible = (_invisibility > 0);
+			_invisibility = MAX(0, _invisibility + sign);
+			const bool nowInvisible = (_invisibility > 0);
+			if (wasInvisible != nowInvisible && _model && !isPartyMember()) {
+				if (nowInvisible) {
+					_model->hide();
+					_model->setClickable(false);
+				} else if (_visible) {
+					_model->show();
+					_model->setClickable(isClickable());
+				}
+			}
 			break;
+		}
 		case kKotOREffectSeeInvisible:
 			_seeInvisible += sign;
 			break;

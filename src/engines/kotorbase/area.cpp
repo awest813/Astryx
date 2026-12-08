@@ -2393,7 +2393,20 @@ void Area::processPendingDestruction() {
 			bool destroyed = false;
 			Common::UString templateResRef;
 			for (Creature *c : _creatures) {
-				if (c && c->removeScriptItem(item, templateResRef)) {
+				if (!c)
+					continue;
+				// Check equipped slots first (e.g. DestroyObject(GetItemInSlot(...))).
+				for (int s = 0; s < kInventorySlotMAX; ++s) {
+					const InventorySlot slot = static_cast<InventorySlot>(s);
+					if (c->getEquipedItem(slot) == item) {
+						c->equipItem("", slot);
+						destroyed = true;
+						break;
+					}
+				}
+				if (destroyed)
+					break;
+				if (c->removeScriptItem(item, templateResRef)) {
 					if (!templateResRef.empty())
 						_module->getInventoryOf(*c).removeItem(templateResRef, 1);
 					destroyed = true;
