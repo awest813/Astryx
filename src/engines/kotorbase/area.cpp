@@ -834,6 +834,26 @@ void Area::show() {
 	else
 		GfxMan.resetFog();
 
+	// Configure directional + ambient lighting for unlightmapped dynamic objects (creatures, doors, placeables).
+	float ambR = 0.58f, ambG = 0.58f, ambB = 0.60f;
+	float diffR = 0.62f, diffG = 0.62f, diffB = 0.60f;
+	if (_are) {
+		const uint32_t dynAmb = _are->getTopLevel().getUint("DynAmbientColor", 0);
+		if (dynAmb != 0) {
+			// Retail .are color is 0x00BBGGRR; clamp floors so dark interiors stay legible while keeping mood tint.
+			ambR = std::clamp((static_cast<float>( dynAmb        & 0xFF) / 255.0f) * 1.35f + 0.20f, 0.30f, 0.85f);
+			ambG = std::clamp((static_cast<float>((dynAmb >>  8) & 0xFF) / 255.0f) * 1.35f + 0.20f, 0.30f, 0.85f);
+			ambB = std::clamp((static_cast<float>((dynAmb >> 16) & 0xFF) / 255.0f) * 1.35f + 0.20f, 0.30f, 0.85f);
+		}
+		const uint32_t sunDiff = _are->getTopLevel().getUint("SunDiffuseColor", 0);
+		if (sunDiff != 0) {
+			diffR = std::clamp((static_cast<float>( sunDiff        & 0xFF) / 255.0f) * 0.75f + 0.25f, 0.35f, 0.85f);
+			diffG = std::clamp((static_cast<float>((sunDiff >>  8) & 0xFF) / 255.0f) * 0.75f + 0.25f, 0.35f, 0.85f);
+			diffB = std::clamp((static_cast<float>((sunDiff >> 16) & 0xFF) / 255.0f) * 0.75f + 0.25f, 0.35f, 0.85f);
+		}
+	}
+	GfxMan.setWorldLighting(true, ambR, ambG, ambB, diffR, diffG, diffB);
+
 	GfxMan.unlockFrame();
 
 	// Play music and sound
@@ -871,6 +891,7 @@ void Area::hide() {
 		_grassField->hide();
 
 	GfxMan.resetFog();
+	GfxMan.resetWorldLighting();
 
 	GfxMan.unlockFrame();
 
@@ -2045,6 +2066,9 @@ void Area::playVisualEffectAt(int id, float x, float y, float z, float duration)
 }
 
 Creature *Area::findNearestEnemy(Creature *origin) {
+	if (!origin)
+		return nullptr;
+
 	Creature *nearest = nullptr;
 	float minDistance = FLT_MAX;
 

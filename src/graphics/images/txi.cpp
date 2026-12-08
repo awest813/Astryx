@@ -212,6 +212,19 @@ void TXI::load(Common::SeekableReadStream &stream) {
 			Common::parseString(args, _features.waterWidth);
 		else if (command == TXICommandXBoxDownsample)
 			Common::parseString(args, _features.xBoxDownsample);
+		else if (line.toLower().beginsWith("wateralpha")) {
+			Common::UString trimmed = line;
+			trimmed.trim();
+			const size_t sp = trimmed.toString().find_first_of(" \t");
+			if (sp != std::string::npos) {
+				Common::UString val(trimmed.toString().substr(sp + 1));
+				val.trim();
+				try {
+					Common::parseString(val, _features.waterAlpha);
+				} catch (...) {
+				}
+			}
+		}
 	}
 
 }

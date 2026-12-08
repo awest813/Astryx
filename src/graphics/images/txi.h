@@ -110,6 +110,7 @@ public:
 		bool temporary { false };
 		float textureWidth { 0.0f };
 		bool unique { false };
+		float waterAlpha { 1.0f };
 		uint8_t waterHeight { 0 };
 		uint8_t waterWidth { 0 };
 		uint16_t xBoxDownsample { 0 };

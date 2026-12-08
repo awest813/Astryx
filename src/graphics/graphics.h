@@ -193,6 +193,15 @@ public:
 	/** Disable world-space distance fog. */
 	void resetFog();
 
+	/** Configure directional + ambient lighting for unlightmapped world objects. */
+	void setWorldLighting(bool enabled, float ambR, float ambG, float ambB,
+	                      float diffR, float diffG, float diffB);
+	/** Disable world object lighting. */
+	void resetWorldLighting();
+	bool isWorldLightingEnabled() const { return _worldLightingEnabled; }
+	const float *getWorldAmbient() const { return _worldAmbient; }
+	const float *getWorldDiffuse() const { return _worldDiffuse; }
+
 private:
 	enum ProjectType {
 		kProjectTypePerspective,
@@ -252,6 +261,10 @@ private:
 	float _fogNear { 25.0f };
 	float _fogFar { 500.0f };
 	float _fogColor[4] { 0.0f, 0.0f, 0.0f, 1.0f };
+
+	bool  _worldLightingEnabled { false };
+	float _worldAmbient[4] { 0.55f, 0.55f, 0.58f, 1.0f };
+	float _worldDiffuse[4] { 0.65f, 0.65f, 0.62f, 1.0f };
 
 	uint32_t _renderableID;             ///< The last ID given to a renderable.
 	std::recursive_mutex _renderableIDMutex; ///< The mutex to govern renderable ID creation.

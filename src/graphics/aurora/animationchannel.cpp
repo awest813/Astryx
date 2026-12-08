@@ -22,6 +22,8 @@
  *  Animation channel.
  */
 
+#include <cmath>
+
 #include "src/common/maths.h"
 #include "src/common/random.h"
 
@@ -135,17 +137,6 @@ void AnimationChannel::manageAnimations(float dt) {
 		return;
 	}
 
-	// The loop of the animation ended: make sure to play the last frame
-	if (lastFrame < _animationLoopLength && nextFrame >= _animationLoopLength) {
-		fireEvents(lastFrame, _animationLoopLength, true);
-		_currentAnimation->update(_model, lastFrame, _animationLoopLength, _modelNodeMap);
-
-		_animationTime += dt;
-		_animationLoopTime = _animationLoopLength;
-		_manageMutex.unlock();
-		return;
-	}
-
 	// The animation has run its requested course: return to the default animation.
 	if (_animationLength >= 0.0f && _animationTime >= _animationLength) {
 		playDefaultAnimationInternal();
@@ -160,14 +151,30 @@ void AnimationChannel::manageAnimations(float dt) {
 		return;
 	}
 
-	// Start the next loop of the animation
-	if (lastFrame >= _animationLoopLength) {
+	// Zero-length pose animations (e.g. "dead", "pause") stay at frame 0 without
+	// wrapping or recomputing bounds every frame.
+	if (_animationLoopLength <= 0.0f) {
 		_currentAnimation->update(_model, 0.0f, 0.0f, _modelNodeMap);
+		_animationTime += dt;
+		_animationLoopTime = 0.0f;
+		_manageMutex.unlock();
+		return;
+	}
 
+	// Seamless loop wrap: fire tail events, wrap remainder dt into the next cycle,
+	// and avoid the 1-frame stall and double-update at loop boundaries.
+	if (nextFrame >= _animationLoopLength) {
+		fireEvents(lastFrame, _animationLoopLength, true);
+		const float wrapped = std::fmod(nextFrame, _animationLoopLength);
+		if (_animationLength >= 0.0f && (_animationTime + dt) >= _animationLength) {
+			_currentAnimation->update(_model, lastFrame, _animationLoopLength, _modelNodeMap);
+			_animationTime += dt;
+			_animationLoopTime = _animationLoopLength;
+			_manageMutex.unlock();
+			return;
+		}
 		lastFrame = 0.0f;
-		nextFrame = _animationSpeed * dt;
-
-		_model->createBound();
+		nextFrame = wrapped;
 	}
 
 	// Update the animation

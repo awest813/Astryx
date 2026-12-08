@@ -23,6 +23,7 @@
  */
 
 #include <cassert>
+#include <cmath>
 #include <cstring>
 
 #include <SDL_timer.h>
@@ -36,6 +37,7 @@
 #include "src/common/error.h"
 
 #include "src/graphics/camera.h"
+#include "src/graphics/graphics.h"
 
 #include "src/graphics/images/txi.h"
 
@@ -666,7 +668,9 @@ void ModelNode::renderGeometryNormal(Mesh &mesh) {
 	bool additiveHasAlpha = false;
 	bool punchThrough     = false;
 	bool isDecal          = false;
-	std::vector<size_t> cycledUnits;
+	bool isWater          = false;
+	float waterAlpha      = 1.0f;
+	std::vector<size_t> animatedUnits;
 
 	for (size_t t = 0; t < mesh.data->textures.size(); t++) {
 		TextureMan.activeTexture(t);
@@ -685,6 +689,9 @@ void ModelNode::renderGeometryNormal(Mesh &mesh) {
 			if (t == 0 && feat.decal)
 				isDecal = true;
 
+			if (t == 0 && feat.waterAlpha > 0.0f && feat.waterAlpha < 0.999f)
+				waterAlpha = feat.waterAlpha;
+
 			if (feat.procedureType.equalsIgnoreCase("cycle") && feat.numX > 0 && feat.numY > 0) {
 				const uint32_t totalFrames = static_cast<uint32_t>(feat.numX) * static_cast<uint32_t>(feat.numY);
 				const float rate = (feat.fps > 0.0f) ? feat.fps : 10.0f;
@@ -699,7 +706,20 @@ void ModelNode::renderGeometryNormal(Mesh &mesh) {
 				glScalef(1.0f / static_cast<float>(feat.numX),
 				         1.0f / static_cast<float>(feat.numY), 1.0f);
 				glMatrixMode(GL_MODELVIEW);
-				cycledUnits.push_back(t);
+				animatedUnits.push_back(t);
+			} else if (feat.procedureType.equalsIgnoreCase("water") ||
+			           (t == 0 && (feat.waterWidth > 0 || feat.waterHeight > 0))) {
+				isWater = true;
+				const float secs = SDL_GetTicks() * 0.001f;
+				const float flow = (feat.speed > 0.0f) ? feat.speed : 0.04f;
+				const float uOff = std::fmod(secs * flow, 1.0f);
+				const float vOff = 0.025f * std::sin(secs * 1.4f);
+				glMatrixMode(GL_TEXTURE);
+				glPushMatrix();
+				glLoadIdentity();
+				glTranslatef(uOff, vOff, 0.0f);
+				glMatrixMode(GL_MODELVIEW);
+				animatedUnits.push_back(t);
 			}
 		}
 	}
@@ -724,9 +744,28 @@ void ModelNode::renderGeometryNormal(Mesh &mesh) {
 		glPolygonOffset(-1.0f, -1.0f);
 	}
 
-	const bool customAlpha = (mesh.alpha > 0.0f && mesh.alpha < 0.999f);
+	const float effectiveAlpha = CLIP(mesh.alpha, 0.0f, 1.0f) * CLIP(waterAlpha, 0.0f, 1.0f);
+	const bool customAlpha = (effectiveAlpha > 0.0f && effectiveAlpha < 0.999f);
 	if (customAlpha)
-		glColor4f(1.0f, 1.0f, 1.0f, CLIP(mesh.alpha, 0.0f, 1.0f));
+		glColor4f(1.0f, 1.0f, 1.0f, effectiveAlpha);
+
+	// Apply area directional + ambient lighting to unlightmapped dynamic objects
+	// (creatures, placeables, doors, items — single-texture non-skybox/VFX meshes).
+	const bool applyObjectLighting =
+		GfxMan.isWorldLightingEnabled() &&
+		mesh.data->textures.size() == 1 &&
+		!isSkybox && !additiveBlending && !punchThrough && !isDecal && !isWater;
+	if (applyObjectLighting) {
+		static const GLfloat kLightPos[4] = { 0.35f, 0.45f, 0.82f, 0.0f };
+		glEnable(GL_LIGHTING);
+		glEnable(GL_LIGHT0);
+		glEnable(GL_NORMALIZE);
+		glEnable(GL_COLOR_MATERIAL);
+		glColorMaterial(GL_FRONT_AND_BACK, GL_AMBIENT_AND_DIFFUSE);
+		glLightfv(GL_LIGHT0, GL_POSITION, kLightPos);
+		glLightfv(GL_LIGHT0, GL_AMBIENT, GfxMan.getWorldAmbient());
+		glLightfv(GL_LIGHT0, GL_DIFFUSE, GfxMan.getWorldDiffuse());
+	}
 
 	if (additiveBlending) {
 		glDepthMask(GL_FALSE);
@@ -737,6 +776,13 @@ void ModelNode::renderGeometryNormal(Mesh &mesh) {
 
 	mesh.data->rawMesh->renderImmediate();
 
+	if (applyObjectLighting) {
+		glDisable(GL_COLOR_MATERIAL);
+		glDisable(GL_NORMALIZE);
+		glDisable(GL_LIGHT0);
+		glDisable(GL_LIGHTING);
+	}
+
 	if (customAlpha)
 		glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
 
@@ -746,7 +792,7 @@ void ModelNode::renderGeometryNormal(Mesh &mesh) {
 	if (wasFog)
 		glEnable(GL_FOG);
 
-	for (size_t unit : cycledUnits) {
+	for (size_t unit : animatedUnits) {
 		TextureMan.activeTexture(unit);
 		glMatrixMode(GL_TEXTURE);
 		glPopMatrix();
@@ -807,15 +853,55 @@ void ModelNode::renderGeometryEnvMappedOver(Mesh &mesh) {
 
 	mesh.data->rawMesh->renderBind();
 
+	std::vector<size_t> animatedUnits;
 	if (!mesh.data->textures.empty()) {
 		for (size_t t = 0; t < mesh.data->textures.size(); t++) {
 			TextureMan.activeTexture(t);
 			TextureMan.set(mesh.data->textures[t], TextureManager::kModeDiffuse);
+
+			if (!mesh.data->textures[t].empty()) {
+				const TXI::Features &feat = mesh.data->textures[t].getTexture().getTXI().getFeatures();
+				if (feat.procedureType.equalsIgnoreCase("cycle") && feat.numX > 0 && feat.numY > 0) {
+					const uint32_t totalFrames = static_cast<uint32_t>(feat.numX) * static_cast<uint32_t>(feat.numY);
+					const float rate = (feat.fps > 0.0f) ? feat.fps : 10.0f;
+					const uint32_t frame = static_cast<uint32_t>(SDL_GetTicks() * 0.001f * rate) % totalFrames;
+					const uint32_t col = frame % feat.numX;
+					const uint32_t row = (feat.numY - 1) - (frame / feat.numX);
+					glMatrixMode(GL_TEXTURE);
+					glPushMatrix();
+					glLoadIdentity();
+					glTranslatef(static_cast<float>(col) / static_cast<float>(feat.numX),
+					             static_cast<float>(row) / static_cast<float>(feat.numY), 0.0f);
+					glScalef(1.0f / static_cast<float>(feat.numX),
+					         1.0f / static_cast<float>(feat.numY), 1.0f);
+					glMatrixMode(GL_MODELVIEW);
+					animatedUnits.push_back(t);
+				} else if (feat.procedureType.equalsIgnoreCase("water") ||
+				           (t == 0 && (feat.waterWidth > 0 || feat.waterHeight > 0))) {
+					const float secs = SDL_GetTicks() * 0.001f;
+					const float flow = (feat.speed > 0.0f) ? feat.speed : 0.04f;
+					const float uOff = std::fmod(secs * flow, 1.0f);
+					const float vOff = 0.025f * std::sin(secs * 1.4f);
+					glMatrixMode(GL_TEXTURE);
+					glPushMatrix();
+					glLoadIdentity();
+					glTranslatef(uOff, vOff, 0.0f);
+					glMatrixMode(GL_MODELVIEW);
+					animatedUnits.push_back(t);
+				}
+			}
 		}
 
 		glBlendFunc(GL_ONE, GL_ZERO);
 
 		mesh.data->rawMesh->render();
+
+		for (size_t unit : animatedUnits) {
+			TextureMan.activeTexture(unit);
+			glMatrixMode(GL_TEXTURE);
+			glPopMatrix();
+			glMatrixMode(GL_MODELVIEW);
+		}
 
 		for (size_t t = 0; t < mesh.data->textures.size(); t++) {
 			TextureMan.activeTexture(t);
@@ -873,7 +959,12 @@ void ModelNode::render(RenderPass pass) {
 
 	// Render the node's geometry
 
-	bool isTransparent = mesh && (mesh->isTransparent || (mesh->alpha > 0.0f && mesh->alpha < 0.999f));
+	bool hasWaterAlpha = false;
+	if (mesh && mesh->data && !mesh->data->textures.empty() && !mesh->data->textures[0].empty()) {
+		const float wa = mesh->data->textures[0].getTexture().getTXI().getFeatures().waterAlpha;
+		hasWaterAlpha = (wa > 0.0f && wa < 0.999f);
+	}
+	bool isTransparent = mesh && (mesh->isTransparent || hasWaterAlpha || (mesh->alpha > 0.0f && mesh->alpha < 0.999f));
 	bool shouldRender = doRender && renderableMesh(mesh);
 	if (((pass == kRenderPassOpaque)      &&  isTransparent) ||
 	    ((pass == kRenderPassTransparent) && !isTransparent))

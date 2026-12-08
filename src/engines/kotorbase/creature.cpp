@@ -3232,6 +3232,22 @@ void Creature::think(Area *area) {
 	Creature *target = area->findNearestEnemy(this);
 	if (!target)
 		return;
+
+	// Respect perception range and line-of-sight so archetype enemies do not aggro
+	// through closed doors or walls from across the module.
+	float sx, sy, sz, tx, ty, tz;
+	getPosition(sx, sy, sz);
+	target->getPosition(tx, ty, tz);
+	const float dx = tx - sx;
+	const float dy = ty - sy;
+	const float dz = tz - sz;
+	const float distSq = dx * dx + dy * dy + dz * dz;
+	const float maxRange = isInCombat() ? 25.0f : 18.0f;
+	if (distSq > maxRange * maxRange)
+		return;
+	if (!isInCombat() && !area->hasLineOfSight(this, target))
+		return;
+
 	switch (_aiArchetype) {
 		case kAIArchetypeBeastMelee:
 			// Aggressive rush towards the nearest hostile.

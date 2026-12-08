@@ -1475,6 +1475,23 @@ void GraphicsManager::resetFog() {
 	_fogEnabled = false;
 }
 
+void GraphicsManager::setWorldLighting(bool enabled, float ambR, float ambG, float ambB,
+                                       float diffR, float diffG, float diffB) {
+	_worldLightingEnabled = enabled;
+	_worldAmbient[0] = ambR;
+	_worldAmbient[1] = ambG;
+	_worldAmbient[2] = ambB;
+	_worldAmbient[3] = 1.0f;
+	_worldDiffuse[0] = diffR;
+	_worldDiffuse[1] = diffG;
+	_worldDiffuse[2] = diffB;
+	_worldDiffuse[3] = 1.0f;
+}
+
+void GraphicsManager::resetWorldLighting() {
+	_worldLightingEnabled = false;
+}
+
 bool GraphicsManager::isGL3() const {
 	return _renderType == WindowManager::kOpenGL32Compat;
 }
