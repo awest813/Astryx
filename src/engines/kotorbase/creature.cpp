@@ -2424,6 +2424,7 @@ void Creature::executeAttack(Object *target,
 	}
 	_lastAttackAction = kActionAttackObject;
 	// Attacking gives a sneaking creature away.
+	const bool wasStealthed = _stealthMode;
 	if (_stealthMode)
 		setStealthMode(false);
 	// Track hostility for NWScript callers (GetLastHostileActor/GetLastAttacker).
@@ -2645,10 +2646,9 @@ void Creature::executeAttack(Object *target,
 		int dieDamage;
 		int modDamage;
 		if (rightWeapon && leftWeapon) {
-			int rMod = getAbilityModifier(kAbilityStrength);
-			int lMod = getAbilityModifier(kAbilityStrength);
-			dieDamage = damage - rMod - lMod;
-			modDamage = rMod + lMod;
+			const int mod = ranged ? getAbilityModifier(kAbilityDexterity) : getAbilityModifier(kAbilityStrength);
+			dieDamage = damage - (2 * mod);
+			modDamage = 2 * mod;
 		} else if (rightWeapon) {
 			int mod = ranged ? getAbilityModifier(kAbilityDexterity) : getAbilityModifier(kAbilityStrength);
 			dieDamage = damage - mod;
@@ -2668,10 +2668,9 @@ void Creature::executeAttack(Object *target,
 	}
 	// Apply feat and effect damage bonuses.
 	damage += featDamageMod + _damageModifier;
-	// Sneak Attack (Scoundrel class feature): roll +1d6 per rank when the
-	// target is flat-footed (not currently in combat), flanked, or
-	// knocked down/stunned.
-	bool targetVulnerable = targetCreature && (!targetCreature->isInCombat() || targetCreature->isFlankedBy(this, area) || targetCreature->hasEffect(kEffectStun) || targetCreature->hasEffect(kEffectKnockdown));
+	// Sneak Attack (Scoundrel class feature): roll +1d6 per rank when attacking from
+	// stealth, or when the target is flat-footed (not in combat), flanked, stunned, or knocked down.
+	bool targetVulnerable = targetCreature && (wasStealthed || !targetCreature->isInCombat() || targetCreature->isFlankedBy(this, area) || targetCreature->hasEffect(kEffectStun) || targetCreature->hasEffect(kEffectKnockdown));
 	if (hit && targetVulnerable) {
 		// Count sneak attack ranks.
 		int sneakRanks = 0;
@@ -2686,6 +2685,10 @@ void Creature::executeAttack(Object *target,
 			// 1d6 per rank
 			damage += sneakDamage;
 			debugC(Common::kDebugEngineLogic, 1, "Sneak Attack x%d: +%d damage on \"%s\"", sneakRanks, sneakDamage, target->getTag().c_str());
+			if (Module *mod = area ? area->getModule() : nullptr) {
+				if (isFeedbackEnabled(kFeedbackFloatingNumbers))
+					mod->showFloatingText(target, Common::String::format("Sneak Attack +%d", sneakDamage));
+			}
 		}
 	}
 	if (damage < 1)
@@ -3833,8 +3836,16 @@ void Creature::setAppearanceType(uint32_t appearance) {
 }
 
 void Creature::setStealthMode(bool stealth) {
+	if (_stealthMode == stealth)
+		return;
 	_stealthMode = stealth;
-	// Visual changes (transparency) would go here.
+	if (_model) {
+		const float alpha = _stealthMode ? 0.35f : 1.0f;
+		for (Graphics::Aurora::ModelNode *node : _model->getNodes()) {
+			if (node && !node->getParent())
+				node->setAlpha(alpha, true);
+		}
+	}
 }
 
 void Creature::setAttemptedMovementTarget(Object *target) {
