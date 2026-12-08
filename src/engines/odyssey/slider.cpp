@@ -22,6 +22,9 @@
  *  Slider widget for the Odyssey engine.
  */
 
+#include <SDL_mouse.h>
+
+#include "src/common/util.h"
 #include "src/engines/odyssey/slider.h"
 
 namespace Engines {
@@ -29,6 +32,36 @@ namespace Engines {
 namespace Odyssey {
 
 WidgetSlider::WidgetSlider(GUI &gui, const Common::UString &tag) : Widget(gui, tag) {
+}
+
+void WidgetSlider::setValue(float value) {
+	_value = CLIP(value, 0.0f, 1.0f);
+}
+
+void WidgetSlider::updateFromCursor(float x) {
+	float wx, wy, wz;
+	getPosition(wx, wy, wz);
+	const float w = getWidth();
+	if (w <= 0.0f)
+		return;
+	_value = CLIP((x - wx) / w, 0.0f, 1.0f);
+	setActive(true);
+}
+
+void WidgetSlider::mouseDown(uint8_t state, float x, float y) {
+	(void)y;
+	if (isDisabled())
+		return;
+	if (state == SDL_BUTTON_LMASK)
+		updateFromCursor(x);
+}
+
+void WidgetSlider::mouseMove(uint8_t state, float x, float y) {
+	(void)y;
+	if (isDisabled())
+		return;
+	if (state & SDL_BUTTON_LMASK)
+		updateFromCursor(x);
 }
 
 } // End of namespace Odyssey

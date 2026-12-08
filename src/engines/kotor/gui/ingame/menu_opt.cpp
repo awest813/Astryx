@@ -27,16 +27,30 @@
 #include "src/engines/aurora/widget.h"
 
 #include "src/engines/kotor/gui/saveload.h"
+#include "src/engines/kotor/gui/options/gameplay.h"
+#include "src/engines/kotor/gui/options/feedback.h"
+#include "src/engines/kotor/gui/options/autopause.h"
+#include "src/engines/kotor/gui/options/graphics.h"
+#include "src/engines/kotor/gui/options/sound.h"
 
 namespace Engines {
 
 namespace KotOR {
 
-MenuOptions::MenuOptions(Console *console) :
+MenuOptions::MenuOptions(::Engines::Console *console) :
 		KotORBase::GUI(console),
 		_selectedItem(0) {
 
 	load("optionsingame");
+
+	_gameplay  = std::make_unique<OptionsGameplayMenu>(_console);
+	_feedback  = std::make_unique<OptionsFeedbackMenu>(_console);
+	_autopause = std::make_unique<OptionsAutoPauseMenu>(_console);
+	_graphics  = std::make_unique<OptionsGraphicsMenu>(_console);
+	_sound     = std::make_unique<OptionsSoundMenu>(_console);
+}
+
+MenuOptions::~MenuOptions() {
 }
 
 uint8_t MenuOptions::pollSelectedItem() {
@@ -46,22 +60,49 @@ uint8_t MenuOptions::pollSelectedItem() {
 }
 
 void MenuOptions::callbackActive(Widget &widget) {
-	if (widget.getTag() == "BTN_LOADGAME") {
+	const Common::UString &tag = widget.getTag();
+
+	if (tag == "BTN_GAMEPLAY") {
+		sub(*_gameplay);
+		return;
+	}
+
+	if (tag == "BTN_FEEDBACK") {
+		sub(*_feedback);
+		return;
+	}
+
+	if (tag == "BTN_AUTOPAUSE") {
+		sub(*_autopause);
+		return;
+	}
+
+	if (tag == "BTN_GRAPHICS") {
+		sub(*_graphics);
+		return;
+	}
+
+	if (tag == "BTN_SOUND") {
+		sub(*_sound);
+		return;
+	}
+
+	if (tag == "BTN_LOADGAME") {
 		_selectedItem = kOptionsItemLoadGame;
 		return;
 	}
 
-	if (widget.getTag() == "BTN_SAVEGAME") {
+	if (tag == "BTN_SAVEGAME") {
 		_selectedItem = kOptionsItemSaveGame;
 		return;
 	}
 
-	if (widget.getTag() == "BTN_QUIT") {
+	if (tag == "BTN_QUIT") {
 		_selectedItem = kOptionsItemExitGame;
 		return;
 	}
 
-	if (widget.getTag() == "BTN_EXIT") {
+	if (tag == "BTN_EXIT") {
 		_returnCode = 1;
 		return;
 	}

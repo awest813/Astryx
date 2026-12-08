@@ -34,6 +34,17 @@ namespace Odyssey {
 class WidgetSlider : public Widget {
 public:
 	WidgetSlider(GUI &gui, const Common::UString &tag);
+
+	float getValue() const { return _value; }
+	void setValue(float value);
+
+	void mouseDown(uint8_t state, float x, float y) override;
+	void mouseMove(uint8_t state, float x, float y) override;
+
+private:
+	float _value { 1.0f };
+
+	void updateFromCursor(float x);
 };
 
 } // End of namespace Odyssey

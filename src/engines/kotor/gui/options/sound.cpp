@@ -22,7 +22,14 @@
  *  The sound menu.
  */
 
+#include "src/common/configman.h"
+#include "src/common/string.h"
+
+#include "src/sound/sound.h"
+
 #include "src/engines/aurora/widget.h"
+#include "src/engines/odyssey/label.h"
+#include "src/engines/odyssey/slider.h"
 
 #include "src/engines/kotor/gui/options/sound.h"
 #include "src/engines/kotor/gui/options/soundadv.h"
@@ -37,21 +44,78 @@ OptionsSoundMenu::OptionsSoundMenu(::Engines::Console *console) : KotORBase::GUI
 	addBackground(KotORBase::kBackgroundTypeMenu);
 
 	_advanced = std::make_unique<OptionsSoundAdvancedMenu>(_console);
+	loadSettings();
 }
 
 OptionsSoundMenu::~OptionsSoundMenu() {
 }
 
+void OptionsSoundMenu::loadSettings() {
+	applyVolume("SLI_MUSIC", "LBL_MUSIC", "volume_music", Sound::kSoundTypeMusic,
+	            static_cast<float>(ConfigMan.getDouble("volume_music", 1.0)));
+	applyVolume("SLI_VO",    "LBL_VO",    "volume_voice", Sound::kSoundTypeVoice,
+	            static_cast<float>(ConfigMan.getDouble("volume_voice", 1.0)));
+	applyVolume("SLI_FX",    "LBL_FX",    "volume_sfx",   Sound::kSoundTypeSFX,
+	            static_cast<float>(ConfigMan.getDouble("volume_sfx",   1.0)));
+	applyVolume("SLI_MOVIE", "LBL_MOVIE", "volume_video", Sound::kSoundTypeVideo,
+	            static_cast<float>(ConfigMan.getDouble("volume_video", 1.0)));
+}
+
+void OptionsSoundMenu::applyVolume(const Common::UString &sliderTag, const Common::UString &labelTag,
+                                   const Common::UString &configKey, int soundType, float value) {
+	if (Odyssey::WidgetSlider *slider = getSlider(sliderTag))
+		slider->setValue(value);
+
+	ConfigMan.setDouble(configKey, static_cast<double>(value));
+	SoundMan.setTypeGain(static_cast<Sound::SoundType>(soundType), value);
+
+	if (Odyssey::WidgetLabel *lbl = getLabel(labelTag)) {
+		const int pct = static_cast<int>(value * 100.0f + 0.5f);
+		const char *name = (soundType == Sound::kSoundTypeMusic) ? "Music" :
+		                   (soundType == Sound::kSoundTypeVoice) ? "Voice" :
+		                   (soundType == Sound::kSoundTypeSFX)   ? "Sound FX" : "Movies";
+		lbl->setText(Common::String::format("%s: %d%%", name, pct));
+	}
+}
+
 void OptionsSoundMenu::callbackActive(Widget &widget) {
-	if (widget.getTag() == "BTN_ADVANCED") {
+	const Common::UString &tag = widget.getTag();
+
+	if (tag == "SLI_MUSIC") {
+		if (Odyssey::WidgetSlider *s = getSlider("SLI_MUSIC"))
+			applyVolume("SLI_MUSIC", "LBL_MUSIC", "volume_music", Sound::kSoundTypeMusic, s->getValue());
+		return;
+	}
+	if (tag == "SLI_VO") {
+		if (Odyssey::WidgetSlider *s = getSlider("SLI_VO"))
+			applyVolume("SLI_VO", "LBL_VO", "volume_voice", Sound::kSoundTypeVoice, s->getValue());
+		return;
+	}
+	if (tag == "SLI_FX") {
+		if (Odyssey::WidgetSlider *s = getSlider("SLI_FX"))
+			applyVolume("SLI_FX", "LBL_FX", "volume_sfx", Sound::kSoundTypeSFX, s->getValue());
+		return;
+	}
+	if (tag == "SLI_MOVIE") {
+		if (Odyssey::WidgetSlider *s = getSlider("SLI_MOVIE"))
+			applyVolume("SLI_MOVIE", "LBL_MOVIE", "volume_video", Sound::kSoundTypeVideo, s->getValue());
+		return;
+	}
+
+	if (tag == "BTN_ADVANCED") {
 		sub(*_advanced);
 		return;
 	}
 
-	if (widget.getTag() == "BTN_DEFAULT") {
+	if (tag == "BTN_DEFAULT") {
+		applyVolume("SLI_MUSIC", "LBL_MUSIC", "volume_music", Sound::kSoundTypeMusic, 1.0f);
+		applyVolume("SLI_VO",    "LBL_VO",    "volume_voice", Sound::kSoundTypeVoice, 1.0f);
+		applyVolume("SLI_FX",    "LBL_FX",    "volume_sfx",   Sound::kSoundTypeSFX,   1.0f);
+		applyVolume("SLI_MOVIE", "LBL_MOVIE", "volume_video", Sound::kSoundTypeVideo, 1.0f);
+		return;
 	}
 
-	if (widget.getTag() == "BTN_BACK") {
+	if (tag == "BTN_BACK") {
 		_returnCode = 1;
 		return;
 	}

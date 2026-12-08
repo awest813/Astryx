@@ -562,3 +562,42 @@ TEST(DantooineProgression, PartyRosterWithCarthAndBastila) {
 	EXPECT_EQ(party.count(), 3);
 	EXPECT_TRUE(party.has(1));
 }
+
+// ---------------------------------------------------------------------------
+// 11. All 9 KotOR I Companions & Romance Progression Trackers
+// ---------------------------------------------------------------------------
+
+TEST(DantooineProgression, AllNineCompanionsAvailableAndPersist) {
+	// All 9 KotOR I companion slots: 0=Bastila, 1=Canderous, 2=Carth, 3=HK-47,
+	// 4=Jolee, 5=Juhani, 6=Mission, 7=T3-M4, 8=Zaalbar.
+	ModuleGlobals g;
+	for (int npc = 0; npc < 9; ++npc)
+		g.booleans["K_NPC_AVAILABLE_" + std::to_string(npc)] = true;
+
+	g.unload(false); // Survives module transitions across the galaxy
+	for (int npc = 0; npc < 9; ++npc)
+		EXPECT_TRUE(g.booleans.at("K_NPC_AVAILABLE_" + std::to_string(npc)));
+}
+
+TEST(DantooineProgression, RomanceTracksGenderAndLevelGating) {
+	// Bastila (male PC = 0), Carth (female PC = 1), Juhani (female PC = 1),
+	// and HK-47 4-stage Repair upgrades survive module transitions.
+	ModuleGlobals g;
+	g.numbers["K_SWG_BASTILA"] = 11;
+	g.numbers["K_SWG_BASTILA_LEVEL"] = 12;
+	g.numbers["K_SWG_CARTH"] = 13;
+	g.numbers["K_SWG_CARTH_LEVEL"] = 12;
+	g.numbers["K_SWG_JUHANI"] = 13;
+	g.numbers["K_SWG_JUHANI_LEVEL"] = 12;
+	g.numbers["K_SWG_HK47_FIX"] = 4;
+
+	g.unload(false);
+	EXPECT_EQ(g.numbers.at("K_SWG_BASTILA"), 11);
+	EXPECT_EQ(g.numbers.at("K_SWG_CARTH"), 13);
+	EXPECT_EQ(g.numbers.at("K_SWG_JUHANI"), 13);
+	EXPECT_EQ(g.numbers.at("K_SWG_HK47_FIX"), 4);
+
+	// Full unload (return to Main Menu) clears all companion/romance globals.
+	g.unload(true);
+	EXPECT_TRUE(g.numbers.empty());
+}

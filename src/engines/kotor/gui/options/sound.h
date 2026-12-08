@@ -43,6 +43,10 @@ protected:
 
 private:
 	std::unique_ptr<KotORBase::GUI> _advanced;
+
+	void loadSettings();
+	void applyVolume(const Common::UString &sliderTag, const Common::UString &labelTag,
+	                 const Common::UString &configKey, int soundType, float value);
 };
 
 } // End of namespace KotOR

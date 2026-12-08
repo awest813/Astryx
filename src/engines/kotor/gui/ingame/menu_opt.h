@@ -43,10 +43,17 @@ enum {
 class MenuOptions : public KotORBase::GUI {
 public:
 	MenuOptions(::Engines::Console *console = 0);
+	~MenuOptions();
 	uint8_t pollSelectedItem();
 
 protected:
 	uint8_t _selectedItem;
+
+	std::unique_ptr<KotORBase::GUI> _gameplay;
+	std::unique_ptr<KotORBase::GUI> _feedback;
+	std::unique_ptr<KotORBase::GUI> _autopause;
+	std::unique_ptr<KotORBase::GUI> _graphics;
+	std::unique_ptr<KotORBase::GUI> _sound;
 
 	void callbackActive(Widget &widget);
 };
