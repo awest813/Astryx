@@ -102,6 +102,10 @@ public:
 	bool hasImmunity(int immunityType) const;
 	/** HP per round granted by Regeneration properties (itempropdef row 35). */
 	int getRegeneration() const;
+	/** Flat damage resistance for @p damageType bitmask (itempropdef row 16). */
+	int getDamageResistance(int damageType) const;
+	/** Percentage damage immunity (0..100) for @p damageType bitmask (itempropdef row 17). */
+	int getDamageImmunityPercent(int damageType) const;
 	/** The spells.2da rows the item's CastSpell properties cast. */
 	std::vector<int> getCastSpells() const;
 	/** The spells the consumable item template @p resRef (medpac, stim, grenade...) casts

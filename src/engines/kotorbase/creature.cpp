@@ -1469,7 +1469,12 @@ void Creature::adjustDamageImmunity(int damageType, int percentDelta) {
 
 int Creature::getDamageImmunityPercent(int damageType) const {
 	std::map<int, int>::const_iterator it = _damageImmunityPercent.find(damageType);
-	return it != _damageImmunityPercent.end() ? it->second : 0;
+	int total = (it != _damageImmunityPercent.end()) ? it->second : 0;
+	for (const auto &equipped : _equipment) {
+		if (equipped.second)
+			total += equipped.second->getDamageImmunityPercent(damageType);
+	}
+	return MIN(100, MAX(0, total));
 }
 
 void Creature::clearImmunities() {
@@ -1543,6 +1548,11 @@ int Creature::getDamageResistance(int damageType) const {
 	std::map<int, int>::const_iterator it = _damageResistance.find(damageType);
 	int resistance = (it != _damageResistance.end()) ? it->second : 0;
 
+	for (const auto &equipped : _equipment) {
+		if (equipped.second)
+			resistance = MAX(resistance, equipped.second->getDamageResistance(damageType));
+	}
+
 	for (const ActiveEffect &e : _effects)
 		if ((e.type == kEffectModifier) && !e.expired &&
 		    (e.kotorType == kKotOREffectDamageResistance) && (e.subType & damageType))
@@ -1555,10 +1565,15 @@ int Creature::absorbDamage(int damage, int damageType) {
 	if (damage <= 0)
 		return 0;
 
-	// Innate resistance (SetDamageResistance) takes its share of every hit.
+	// Innate and equipped gear resistance takes its share of every hit (highest applies, per KotOR rules).
 	std::map<int, int>::const_iterator it = _damageResistance.find(damageType);
-	if (it != _damageResistance.end())
-		damage = MAX(0, damage - it->second);
+	int flatResist = (it != _damageResistance.end()) ? it->second : 0;
+	for (const auto &equipped : _equipment) {
+		if (equipped.second)
+			flatResist = MAX(flatResist, equipped.second->getDamageResistance(damageType));
+	}
+	if (flatResist > 0)
+		damage = MAX(0, damage - flatResist);
 
 	static const int kPhysicalDamage = kDamageTypeBludgeoning | kDamageTypePiercing | kDamageTypeSlashing;
 

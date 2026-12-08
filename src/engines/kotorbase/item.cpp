@@ -182,6 +182,54 @@ int Item::getRegeneration() const {
 	return getPropertyBonusSum(kItemPropertyRegeneration);
 }
 
+int Item::getDamageResistance(int damageType) const {
+	int best = 0;
+	for (const ItemPropertyData &prop : _properties) {
+		if (prop.type != kItemPropertyDamageResistance)
+			continue;
+		if (prop.subtype < 0 || prop.subtype > 15)
+			continue;
+		const int propMask = 1 << prop.subtype;
+		if ((propMask & damageType) == 0)
+			continue;
+
+		int amount = prop.costValue * 5;
+		try {
+			const Aurora::TwoDAFile &twoda = TwoDAReg.get2DA("iprp_resistcost");
+			if (prop.costValue >= 0 && static_cast<size_t>(prop.costValue) < twoda.getRowCount())
+				amount = twoda.getRow(static_cast<size_t>(prop.costValue)).getInt("amount");
+		} catch (...) {
+		}
+		if (amount > best)
+			best = amount;
+	}
+	return best;
+}
+
+int Item::getDamageImmunityPercent(int damageType) const {
+	static const int kFallbackPct[] = { 0, 5, 10, 25, 50, 75, 90, 100 };
+	int total = 0;
+	for (const ItemPropertyData &prop : _properties) {
+		if (prop.type != kItemPropertyDamageImmunity)
+			continue;
+		if (prop.subtype < 0 || prop.subtype > 15)
+			continue;
+		const int propMask = 1 << prop.subtype;
+		if ((propMask & damageType) == 0)
+			continue;
+
+		int pct = (prop.costValue >= 0 && prop.costValue < 8) ? kFallbackPct[prop.costValue] : 0;
+		try {
+			const Aurora::TwoDAFile &twoda = TwoDAReg.get2DA("iprp_immuncost");
+			if (prop.costValue >= 0 && static_cast<size_t>(prop.costValue) < twoda.getRowCount())
+				pct = twoda.getRow(static_cast<size_t>(prop.costValue)).getInt("value");
+		} catch (...) {
+		}
+		total += pct;
+	}
+	return total > 100 ? 100 : total;
+}
+
 int Item::getEnhancementBonus() const {
 	return getPropertyBonusSum(kItemPropertyEnhancementBonus);
 }

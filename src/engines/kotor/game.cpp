@@ -111,6 +111,7 @@ void Game::run() {
 			pumpFrames(10, tickModule);
 		};
 
+		const bool endgameOnly    = std::getenv("ASTRYX_SCREENSHOT_ENDGAME") != nullptr;
 		const bool sideQuestsOnly = std::getenv("ASTRYX_SCREENSHOT_SIDEQUESTS") != nullptr;
 		const bool leviathanOnly  = std::getenv("ASTRYX_SCREENSHOT_LEVIATHAN") != nullptr;
 		const bool tarisKorrOnly  = std::getenv("ASTRYX_SCREENSHOT_TARIS_KORR") != nullptr;
@@ -120,6 +121,35 @@ void Game::run() {
 		const bool dantooineOnly  = std::getenv("ASTRYX_SCREENSHOT_DANTOOINE") != nullptr;
 		const bool menusOnly      = std::getenv("ASTRYX_SCREENSHOT_MENUS") != nullptr;
 		const bool starMapOnly    = std::getenv("ASTRYX_SCREENSHOT_STARMAPS") != nullptr;
+
+		if (endgameOnly) {
+			_module->loadTexturePack();
+			std::unique_ptr<CharacterGenerationInfo> pcInfo(CharacterGenerationInfo::createRandomMaleSoldier());
+			_module->usePC(*pcInfo);
+			const struct { const char *mod; const char *file; } kShots[] = {
+				{ "unk_m42aa", "end_01_lehon_elders.bmp" },
+				{ "unk_m44aa", "end_02_rakatan_temple.bmp" },
+				{ "unk_m44ac", "end_03_temple_summit.bmp" },
+				{ "sta_m45aa", "end_04_star_forge_deck1.bmp" },
+				{ "sta_m45ab", "end_05_star_forge_deck2.bmp" },
+				{ "sta_m45ac", "end_06_star_forge_command.bmp" }
+			};
+			_module->load(kShots[0].mod);
+			if (_module->isLoaded()) {
+				_module->enter();
+				for (size_t i = 0; i < ARRAYSIZE(kShots); ++i) {
+					if (i > 0)
+						_module->load(kShots[i].mod);
+					pumpFrames(40, true);
+					snap(kShots[i].file, true);
+				}
+				_module->leave();
+				_module->clear();
+			}
+			EventMan.requestQuit();
+			_module.reset();
+			return;
+		}
 
 		if (sideQuestsOnly) {
 			_module->loadTexturePack();
