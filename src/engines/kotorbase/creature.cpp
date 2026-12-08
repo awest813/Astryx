@@ -1427,6 +1427,23 @@ bool Creature::isImmune(int immunityType) const {
 	if (_immunities.find(immunityType) != _immunities.end())
 		return true;
 
+	// Droids are inherently immune to poison, disease, mind-affecting powers,
+	// fear, sleep, paralysis, and organic death effects (retail KotOR d20 rules).
+	if (getRace() == kRaceDroid) {
+		switch (immunityType) {
+			case kImmunityTypePoison:
+			case kImmunityTypeDisease:
+			case kImmunityTypeMindSpells:
+			case kImmunityTypeFear:
+			case kImmunityTypeSleep:
+			case kImmunityTypeParalysis:
+			case kImmunityTypeDeath:
+				return true;
+			default:
+				break;
+		}
+	}
+
 	// Jedi Sentinel passive Force Immunity feats.
 	if (immunityType == kImmunityTypeFear && hasFeat(kFeatForceImmunityFear))
 		return true;
@@ -2225,9 +2242,11 @@ void Creature::applyEffectPart(const Engines::KotORBase::Effect &effect, float d
 			      -(effect.getAmount() > 0 ? effect.getAmount() : 50));
 			break;
 		case kKotOREffectPoison:
-			timed(kEffectPoison,
-			      effect.getDamageType() > 0 ? static_cast<float>(effect.getDamageType()) : 6.0f,
-			      effect.getAmount());
+			if (!isImmune(kImmunityTypePoison)) {
+				timed(kEffectPoison,
+				      effect.getDamageType() > 0 ? static_cast<float>(effect.getDamageType()) : 6.0f,
+				      effect.getAmount());
+			}
 			break;
 		case kKotOREffectImmunity:
 			addImmunity(effect.getAmount());
@@ -2272,8 +2291,11 @@ void Creature::applyEffectPart(const Engines::KotORBase::Effect &effect, float d
 			adjustBlasterDeflection(effect.getAmount() > 0 ? effect.getAmount() : 50);
 			break;
 		case kKotOREffectEntangle:
-		case kKotOREffectDroidStun:
 			timed(kEffectStun, 6.0f);
+			break;
+		case kKotOREffectDroidStun:
+			if (getRace() == kRaceDroid && !isImmune(kImmunityTypeStun))
+				timed(kEffectStun, 6.0f);
 			break;
 		case kKotOREffectBodyFuel:
 			applyEffect(kEffectHeal, 0.0f, effect.getAmount() > 0 ? effect.getAmount() : 5, effect.getSpellId());

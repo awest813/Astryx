@@ -334,13 +334,24 @@ ItemActionResult useInventoryItem(Creature &target, Creature &inventoryOwner, co
 			return beginGrenadeTargeting();
 		}
 
+		const bool isDroidRepair = itemClassIs(item, "droidrepair") || itemClassIs(item, "repair");
+		const bool isTargetDroid = (target.getRace() == kRaceDroid);
 		const int heal = healAmountForItem(item);
+
+		if (isDroidRepair && !isTargetDroid) {
+			result.message = "Only droids can use repair kits.";
+			return result;
+		}
+		if (!isDroidRepair && (heal > 0) && isTargetDroid) {
+			result.message = "Droids cannot use medpacs; use a repair kit instead.";
+			return result;
+		}
 		if ((heal > 0) && (target.getCurrentHitPoints() >= target.getMaxHitPoints())) {
 			result.message = "Vitality is already at maximum.";
 			return result;
 		}
 
-		// Medpacs, stims, adrenals, antidotes...: the item's spell script decides.
+		// Medpacs, repair kits, stims, adrenals, antidotes...: the item's spell script decides.
 		if (module && !isEquipableItem(item) && castItemSpell(target, item, tag, *module, &target, nullptr)) {
 			inventoryOwner.getCreatureInfo().removeInventoryItem(tag, 1);
 			module->playSound("gui_actuse");
@@ -349,10 +360,10 @@ ItemActionResult useInventoryItem(Creature &target, Creature &inventoryOwner, co
 			return result;
 		}
 
-		// No script: the built-in effects (with Treat Injury bonus).
+		// No script: the built-in effects (Repair skill for droids, Treat Injury for organics).
 		if (heal > 0) {
-			const int treatBonus = MAX(0, target.getSkillRank(kSkillTreatInjury));
-			target.applyEffect(Effect(kKotOREffectHeal, heal + treatBonus));
+			const int skillBonus = MAX(0, target.getSkillRank(isDroidRepair ? kSkillRepair : kSkillTreatInjury));
+			target.applyEffect(Effect(kKotOREffectHeal, heal + skillBonus));
 			inventoryOwner.getCreatureInfo().removeInventoryItem(tag, 1);
 			if (module)
 				module->playSound("gui_actuse");

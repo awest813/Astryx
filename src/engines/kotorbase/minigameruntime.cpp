@@ -385,7 +385,9 @@ void MinigameRuntime::update(float dt) {
 
 	// A turret aims with the mouse: keep the cursor in the middle of the
 	// window (KotOR.js recenters it every frame), so it never hits an edge.
-	if ((_minigame.getType() == kMinigameTypeTurret) && WindowMan.hasInputFocus()) {
+	if (!WindowMan.hasInputFocus()) {
+		_firing = false;
+	} else if (_minigame.getType() == kMinigameTypeTurret) {
 		WindowMan.setCursorPosition(WindowMan.getWindowWidth() / 2, WindowMan.getWindowHeight() / 2);
 		_mouseCentered = true;
 	}
@@ -429,7 +431,7 @@ void MinigameRuntime::update(float dt) {
 			fireGuns(*models, *shots.first, shots.second);
 
 	// The player fires as long as the button is held, at the guns' rate.
-	if (_firing && _minigame.getPlayerState().alive && !_minigame.getPlayerState().gunBanks.empty()) {
+	if (_firing && _player.object && _minigame.getPlayerState().alive && !_minigame.getPlayerState().gunBanks.empty()) {
 		std::vector<size_t> banks;
 		for (size_t i = 0; i < _minigame.getPlayerState().gunBanks.size(); ++i)
 			banks.push_back(i);

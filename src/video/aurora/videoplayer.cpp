@@ -110,7 +110,7 @@ void VideoPlayer::play(bool allowSkip) {
 	debugC(Common::kDebugVideo, 1, "Starting video (%ux%u)", width, height);
 
 	bool brk = false;
-	const uint32_t inputGuardUntil = EventMan.getTimestamp() + 3000;
+	const uint32_t inputGuardUntil = EventMan.getTimestamp() + 300;
 
 	while (!EventMan.quitRequested()) {
 
@@ -119,10 +119,18 @@ void VideoPlayer::play(bool allowSkip) {
 			if (guardInput)
 				continue;
 
-			if (allowSkip &&
-			    (event.type == Events::kEventKeyDown) &&
-			    (event.key.keysym.sym == SDLK_ESCAPE))
-				brk = true;
+			if (allowSkip) {
+				if ((event.type == Events::kEventKeyDown) &&
+				    ((event.key.keysym.sym == SDLK_ESCAPE) ||
+				     (event.key.keysym.sym == SDLK_SPACE) ||
+				     (event.key.keysym.sym == SDLK_RETURN) ||
+				     (event.key.keysym.sym == SDLK_KP_ENTER))) {
+					brk = true;
+				} else if ((event.type == Events::kEventMouseDown) &&
+				           (event.button.button == SDL_BUTTON_LEFT)) {
+					brk = true;
+				}
+			}
 		}
 
 		if (brk || !_video->isPlaying())
