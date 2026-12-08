@@ -96,10 +96,12 @@ void MenuJournal::fillJournal() {
 	if (!list)
 		return;
 
-	list->createItemWidgets(10); // No-op once created.
+	list->createItemWidgets(6); // No-op once created; 6 rows fit cleanly inside journal.gui LB_ITEMS.
 	list->removeAllItems();
 	_questTags.clear();
 	_worldTags.clear();
+
+	setWidgetText("LBL_TITLE", _category == kCategoryActive ? "Active Quests" : "Completed Quests");
 
 	const KotORBase::JournalCatalog &catalog = KotORBase::JournalCatalog::get();
 
@@ -132,9 +134,8 @@ void MenuJournal::fillJournal() {
 		setWidgetText("LBL_ITEM_DESCRIPTION", msg);
 		setWidgetText("LBL_QUESTDESC", msg);
 	} else {
-		const Common::UString msg = journalText(397, "Select a mission to review your progress.");
-		setWidgetText("LBL_ITEM_DESCRIPTION", msg);
-		setWidgetText("LBL_QUESTDESC", msg);
+		list->selectItemByIndex(0);
+		showQuestDescription(0);
 	}
 }
 

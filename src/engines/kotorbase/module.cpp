@@ -3396,12 +3396,13 @@ static bool getJournalEntryXP(const Common::UString &quest, uint32_t state, int 
 bool Module::addJournalQuestEntry(const Common::UString &quest, uint32_t state,
                                   bool allowOverrideHigher, bool fromDialog) {
 
-	const auto known = _journal.find(quest);
+	const Common::UString key = quest.toLower();
+	const auto known = _journal.find(key);
 	if (!journalAcceptsState(known != _journal.end(), (known != _journal.end()) ? known->second : 0,
 	                         state, allowOverrideHigher))
 		return false;
 
-	_journal[quest] = state;
+	_journal[key] = state;
 	_globalNumbers["JRNL_" + quest] = static_cast<int>(state);
 	debugC(Common::kDebugEngineLogic, 1, "Journal updated: Quest \"%s\" to state %u", quest.c_str(), state);
 
@@ -3409,15 +3410,15 @@ bool Module::addJournalQuestEntry(const Common::UString &quest, uint32_t state,
 		_ingame->getHUD().notifyJournalUpdated();
 
 	_statusSummary.addJournalEntry();
-	_statusSummary.addQuestSound(JournalCatalog::get().isQuestCompleted(quest, state));
+	_statusSummary.addQuestSound(JournalCatalog::get().isQuestCompleted(key, state));
 
 	// As in KotOR.js: an entry without an XP_Percentage keeps the quest's
 	// earlier XP value, and every accepted update awards it again.
 	int entryXP = 0;
-	if (getJournalEntryXP(quest, state, entryXP))
-		_journalQuestXP[quest] = entryXP;
+	if (getJournalEntryXP(key, state, entryXP))
+		_journalQuestXP[key] = entryXP;
 
-	const auto xp = _journalQuestXP.find(quest);
+	const auto xp = _journalQuestXP.find(key);
 	if ((xp != _journalQuestXP.end()) && (xp->second > 0)) {
 		awardPartyXP(xp->second);
 		if (fromDialog)
@@ -3438,13 +3439,14 @@ void Module::applyDialogLineEffects(const Common::UString &quest, uint32_t quest
 }
 
 void Module::removeJournalQuestEntry(const Common::UString &quest) {
-	_journal.erase(quest);
-	_journalQuestXP.erase(quest);
+	const Common::UString key = quest.toLower();
+	_journal.erase(key);
+	_journalQuestXP.erase(key);
 	_globalNumbers["JRNL_" + quest] = -1;
 }
 
 uint32_t Module::getJournalQuestState(const Common::UString &quest) const {
-	const auto it = _journal.find(quest);
+	const auto it = _journal.find(quest.toLower());
 	if (it != _journal.end())
 		return it->second;
 	return 0;
@@ -3452,7 +3454,7 @@ uint32_t Module::getJournalQuestState(const Common::UString &quest) const {
 
 void Module::setJournalQuestEntryPicture(const Common::UString &quest, uint32_t state,
                                          const Common::UString &portrait, bool enabled) {
-	const auto key = std::make_pair(quest, state);
+	const auto key = std::make_pair(quest.toLower(), state);
 	if (!enabled || portrait.empty()) {
 		_journalQuestPictures.erase(key);
 		return;
@@ -3462,7 +3464,7 @@ void Module::setJournalQuestEntryPicture(const Common::UString &quest, uint32_t 
 }
 
 Common::UString Module::getJournalQuestEntryPicture(const Common::UString &quest, uint32_t state) const {
-	const auto it = _journalQuestPictures.find(std::make_pair(quest, state));
+	const auto it = _journalQuestPictures.find(std::make_pair(quest.toLower(), state));
 	if (it != _journalQuestPictures.end())
 		return it->second;
 

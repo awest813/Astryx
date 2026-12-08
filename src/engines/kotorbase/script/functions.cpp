@@ -40,6 +40,7 @@
 #include "src/engines/kotorbase/creature.h"
 #include "src/engines/kotorbase/objectcontainer.h"
 #include "src/engines/kotorbase/game.h"
+#include "src/engines/kotorbase/journal.h"
 
 #include "src/aurora/2dafile.h"
 #include "src/aurora/2dareg.h"
@@ -126,24 +127,21 @@ void Functions::getJournalEntry(Aurora::NWScript::FunctionContext &ctx) {
 
 void Functions::getJournalQuestExperience(Aurora::NWScript::FunctionContext &ctx) {
 	// GetJournalQuestExperience(string sPlotID) → int
-	// Returns the XP reward for the given quest plot ID from the questitems 2DA.
-	// Gracefully returns 0 if the 2DA is unavailable (e.g. in CI environments
-	// without game assets).
+	// Returns the XP reward for the given quest plot ID via global.jrl PlotIndex -> plot.2da "xp".
 	const Common::UString &plotId = ctx.getParams()[0].getString();
 	ctx.getReturn() = 0;
 
 	try {
-		const Aurora::TwoDAFile &qiFile = TwoDAReg.get2DA("questitems");
-		size_t rows = qiFile.getRowCount();
-		for (size_t i = 0; i < rows; ++i) {
-			const Aurora::TwoDARow &row = qiFile.getRow(i);
-			if (row.getString("label") == plotId) {
-				ctx.getReturn() = row.getInt("xp");
+		const int plotIndex = JournalCatalog::get().getQuestPlotIndex(plotId);
+		if (plotIndex >= 0) {
+			const Aurora::TwoDAFile &plotFile = TwoDAReg.get2DA("plot");
+			if (static_cast<size_t>(plotIndex) < plotFile.getRowCount()) {
+				ctx.getReturn() = plotFile.getRow(static_cast<size_t>(plotIndex)).getInt("xp");
 				return;
 			}
 		}
 	} catch (...) {
-		// 2DA unavailable — return 0 silently.
+		// 2DA/JRL unavailable — return 0 silently.
 	}
 }
 

@@ -95,7 +95,7 @@ void JournalCatalog::load() {
 				quest.entries[id] = questEntry;
 			}
 
-			_quests[tag] = quest;
+			_quests[tag.toLower()] = quest;
 		}
 	} catch (...) {
 		// global.jrl is optional in test/CI environments.
@@ -105,7 +105,7 @@ void JournalCatalog::load() {
 Common::UString JournalCatalog::getQuestTitle(const Common::UString &questTag) const {
 	const_cast<JournalCatalog *>(this)->load();
 
-	const auto it = _quests.find(questTag);
+	const auto it = _quests.find(questTag.toLower());
 	if (it != _quests.end() && !it->second.title.empty())
 		return it->second.title;
 
@@ -115,7 +115,7 @@ Common::UString JournalCatalog::getQuestTitle(const Common::UString &questTag) c
 Common::UString JournalCatalog::getQuestEntryText(const Common::UString &questTag, uint32_t state) const {
 	const_cast<JournalCatalog *>(this)->load();
 
-	const auto it = _quests.find(questTag);
+	const auto it = _quests.find(questTag.toLower());
 	if (it == _quests.end())
 		return Common::UString();
 
@@ -139,26 +139,18 @@ Common::UString JournalCatalog::getQuestEntryText(const Common::UString &questTa
 bool JournalCatalog::isQuestCompleted(const Common::UString &questTag, uint32_t state) const {
 	const_cast<JournalCatalog *>(this)->load();
 
-	const auto it = _quests.find(questTag);
+	const auto it = _quests.find(questTag.toLower());
 	if (it == _quests.end())
 		return false;
 
 	const auto exact = it->second.entries.find(state);
-	if (exact != it->second.entries.end() && exact->second.end)
-		return true;
-
-	for (const auto &entry : it->second.entries) {
-		if (entry.first <= state && entry.second.end)
-			return true;
-	}
-
-	return false;
+	return (exact != it->second.entries.end()) && exact->second.end;
 }
 
 int JournalCatalog::getQuestPlotIndex(const Common::UString &questTag) const {
 	const_cast<JournalCatalog *>(this)->load();
 
-	const auto it = _quests.find(questTag);
+	const auto it = _quests.find(questTag.toLower());
 	return (it != _quests.end()) ? it->second.plotIndex : -1;
 }
 
@@ -166,7 +158,7 @@ bool JournalCatalog::getQuestEntryXPPercentage(const Common::UString &questTag, 
                                                float &percentage) const {
 	const_cast<JournalCatalog *>(this)->load();
 
-	const auto it = _quests.find(questTag);
+	const auto it = _quests.find(questTag.toLower());
 	if (it == _quests.end())
 		return false;
 

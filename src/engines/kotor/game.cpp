@@ -111,14 +111,43 @@ void Game::run() {
 			pumpFrames(10, tickModule);
 		};
 
-		const bool leviathanOnly = std::getenv("ASTRYX_SCREENSHOT_LEVIATHAN") != nullptr;
-		const bool tarisKorrOnly = std::getenv("ASTRYX_SCREENSHOT_TARIS_KORR") != nullptr;
-		const bool hrakertOnly   = std::getenv("ASTRYX_SCREENSHOT_HRAKERT") != nullptr;
-		const bool act2Only      = std::getenv("ASTRYX_SCREENSHOT_ACT2") != nullptr;
-		const bool act1Only      = std::getenv("ASTRYX_SCREENSHOT_ACT1") != nullptr;
-		const bool dantooineOnly = std::getenv("ASTRYX_SCREENSHOT_DANTOOINE") != nullptr;
-		const bool menusOnly     = std::getenv("ASTRYX_SCREENSHOT_MENUS") != nullptr;
-		const bool starMapOnly   = std::getenv("ASTRYX_SCREENSHOT_STARMAPS") != nullptr;
+		const bool sideQuestsOnly = std::getenv("ASTRYX_SCREENSHOT_SIDEQUESTS") != nullptr;
+		const bool leviathanOnly  = std::getenv("ASTRYX_SCREENSHOT_LEVIATHAN") != nullptr;
+		const bool tarisKorrOnly  = std::getenv("ASTRYX_SCREENSHOT_TARIS_KORR") != nullptr;
+		const bool hrakertOnly    = std::getenv("ASTRYX_SCREENSHOT_HRAKERT") != nullptr;
+		const bool act2Only       = std::getenv("ASTRYX_SCREENSHOT_ACT2") != nullptr;
+		const bool act1Only       = std::getenv("ASTRYX_SCREENSHOT_ACT1") != nullptr;
+		const bool dantooineOnly  = std::getenv("ASTRYX_SCREENSHOT_DANTOOINE") != nullptr;
+		const bool menusOnly      = std::getenv("ASTRYX_SCREENSHOT_MENUS") != nullptr;
+		const bool starMapOnly    = std::getenv("ASTRYX_SCREENSHOT_STARMAPS") != nullptr;
+
+		if (sideQuestsOnly) {
+			_module->loadTexturePack();
+			std::unique_ptr<CharacterGenerationInfo> pcInfo(CharacterGenerationInfo::createRandomMaleSoldier());
+			_module->usePC(*pcInfo);
+			const struct { const char *mod; const char *file; } kShots[] = {
+				{ "liv_m99aa", "sq_01_yavin_station.bmp" },
+				{ "tar_m03mg", "sq_02_taris_swoop.bmp" },
+				{ "tat_m17mg", "sq_03_tatooine_swoop.bmp" },
+				{ "manm26mg",  "sq_04_manaan_swoop.bmp" },
+				{ "manm26ab",  "sq_05_manaan_court.bmp" }
+			};
+			_module->load(kShots[0].mod);
+			if (_module->isLoaded()) {
+				_module->enter();
+				for (size_t i = 0; i < ARRAYSIZE(kShots); ++i) {
+					if (i > 0)
+						_module->load(kShots[i].mod);
+					pumpFrames(40, true);
+					snap(kShots[i].file, true);
+				}
+				_module->leave();
+				_module->clear();
+			}
+			EventMan.requestQuit();
+			_module.reset();
+			return;
+		}
 
 		if (leviathanOnly) {
 			_module->loadTexturePack();
