@@ -617,6 +617,7 @@ class LaunchOptions:
     height: int = 0
     fullscreen: bool = False
     skip_videos: bool = False
+    vsync: bool = False
 
 
 def parse_resolution(text: str) -> tuple[int, int]:
@@ -644,6 +645,8 @@ def build_command(engine: str, target: str = "", path: str = "", options: Launch
     command.append(f"--fullscreen={'true' if options.fullscreen else 'false'}")
     if options.skip_videos:
         command.append("--skipvideos=true")
+    if options.vsync:
+        command.append("--vsync=true")
     if not remember:
         command.append("--saveconf=false")
     return command
@@ -699,11 +702,31 @@ def print_check(folder: str) -> int:
 
 # -- WINDOW --
 
-RESOLUTIONS = ["1280x720", "1366x768", "1600x900", "1920x1080", "2560x1440", "1024x768", "800x600"]
+RESOLUTIONS = [
+    "1280x720", "1366x768", "1600x900", "1920x1080",
+    "2560x1080", "2560x1440", "3440x1440", "3840x2160",
+    "1024x768", "800x600",
+]
 STATE_MARKS = {"ready": "✔", "warning": "⚠", "error": "✖", "empty": "•"}
 
 
+def _enable_windows_dpi_awareness() -> None:
+    """Ask Windows to render the Tk launcher sharply on high-DPI displays."""
+    if os.name != "nt":
+        return
+    try:
+        import ctypes
+        ctypes.windll.shcore.SetProcessDpiAwareness(1)  # type: ignore[attr-defined]
+    except (ImportError, AttributeError, OSError):
+        try:
+            import ctypes
+            ctypes.windll.user32.SetProcessDPIAware()  # type: ignore[attr-defined]
+        except (ImportError, AttributeError, OSError):
+            pass
+
+
 def run_window(repo_root: Path) -> int:
+    _enable_windows_dpi_awareness()
     import tkinter as tk
     from tkinter import filedialog, font as tkfont, messagebox, ttk
 
@@ -726,6 +749,7 @@ def run_window(repo_root: Path) -> int:
             self.mode_var = tk.StringVar(value="windowed")
             self.resolution_var = tk.StringVar(value="1280x720")
             self.skip_videos_var = tk.BooleanVar(value=False)
+            self.vsync_var = tk.BooleanVar(value=False)
             self.check_title_var = tk.StringVar()
             self.check_summary_var = tk.StringVar()
             self.command_var = tk.StringVar()
@@ -828,6 +852,8 @@ def run_window(repo_root: Path) -> int:
             row += 1
             ttk.Checkbutton(panel, text="Skip the intro movies", variable=self.skip_videos_var, command=self.refresh_command).grid(row=row, column=0, columnspan=3, sticky="w", pady=(6, 0))
             row += 1
+            ttk.Checkbutton(panel, text="Enable VSync (match display refresh rate)", variable=self.vsync_var, command=self.refresh_command).grid(row=row, column=0, columnspan=3, sticky="w", pady=(4, 0))
+            row += 1
             ttk.Checkbutton(panel, text="Remember this game and these settings", variable=self.remember_var, command=self.refresh_command).grid(row=row, column=0, columnspan=3, sticky="w", pady=(6, 0))
             row += 1
             ttk.Label(panel, text="Saved as").grid(row=row, column=0, sticky="w", pady=(6, 0))
@@ -917,6 +943,7 @@ def run_window(repo_root: Path) -> int:
                 else:
                     self.resolution_var.set(RESOLUTIONS[0])
                 self.skip_videos_var.set(values.get("skipvideos", "").lower() in ("true", "yes", "y", "on", "1"))
+                self.vsync_var.set(values.get("vsync", "").lower() in ("true", "yes", "y", "on", "1"))
                 self.remember_var.set(True)
             else:
                 self.selected_target = ""
@@ -993,7 +1020,8 @@ def run_window(repo_root: Path) -> int:
 
         def options(self) -> LaunchOptions:
             width, height = parse_resolution(self.resolution_var.get())
-            return LaunchOptions(width, height, self.mode_var.get() == "fullscreen", self.skip_videos_var.get())
+            return LaunchOptions(width, height, self.mode_var.get() == "fullscreen",
+                                 self.skip_videos_var.get(), self.vsync_var.get())
 
         def target_values(self) -> dict[str, str]:
             options = self.options()
@@ -1005,6 +1033,7 @@ def run_window(repo_root: Path) -> int:
                 "width": str(options.width), "height": str(options.height),
                 "fullscreen": "true" if options.fullscreen else "false",
                 "skipvideos": "true" if options.skip_videos else "false",
+                "vsync": "true" if options.vsync else "false",
             })
             return values
 

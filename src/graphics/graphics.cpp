@@ -299,6 +299,14 @@ bool GraphicsManager::setupSDLGL() {
 	if (WindowMan.initRender(_renderType, _debugGL, _fsaa))
 		return true;
 
+	// Some GPU drivers reject MSAA on compatibility contexts; retry without FSAA.
+	if (_fsaa > 0) {
+		warning("Failed to create OpenGL context with %ix FSAA; retrying without FSAA", _fsaa);
+		_fsaa = 0;
+		if (WindowMan.initRender(_renderType, _debugGL, 0))
+			return true;
+	}
+
 	return false;
 }
 
@@ -350,6 +358,13 @@ static void outputGLDebug(GLenum source, GLenum type, GLuint id, GLenum severity
 }
 
 void GraphicsManager::checkGLExtensions() {
+	const char *vendor   = reinterpret_cast<const char *>(glGetString(GL_VENDOR));
+	const char *renderer = reinterpret_cast<const char *>(glGetString(GL_RENDERER));
+	const char *version  = reinterpret_cast<const char *>(glGetString(GL_VERSION));
+	status("GPU Vendor    : %s", vendor   ? vendor   : "unknown");
+	status("GPU Renderer  : %s", renderer ? renderer : "unknown");
+	status("GPU GL Version: %s", version  ? version  : "unknown");
+
 	if (!GLEW_EXT_texture_compression_s3tc) {
 		warning("Your graphics card does not support the needed extension "
 		        "for S3TC DXT1, DXT3 and DXT5 texture decompression");

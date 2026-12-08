@@ -70,6 +70,11 @@ WindowManager::~WindowManager() {
 void WindowManager::init() {
 	Common::enforceMainThread();
 
+#ifdef SDL_HINT_WINDOWS_DPI_AWARENESS
+	// Render at native physical pixels on Windows high-DPI displays (125%/150%/200%).
+	SDL_SetHint(SDL_HINT_WINDOWS_DPI_AWARENESS, "permonitorv2");
+#endif
+
 	const uint32_t sdlInitFlags = SDL_INIT_TIMER | SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER;
 	if (SDL_Init(sdlInitFlags) < 0)
 		throw Common::Exception("Failed to initialize SDL: %s", SDL_GetError());
@@ -141,6 +146,8 @@ bool WindowManager::initRender(RenderType type, bool useDebug, int fsaa) {
 	status("OpenGL version: %i.%i", majorVersion, minorVersion);
 	status("FSAA level    : %ix", currentFsaa);
 
+	setVSync(ConfigMan.getBool("vsync", false));
+
 	ImGui_ImplSDL2_InitForOpenGL(_window, SDL_GL_GetCurrentContext());
 
 	return true;
@@ -180,6 +187,15 @@ void WindowManager::setFullScreen(bool fullScreen) {
 		SDL_GetWindowSize(_window, &width, &height);
 		SDL_SetWindowSize(_window, _width, _height);
 		NotificationMan.resized(width, height, _width, _height);
+	} else {
+		int actualW = _width, actualH = _height;
+		SDL_GetWindowSize(_window, &actualW, &actualH);
+		if (actualW > 0 && actualH > 0 && (actualW != _width || actualH != _height)) {
+			const int oldW = _width, oldH = _height;
+			_width = actualW;
+			_height = actualH;
+			NotificationMan.resized(oldW, oldH, _width, _height);
+		}
 	}
 
 	_fullScreen = fullScreen;
@@ -214,12 +230,24 @@ void WindowManager::setWindowSize(int width, int height) {
 	if (!_fullScreen) {
 		SDL_SetWindowSize(_window, width, height);
 	} else {
-		SDL_DisplayMode displayMode;
-		result = SDL_GetWindowDisplayMode(_window, &displayMode);
-		if (result >= 0) {
-			displayMode.w = width;
-			displayMode.h = height;
-			result = SDL_SetWindowDisplayMode(_window, &displayMode);
+		SDL_DisplayMode desired, closest;
+		std::memset(&desired, 0, sizeof(desired));
+		desired.w = width;
+		desired.h = height;
+		int displayIndex = SDL_GetWindowDisplayIndex(_window);
+		if (displayIndex < 0)
+			displayIndex = 0;
+
+		if (SDL_GetClosestDisplayMode(displayIndex, &desired, &closest) != nullptr) {
+			result = SDL_SetWindowDisplayMode(_window, &closest);
+		} else {
+			SDL_DisplayMode displayMode;
+			result = SDL_GetWindowDisplayMode(_window, &displayMode);
+			if (result >= 0) {
+				displayMode.w = width;
+				displayMode.h = height;
+				result = SDL_SetWindowDisplayMode(_window, &displayMode);
+			}
 		}
 	}
 
@@ -252,19 +280,27 @@ std::vector<DisplayMode> WindowManager::getDisplayModes() {
 }
 
 int WindowManager::getSystemWidth() const {
-	int displayIndex = SDL_GetWindowDisplayIndex(_window);
+	int displayIndex = _window ? SDL_GetWindowDisplayIndex(_window) : 0;
+	if (displayIndex < 0)
+		displayIndex = 0;
 	SDL_DisplayMode maxWidth;
+	std::memset(&maxWidth, 0, sizeof(maxWidth));
 	// The display mode are sorted by, in this order, greater bpp, largest width, largest height and higher refresh rate.
-	SDL_GetDisplayMode(displayIndex, 0, &maxWidth);
+	if (SDL_GetDisplayMode(displayIndex, 0, &maxWidth) < 0)
+		return _width;
 
 	return maxWidth.w;
 }
 
 int WindowManager::getSystemHeight() const {
-	int displayIndex = SDL_GetWindowDisplayIndex(_window);
+	int displayIndex = _window ? SDL_GetWindowDisplayIndex(_window) : 0;
+	if (displayIndex < 0)
+		displayIndex = 0;
 	SDL_DisplayMode maxHeight;
+	std::memset(&maxHeight, 0, sizeof(maxHeight));
 	// The display mode are sorted by, in this order, greater bpp, largest width, largest height and higher refresh rate.
-	SDL_GetDisplayMode(displayIndex, 0, &maxHeight);
+	if (SDL_GetDisplayMode(displayIndex, 0, &maxHeight) < 0)
+		return _height;
 
 	return maxHeight.h;
 }
@@ -299,9 +335,11 @@ void WindowManager::initWindow(uint32_t flags) {
 void WindowManager::deinitWindow() {
 	if (_glContext) {
 		SDL_GL_DeleteContext(_glContext);
+		_glContext = nullptr;
 	}
 	if (_window) {
 		SDL_DestroyWindow(_window);
+		_window = nullptr;
 	}
 }
 
@@ -317,7 +355,7 @@ void WindowManager::probeFSAA() {
 		SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, 1);
 		SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, i);
 
-		SDL_Window *testScreen = SDL_CreateWindow("nrst", 0, 0, 1, 1, SDL_WINDOW_OPENGL);
+		SDL_Window *testScreen = SDL_CreateWindow("nrst", 0, 0, 1, 1, SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
 		if (testScreen) {
 			SDL_GLContext context = SDL_GL_CreateContext(testScreen);
 			if (context) {
@@ -370,6 +408,19 @@ void WindowManager::setGamma(float gamma) {
 			warning("Failed to set gamma to %f: %s", gamma, SDL_GetError());
 	} else
 		_gamma = gamma;
+}
+
+void WindowManager::setVSync(bool enabled) {
+	if (!Common::isMainThread()) {
+		Events::MainThreadFunctor<void> functor(std::bind(&WindowManager::setVSync, this, enabled));
+		return RequestMan.callInMainThread(functor);
+	}
+
+	if (!_glContext)
+		return;
+
+	if (SDL_GL_SetSwapInterval(enabled ? 1 : 0) < 0)
+		warning("Failed to set VSync %s: %s", enabled ? "on" : "off", SDL_GetError());
 }
 
 void WindowManager::setCursorPosition(int x, int y) {

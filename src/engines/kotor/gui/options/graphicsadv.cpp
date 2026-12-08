@@ -27,6 +27,8 @@
 
 #include "src/aurora/talkman.h"
 
+#include "src/graphics/windowman.h"
+
 #include "src/engines/aurora/widget.h"
 
 #include "src/engines/odyssey/button.h"
@@ -264,9 +266,10 @@ void OptionsGraphicsAdvancedMenu::adoptChanges() {
 	ConfigMan.setInt("texturepack", _textureQuality, true);
 	ConfigMan.setInt("antialiasing", _antiAliasing, true);
 	ConfigMan.setInt("anisotropy", _anisotropy, true);
-	ConfigMan.setBool("framebuffereffects", _softShadows, true);
+	ConfigMan.setBool("framebuffereffects", _frameBufferEffects, true);
 	ConfigMan.setBool("softshadows", _softShadows, true);
 	ConfigMan.setBool("vsync", _vsync, true);
+	WindowMan.setVSync(_vsync);
 }
 
 } // End of namespace KotOR

@@ -91,6 +91,9 @@ public:
 	/** Set the overall gamma correction. */
 	void setGamma(float gamma);
 
+	/** Enable or disable vertical sync (swap interval). */
+	void setVSync(bool enabled);
+
 	/** Show/Hide the cursor. */
 	void showCursor(bool show);
 	/** Set position to the cursor. */

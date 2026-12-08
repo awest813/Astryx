@@ -24,6 +24,14 @@
 
 #define SDL_MAIN_HANDLED
 
+#ifdef _WIN32
+// Prefer the discrete GPU on dual-GPU Windows laptops (NVIDIA Optimus & AMD Switchable Graphics).
+extern "C" {
+	__declspec(dllexport) unsigned long NvOptimusEnablement = 0x00000001;
+	__declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
+}
+#endif
+
 #include <cassert>
 #include <climits>
 #include <cstdio>

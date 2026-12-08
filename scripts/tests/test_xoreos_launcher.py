@@ -221,6 +221,19 @@ class CommandTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 launcher.parse_resolution(bad)
 
+    def test_one_off_command_with_vsync(self) -> None:
+        options = launcher.LaunchOptions(3840, 2160, True, False, True)
+        command = launcher.build_command("xoreos", path="/g/kotor", options=options, remember=False)
+        self.assertEqual(command, ["xoreos", "--path=/g/kotor", "--errordialog=false", "--width=3840", "--height=2160",
+                                   "--fullscreen=true", "--vsync=true", "--saveconf=false"])
+
+    def test_modern_resolutions_in_presets(self) -> None:
+        for res in ("1920x1080", "2560x1440", "3440x1440", "3840x2160"):
+            self.assertIn(res, launcher.RESOLUTIONS)
+            w, h = launcher.parse_resolution(res)
+            self.assertGreaterEqual(w, 1920)
+            self.assertGreaterEqual(h, 1080)
+
     def test_error_excerpt_starts_at_first_error(self) -> None:
         output = "Status: a\nStatus: b\nERROR: Unable to detect the game\nERROR: more\n"
         self.assertEqual(launcher.error_excerpt(output), "ERROR: Unable to detect the game\nERROR: more")

@@ -53,7 +53,8 @@ OptionsResolutionMenu::OptionsResolutionMenu(Console *console) : KotORBase::GUI(
 	load("optresolution");
 
 	Odyssey::WidgetPanel *guiPanel = getPanel("TGuiPanel");
-	guiPanel->setPosition(-guiPanel->getWidth()/2, -guiPanel->getHeight()/2, 0);
+	if (guiPanel)
+		guiPanel->setPosition(-guiPanel->getWidth()/2, -guiPanel->getHeight()/2, 0);
 
 	int currentIndex = -1;
 	std::vector<Graphics::DisplayMode> modes = WindowMan.getDisplayModes();
@@ -96,6 +97,8 @@ OptionsResolutionMenu::OptionsResolutionMenu(Console *console) : KotORBase::GUI(
 	}
 
 	Odyssey::WidgetListBox *listBox = getListBox("LB_RESOLUTIONS");
+	if (!listBox)
+		return;
 	listBox->createItemWidgets(_modes.size());
 	for (size_t i = 0; i < _modes.size(); ++i) {
 		Graphics::DisplayMode mode = _modes[i];
