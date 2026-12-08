@@ -28,6 +28,7 @@
 #include <memory>
 
 #include "src/common/util.h"
+#include "src/common/configman.h"
 #include "src/common/random.h"
 #include "src/common/error.h"
 #include "src/common/readstream.h"
@@ -124,6 +125,8 @@ public:
 
 	void render(Graphics::RenderPass pass) override {
 		if (pass != Graphics::kRenderPassOpaque || _texture.empty() || _tufts.empty())
+			return;
+		if (!ConfigMan.getBool("grass", true))
 			return;
 
 		const float *cam = CameraMan.getPosition();

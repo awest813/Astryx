@@ -31,6 +31,7 @@
 #include "external/glm/gtc/type_ptr.hpp"
 
 #include "src/common/util.h"
+#include "src/common/configman.h"
 #include "src/common/maths.h"
 #include "src/common/error.h"
 #include "src/common/ustring.h"
@@ -2608,6 +2609,14 @@ void Creature::executeAttack(Object *target,
 	}
 	if (damage < 1)
 		damage = 1;
+	// KotOR I difficulty scaling: enemy attacks against the party deal 0.5x (Easy), 1.0x (Normal), or 1.5x (Difficult).
+	if (isEnemy() && targetCreature && !targetCreature->isEnemy()) {
+		const int difficulty = ConfigMan.getInt("difficulty", 1);
+		if (difficulty <= 0)
+			damage = MAX(1, damage / 2);
+		else if (difficulty >= 2)
+			damage = MAX(1, (damage * 3 + 1) / 2);
+	}
 	int damageType = kDamageTypeBludgeoning;
 	if (rightWeapon && rightWeapon->isRangedWeapon())
 		damageType = kDamageTypeEnergy;
