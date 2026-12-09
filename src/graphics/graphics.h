@@ -202,6 +202,8 @@ public:
 	/** Configure directional + ambient lighting for unlightmapped world objects. */
 	void setWorldLighting(bool enabled, float ambR, float ambG, float ambB,
 	                      float diffR, float diffG, float diffB);
+	/** Configure world-space directional key light vector (normalized internally). */
+	void setWorldLightDirection(float x, float y, float z);
 	/** Configure world-space point lights extracted from room MDL light nodes. */
 	void setWorldPointLights(const std::vector<WorldPointLight> &lights);
 	/** Disable world object lighting and clear room point lights. */
@@ -274,6 +276,7 @@ private:
 	bool  _worldLightingEnabled { false };
 	float _worldAmbient[4] { 0.55f, 0.55f, 0.58f, 1.0f };
 	float _worldDiffuse[4] { 0.65f, 0.65f, 0.62f, 1.0f };
+	float _worldLightDir[4] { 0.35f, 0.45f, 0.82f, 0.0f };
 	std::vector<WorldPointLight> _worldPointLights;
 	size_t _activePointLightCount { 0 };
 

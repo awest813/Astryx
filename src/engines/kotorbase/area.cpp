@@ -123,6 +123,12 @@ public:
 		_distance = 0.0f;
 	}
 
+	void setTint(float r, float g, float b) {
+		_r = r;
+		_g = g;
+		_b = b;
+	}
+
 	void render(Graphics::RenderPass pass) override {
 		if (pass != Graphics::kRenderPassOpaque || _texture.empty() || _tufts.empty())
 			return;
@@ -834,10 +840,12 @@ void Area::show() {
 	else
 		GfxMan.resetFog();
 
-	// Collect dynamic room MDL lights (e.g. Taris Upper/Lower City, Cantina, Undercity, Sewers).
+	// Collect dynamic room MDL lights (Endar Spire, Taris, Dantooine, Tatooine, Ebon Hawk, etc.).
+	// Retail KotOR room lights use dynamicFlag (1 or 2) with affectDynamicFlag == 0.
 	std::vector<Graphics::GraphicsManager::WorldPointLight> roomPointLights;
 	float keyLightR = 0.0f, keyLightG = 0.0f, keyLightB = 0.0f;
-	float keyLightRadius = 0.0f;
+	float keyDirX = 0.0f, keyDirY = 0.0f, keyDirZ = 0.0f;
+	float keyWeightSum = 0.0f;
 	for (const auto &room : _rooms) {
 		Graphics::Aurora::Model *roomModel = room ? room->getModel() : nullptr;
 		if (!roomModel)
@@ -846,25 +854,15 @@ void Area::show() {
 		roomModel->getPosition(rx, ry, rz);
 		for (Graphics::Aurora::ModelNode *node : roomModel->getNodes()) {
 			const Graphics::Aurora::ModelNode::Light *light = node ? node->getLight() : nullptr;
-			if (!light || !light->affectDynamic || light->ambientOnly || light->radius < 1.0f)
+			if (!light || (!light->dynamic && !light->affectDynamic) || light->ambientOnly || light->radius < 1.0f)
 				continue;
 			const float mult = std::clamp(light->multiplier, 0.0f, 2.0f);
 			const float lr = std::clamp(light->color[0] * mult, 0.0f, 1.0f);
 			const float lg = std::clamp(light->color[1] * mult, 0.0f, 1.0f);
 			const float lb = std::clamp(light->color[2] * mult, 0.0f, 1.0f);
-			if (lr + lg + lb < 0.05f)
+			const float lum = lr + lg + lb;
+			if (lum < 0.05f)
 				continue;
-
-			// Huge-radius lights (e.g. Taris auroralight01 with radius >= 50) act as area key lights.
-			if (light->radius >= 50.0f) {
-				if (light->radius > keyLightRadius) {
-					keyLightRadius = light->radius;
-					keyLightR = lr;
-					keyLightG = lg;
-					keyLightB = lb;
-				}
-				continue;
-			}
 
 			float wx = rx, wy = ry, wz = rz;
 			for (const Graphics::Aurora::ModelNode *p = node; p; p = p->getParent()) {
@@ -875,13 +873,30 @@ void Area::show() {
 				wz += pz;
 			}
 
+			// Huge-radius lights (Dantooine sun, Tatooine twin suns, Taris sun, Ebon Hawk overhead key)
+			// blend into the module's world-space directional key light.
+			if (light->radius >= 50.0f) {
+				const float dirLen = std::sqrt(wx * wx + wy * wy + wz * wz);
+				const float w = lum * std::min(light->radius / 200.0f, 4.0f);
+				keyLightR += lr * w;
+				keyLightG += lg * w;
+				keyLightB += lb * w;
+				if (dirLen > 1.0f) {
+					keyDirX += (wx / dirLen) * w;
+					keyDirY += (wy / dirLen) * w;
+					keyDirZ += (std::max(wz, 15.0f) / dirLen) * w;
+				}
+				keyWeightSum += w;
+				continue;
+			}
+
 			Graphics::GraphicsManager::WorldPointLight pl;
 			pl.x = wx;
 			pl.y = wy;
 			pl.z = wz;
-			pl.r = lr * 0.65f;
-			pl.g = lg * 0.65f;
-			pl.b = lb * 0.65f;
+			pl.r = lr * 0.55f;
+			pl.g = lg * 0.55f;
+			pl.b = lb * 0.55f;
 			pl.radius = light->radius;
 			roomPointLights.push_back(pl);
 		}
@@ -890,6 +905,12 @@ void Area::show() {
 	// Configure directional + ambient lighting for unlightmapped dynamic objects (creatures, doors, placeables).
 	float ambR = 0.52f, ambG = 0.52f, ambB = 0.55f;
 	float diffR = 0.55f, diffG = 0.55f, diffB = 0.54f;
+	const bool hasKeyLight = (keyWeightSum > 0.001f);
+	if (hasKeyLight) {
+		keyLightR /= keyWeightSum;
+		keyLightG /= keyWeightSum;
+		keyLightB /= keyWeightSum;
+	}
 	if (_are) {
 		const uint32_t dynAmb = _are->getTopLevel().getUint("DynAmbientColor", 0);
 		if (dynAmb != 0) {
@@ -901,17 +922,21 @@ void Area::show() {
 			ambG = std::clamp(rawG * 1.25f + 0.18f, 0.26f, 0.82f);
 			ambB = std::clamp(rawB * 1.25f + 0.18f, 0.26f, 0.82f);
 
-			// When SunDiffuseColor is 0 (as in all Taris modules), tint the directional key light
-			// from the room's primary MDL key light if present, else a soft lift of DynAmbientColor.
-			if (keyLightRadius > 0.0f) {
-				diffR = std::clamp(keyLightR * 0.70f + 0.15f, 0.30f, 0.85f);
-				diffG = std::clamp(keyLightG * 0.70f + 0.15f, 0.30f, 0.85f);
-				diffB = std::clamp(keyLightB * 0.70f + 0.15f, 0.30f, 0.85f);
+			// When SunDiffuseColor is 0 (Endar Spire, Taris, Dantooine, Tatooine, Ebon Hawk),
+			// use the blended room MDL key light color if present, else a soft lift of DynAmbientColor.
+			if (hasKeyLight) {
+				diffR = std::clamp(keyLightR * 0.75f + 0.12f, 0.30f, 0.90f);
+				diffG = std::clamp(keyLightG * 0.75f + 0.12f, 0.30f, 0.90f);
+				diffB = std::clamp(keyLightB * 0.75f + 0.12f, 0.30f, 0.90f);
 			} else {
 				diffR = std::clamp(rawR * 0.65f + 0.32f, 0.34f, 0.80f);
 				diffG = std::clamp(rawG * 0.65f + 0.32f, 0.34f, 0.80f);
 				diffB = std::clamp(rawB * 0.65f + 0.32f, 0.34f, 0.80f);
 			}
+		} else if (hasKeyLight) {
+			diffR = std::clamp(keyLightR * 0.75f + 0.12f, 0.30f, 0.90f);
+			diffG = std::clamp(keyLightG * 0.75f + 0.12f, 0.30f, 0.90f);
+			diffB = std::clamp(keyLightB * 0.75f + 0.12f, 0.30f, 0.90f);
 		}
 		const uint32_t sunDiff = _are->getTopLevel().getUint("SunDiffuseColor", 0);
 		if (sunDiff != 0) {
@@ -921,7 +946,19 @@ void Area::show() {
 		}
 	}
 	GfxMan.setWorldLighting(true, ambR, ambG, ambB, diffR, diffG, diffB);
+	if (hasKeyLight && (keyDirX * keyDirX + keyDirY * keyDirY + keyDirZ * keyDirZ) > 0.0001f)
+		GfxMan.setWorldLightDirection(keyDirX, keyDirY, keyDirZ);
+	else
+		GfxMan.setWorldLightDirection(0.35f, 0.45f, 0.82f);
 	GfxMan.setWorldPointLights(roomPointLights);
+
+	// Blend outdoor grass tint with the room's sun key light (e.g. Dantooine's golden plains).
+	if (_grassField && hasKeyLight) {
+		const float gr = std::clamp(ambR * 0.40f + keyLightR * 0.70f, 0.20f, 1.0f);
+		const float gg = std::clamp(ambG * 0.40f + keyLightG * 0.70f, 0.20f, 1.0f);
+		const float gb = std::clamp(ambB * 0.40f + keyLightB * 0.70f, 0.20f, 1.0f);
+		static_cast<AreaGrass *>(_grassField.get())->setTint(gr, gg, gb);
+	}
 
 	GfxMan.unlockFrame();
 

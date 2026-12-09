@@ -1128,19 +1128,20 @@ bool GraphicsManager::renderWorld() {
 		glDisable(GL_FOG);
 	}
 
-	// Configure GL_LIGHT0 (directional key) and up to 4 nearest room MDL point lights
+	// Configure GL_LIGHT0 (directional key) and up to 4 most influential room MDL point lights
 	// in world space (using the active camera view matrix) before per-object transforms.
 	_activePointLightCount = 0;
 	if (_worldLightingEnabled) {
-		static const GLfloat kLightDir[4] = { 0.35f, 0.45f, 0.82f, 0.0f };
 		static const GLfloat kZeroColor[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
-		glLightfv(GL_LIGHT0, GL_POSITION, kLightDir);
+		glLightfv(GL_LIGHT0, GL_POSITION, _worldLightDir);
 		glLightfv(GL_LIGHT0, GL_AMBIENT, _worldAmbient);
 		glLightfv(GL_LIGHT0, GL_DIFFUSE, _worldDiffuse);
 		glLightfv(GL_LIGHT0, GL_SPECULAR, kZeroColor);
 
 		if (!_worldPointLights.empty()) {
-			// Pick up to 4 closest room point lights to the camera position.
+			// Pick up to 4 most visually influential nearby room point lights
+			// (attenuated intensity at camera/subject, preferring larger-radius corridor
+			//  and courtyard lights over tiny distant sconces).
 			static const size_t kMaxPointLights = 4;
 			std::vector<std::pair<float, size_t>> ranked;
 			ranked.reserve(_worldPointLights.size());
@@ -1150,13 +1151,18 @@ bool GraphicsManager::renderWorld() {
 				const float dy = l.y - cPos[1];
 				const float dz = l.z - cPos[2];
 				const float distSq = dx * dx + dy * dy + dz * dz;
-				const float maxRange = l.radius * 1.5f + 25.0f;
-				if (distSq <= maxRange * maxRange)
-					ranked.emplace_back(distSq, i);
+				const float maxRange = l.radius * 2.0f + 22.0f;
+				if (distSq > maxRange * maxRange)
+					continue;
+				const float dist = std::sqrt(distSq);
+				const float rad = std::max(l.radius, 1.0f);
+				const float atten = 1.0f + (1.5f * dist / rad) + (2.0f * distSq / (rad * rad));
+				const float score = (l.r + l.g + l.b) / atten;
+				ranked.emplace_back(score, i);
 			}
 			std::sort(ranked.begin(), ranked.end(),
 			          [](const std::pair<float, size_t> &a, const std::pair<float, size_t> &b) {
-				          return a.first < b.first;
+				          return a.first > b.first;
 			          });
 
 			const size_t count = std::min(ranked.size(), kMaxPointLights);
@@ -1539,12 +1545,26 @@ void GraphicsManager::setWorldLighting(bool enabled, float ambR, float ambG, flo
 	_worldDiffuse[3] = 1.0f;
 }
 
+void GraphicsManager::setWorldLightDirection(float x, float y, float z) {
+	const float len = std::sqrt(x * x + y * y + z * z);
+	if (len > 0.001f) {
+		_worldLightDir[0] = x / len;
+		_worldLightDir[1] = y / len;
+		_worldLightDir[2] = z / len;
+		_worldLightDir[3] = 0.0f;
+	}
+}
+
 void GraphicsManager::setWorldPointLights(const std::vector<WorldPointLight> &lights) {
 	_worldPointLights = lights;
 }
 
 void GraphicsManager::resetWorldLighting() {
 	_worldLightingEnabled = false;
+	_worldLightDir[0] = 0.35f;
+	_worldLightDir[1] = 0.45f;
+	_worldLightDir[2] = 0.82f;
+	_worldLightDir[3] = 0.0f;
 	_worldPointLights.clear();
 	_activePointLightCount = 0;
 }
