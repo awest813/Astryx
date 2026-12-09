@@ -31,6 +31,7 @@
 
 #include "src/common/util.h"
 #include "src/common/maths.h"
+#include "src/common/random.h"
 #include "src/common/error.h"
 #include "src/common/ustring.h"
 #include "src/common/readfile.h"
@@ -1455,6 +1456,52 @@ void Module::processEventQueue() {
 
 	updateSoundListener();
 
+	// Emit real-time colored point lights for visible creatures wielding ignited lightsabers.
+	if (_area) {
+		std::vector<Graphics::GraphicsManager::WorldPointLight> dynamicLights;
+		for (Creature *c : _area->getCreatures()) {
+			if (!c || c->isDead() || !c->isVisible() || !c->hasLightsaberEquipped())
+				continue;
+
+			const Item *saber = c->getEquipedItem(kInventorySlotRightWeapon);
+			if (!saber || (saber->getBaseItem() != kBaseItemLightsaber &&
+			               saber->getBaseItem() != kBaseItemDoubleLightsaber &&
+			               saber->getBaseItem() != kBaseItemShortLightsaber)) {
+				saber = c->getEquipedItem(kInventorySlotLeftWeapon);
+			}
+
+			float r = c->isEnemy() ? 0.90f : 0.25f;
+			float g = c->isEnemy() ? 0.12f : 0.55f;
+			float b = c->isEnemy() ? 0.12f : 0.95f;
+			if (saber) {
+				switch (saber->getModelVariation()) {
+				case 1: r = 0.22f; g = 0.55f; b = 0.98f; break; // Blue
+				case 2: r = 0.95f; g = 0.12f; b = 0.12f; break; // Red
+				case 3: r = 0.18f; g = 0.92f; b = 0.28f; break; // Green
+				case 4: r = 0.96f; g = 0.86f; b = 0.18f; break; // Yellow
+				case 5: r = 0.72f; g = 0.25f; b = 0.96f; break; // Violet
+				case 6: r = 0.98f; g = 0.48f; b = 0.12f; break; // Orange
+				case 7: r = 0.20f; g = 0.92f; b = 0.95f; break; // Cyan
+				case 8: r = 0.82f; g = 0.88f; b = 0.95f; break; // Silver
+				default: break;
+				}
+			}
+
+			float cx = 0.0f, cy = 0.0f, cz = 0.0f;
+			c->getPosition(cx, cy, cz);
+			Graphics::GraphicsManager::WorldPointLight pl;
+			pl.x = cx;
+			pl.y = cy;
+			pl.z = cz + 1.25f;
+			pl.r = r * 0.65f;
+			pl.g = g * 0.65f;
+			pl.b = b * 0.65f;
+			pl.radius = 5.5f;
+			dynamicLights.push_back(pl);
+		}
+		GfxMan.setDynamicWorldPointLights(dynamicLights);
+	}
+
 	if (!_minigame) {
 		updateSelection();
 
@@ -2142,14 +2189,49 @@ void Module::notifyCombatRoundEnded(int UNUSED(round)) {
 		const CreatureInfo &info = c->getCreatureInfo();
 		const Item *rightWeapon  = c->getEquipedItem(kInventorySlotRightWeapon);
 		const Item *leftWeapon   = c->getEquipedItem(kInventorySlotLeftWeapon);
+		bool ranged = (rightWeapon && rightWeapon->isRangedWeapon()) ||
+		              (leftWeapon  && leftWeapon->isRangedWeapon());
+
 		int activeFeat = c->consumeQueuedCombatFeat();
 		if (activeFeat >= 0 && !info.hasFeat(static_cast<uint32_t>(activeFeat)))
 			activeFeat = -1;
+
+		// Tactical AI feat selection: NPC combatants with Power Attack/Flurry/Critical Strike
+		// or Rapid Shot/Power Blast/Sniper Shot periodically use their highest-tier feat.
+		if (activeFeat < 0 && !c->isPC() && RNG.getNext(0, 100) < 45) {
+			std::vector<int> candidates;
+			if (ranged) {
+				if (info.hasFeat(kFeatMasterRapidShot))        candidates.push_back(kFeatMasterRapidShot);
+				else if (info.hasFeat(kFeatImprovedRapidShot)) candidates.push_back(kFeatImprovedRapidShot);
+				else if (info.hasFeat(kFeatRapidShot))         candidates.push_back(kFeatRapidShot);
+
+				if (info.hasFeat(kFeatMasterPowerBlast))        candidates.push_back(kFeatMasterPowerBlast);
+				else if (info.hasFeat(kFeatImprovedPowerBlast)) candidates.push_back(kFeatImprovedPowerBlast);
+				else if (info.hasFeat(kFeatPowerBlast))         candidates.push_back(kFeatPowerBlast);
+
+				if (info.hasFeat(kFeatMasterSniperShot))        candidates.push_back(kFeatMasterSniperShot);
+				else if (info.hasFeat(kFeatImprovedSniperShot)) candidates.push_back(kFeatImprovedSniperShot);
+				else if (info.hasFeat(kFeatSniperShot))         candidates.push_back(kFeatSniperShot);
+			} else {
+				if (info.hasFeat(kFeatMasterFlurry))        candidates.push_back(kFeatMasterFlurry);
+				else if (info.hasFeat(kFeatImprovedFlurry)) candidates.push_back(kFeatImprovedFlurry);
+				else if (info.hasFeat(kFeatFlurry))         candidates.push_back(kFeatFlurry);
+
+				if (info.hasFeat(kFeatMasterPowerAttack))        candidates.push_back(kFeatMasterPowerAttack);
+				else if (info.hasFeat(kFeatImprovedPowerAttack)) candidates.push_back(kFeatImprovedPowerAttack);
+				else if (info.hasFeat(kFeatPowerAttack))         candidates.push_back(kFeatPowerAttack);
+
+				if (info.hasFeat(kFeatMasterCriticalStrike))        candidates.push_back(kFeatMasterCriticalStrike);
+				else if (info.hasFeat(kFeatImprovedCriticalStrike)) candidates.push_back(kFeatImprovedCriticalStrike);
+				else if (info.hasFeat(kFeatCriticalStrike))         candidates.push_back(kFeatCriticalStrike);
+			}
+
+			if (!candidates.empty())
+				activeFeat = candidates[RNG.getNext(0, static_cast<int>(candidates.size()))];
+		}
+
 		if (activeFeat >= 0)
 			c->setLastCombatFeatUsed(activeFeat);
-
-		bool ranged = (rightWeapon && rightWeapon->isRangedWeapon()) ||
-		              (leftWeapon  && leftWeapon->isRangedWeapon());
 
 		int bab = c->getBAB();
 
@@ -2206,8 +2288,12 @@ void Module::notifyCombatRoundEnded(int UNUSED(round)) {
 // NPC / Party AI
 // ---------------------------------------------------------------------------
 
-static const float kNPCNoticeRange    = 12.0f; // metres — generic perception radius
-static const float kNPCEngageRange    = 20.0f; // metres — once aggro'd, keep attacking
+static const float kNPCNoticeRange       = 12.0f; // metres — generic perception radius
+static const float kNPCEngageRange       = 20.0f; // metres — once aggro'd, keep attacking
+static const float kNPCRetaliateRange    = 32.0f; // metres — retaliate if sniped from afar
+static const float kNPCLeashNoLOSRange   = 32.0f; // metres — disengage if target fled out of sight
+static const float kNPCLeashHardRange    = 45.0f; // metres — hard pursuit leash
+static const float kNPCSocialAggroRange  =  8.0f; // metres — alert nearby squadmates
 
 void Module::updateCombatAI() {
 	if (!_area || !_pc)
@@ -2224,6 +2310,41 @@ void Module::updateCombatAI() {
 	for (int i = 0; i < partySize; ++i)
 		partyMembers.push_back(_partyController.getPartyMemberByIndex(i).second);
 
+	auto alertNearbyAllies = [&](Creature *caller, Object *target) {
+		if (!caller || !target || target->isDead())
+			return;
+		for (auto *ally : creatures) {
+			if (!ally || ally == caller || ally->isDead() || !ally->isCommandable() || ally->isIncapacitated())
+				continue;
+			if (ally->isInCombat())
+				continue;
+			bool allyIsParty = false;
+			for (auto pm : partyMembers)
+				if (pm == ally) { allyIsParty = true; break; }
+			if (allyIsParty)
+				continue;
+			if (ally->isEnemy() != caller->isEnemy())
+				continue;
+			const CombatAction *allyAction = ally->getCurrentAction();
+			if (allyAction && allyAction->type == kActionAttackObject)
+				continue;
+			if (caller->getDistanceTo(ally) > kNPCSocialAggroRange)
+				continue;
+			if (!_area->hasLineOfSight(caller, ally))
+				continue;
+			Creature *targetCreature = ObjectContainer::toCreature(target);
+			if (targetCreature && !ReputationMan.isHostile(static_cast<int>(ally->getFaction()),
+			                                               static_cast<int>(targetCreature->getFaction())))
+				continue;
+
+			ally->clearActions();
+			CombatAction assist(kActionAttackObject);
+			assist.object = target;
+			assist.range  = ally->getMaxAttackRange();
+			ally->addAction(assist);
+		}
+	};
+
 	for (auto &c : creatures) {
 		if (c->isDead() || !c->isCommandable() || c->isIncapacitated())
 			continue;
@@ -2234,7 +2355,9 @@ void Module::updateCombatAI() {
 
 		// ---------------------------------------------------------------
 		// NPC enemy AI: hostile, non-party creatures auto-attack the
-		// nearest party member they can perceive.
+		// nearest party member they can perceive, retaliate against
+		// long-range attackers, switch to immediate melee threats, and
+		// disengage if the target flees beyond leash range.
 		// ---------------------------------------------------------------
 		if (!isPartyMember) {
 			const CombatAction *currentAction = c->getCurrentAction();
@@ -2253,8 +2376,45 @@ void Module::updateCombatAI() {
 				}
 
 				if (t && !t->isDead()) {
+					const float targetDist = c->getDistanceTo(t);
+
+					// Pursuit leash: drop combat if target fled far away out of sight
+					// so battle music and out-of-combat recovery aren't stuck forever.
+					if (targetDist > kNPCLeashHardRange ||
+					    (targetDist > kNPCLeashNoLOSRange && !_area->hasLineOfSight(c, t))) {
+						c->clearActions();
+						c->cancelCombat();
+						continue;
+					}
+
+					// Melee threat switch: if current target is out of range (or > 5m),
+					// switch to an immediate melee threat hacking at us within 3m.
+					if (targetDist > c->getMaxAttackRange() || targetDist > 5.0f) {
+						Creature *meleeThreat = nullptr;
+						float closestThreat = 3.0f;
+						for (auto pm : partyMembers) {
+							if (!pm || pm == t || pm->isDead())
+								continue;
+							const float d = c->getDistanceTo(pm);
+							if (d < closestThreat && _area->hasLineOfSight(c, pm) && c->canPerceive(*pm, d) &&
+							    ReputationMan.isHostile(static_cast<int>(c->getFaction()),
+							                            static_cast<int>(pm->getFaction()))) {
+								closestThreat = d;
+								meleeThreat = pm;
+							}
+						}
+						if (meleeThreat) {
+							c->clearActions();
+							CombatAction switchAttack(kActionAttackObject);
+							switchAttack.object = meleeThreat;
+							switchAttack.range  = c->getMaxAttackRange();
+							c->addAction(switchAttack);
+							continue;
+						}
+					}
+
 					// Target is alive — chase if out of range and idle.
-					bool outOfRange = c->getDistanceTo(t) > c->getMaxAttackRange();
+					bool outOfRange = targetDist > c->getMaxAttackRange();
 					bool idle = (!currentAction || currentAction->type == kActionFollowLeader);
 					if (outOfRange && idle) {
 						c->clearActions();
@@ -2296,12 +2456,25 @@ void Module::updateCombatAI() {
 				}
 			}
 
+			// Retaliation: if sniped or hit by a power from beyond notice range,
+			// fight back instead of standing still.
+			if (!bestTarget) {
+				Creature *attacker = ObjectContainer::toCreature(c->getLastHostileActor());
+				if (attacker && !attacker->isDead() &&
+				    c->getDistanceTo(attacker) <= kNPCRetaliateRange &&
+				    ReputationMan.isHostile(static_cast<int>(c->getFaction()),
+				                            static_cast<int>(attacker->getFaction()))) {
+					bestTarget = attacker;
+				}
+			}
+
 			if (bestTarget) {
 				c->clearActions();
 				CombatAction attack(kActionAttackObject);
 				attack.object = bestTarget;
 				attack.range  = c->getMaxAttackRange();
 				c->addAction(attack);
+				alertNearbyAllies(c, bestTarget);
 			}
 			continue;
 		}

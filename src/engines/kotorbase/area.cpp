@@ -865,14 +865,11 @@ void Area::show() {
 			if (lum < 0.05f)
 				continue;
 
-			float wx = rx, wy = ry, wz = rz;
-			for (const Graphics::Aurora::ModelNode *p = node; p; p = p->getParent()) {
-				float px = 0.0f, py = 0.0f, pz = 0.0f;
-				p->getPosition(px, py, pz);
-				wx += px;
-				wy += py;
-				wz += pz;
-			}
+			float lx = 0.0f, ly = 0.0f, lz = 0.0f;
+			node->getAbsolutePosition(lx, ly, lz);
+			const float wx = rx + lx;
+			const float wy = ry + ly;
+			const float wz = rz + lz;
 
 			// Huge-radius lights (Dantooine sun, Tatooine twin suns, Taris sun, Ebon Hawk overhead key)
 			// blend into the module's world-space directional key light.

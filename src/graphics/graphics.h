@@ -207,6 +207,8 @@ public:
 	void setWorldLightDirection(float x, float y, float z);
 	/** Configure world-space point lights extracted from room MDL light nodes. */
 	void setWorldPointLights(const std::vector<WorldPointLight> &lights);
+	/** Configure per-frame dynamic world-space point lights (e.g. ignited lightsabers). */
+	void setDynamicWorldPointLights(const std::vector<WorldPointLight> &lights);
 	/** Disable world object lighting and clear room point lights. */
 	void resetWorldLighting();
 	bool isWorldLightingEnabled() const { return _worldLightingEnabled; }
@@ -279,6 +281,7 @@ private:
 	float _worldDiffuse[4] { 0.65f, 0.65f, 0.62f, 1.0f };
 	float _worldLightDir[4] { 0.35f, 0.45f, 0.82f, 0.0f };
 	std::vector<WorldPointLight> _worldPointLights;
+	std::vector<WorldPointLight> _dynamicWorldPointLights;
 	std::vector<std::pair<float, size_t>> _rankedPointLights;
 	size_t _activePointLightCount { 0 };
 

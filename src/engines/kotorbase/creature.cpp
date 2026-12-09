@@ -1847,17 +1847,28 @@ void Creature::updateCombatAI() {
 	// Decide action
 	float dist = getDistanceTo(_attackTarget);
 	if (dist > getMaxAttackRange() + (ObjectContainer::toSituated(_attackTarget) ? BashRules::kExtraReach : 0.0f)) {
-		// Move closer, unless already on the way (this runs every round).
-		const Action *current = _actions.getCurrent();
-		if (current && (current->type == kActionMoveToPoint || (current->type == kActionAttackObject && current->object == _attackTarget)))
-			return;
-		if (current && current->type != kActionFollowLeader)
-			return; // Busy with something else (e.g. a scripted action).
-		if (current)
-			clearActions();
-
 		float tx, ty, tz;
 		_attackTarget->getPosition(tx, ty, tz);
+
+		// Move closer, unless already heading to the target's current position.
+		const Action *current = _actions.getCurrent();
+		if (current) {
+			if (current->type == kActionAttackObject && current->object == _attackTarget)
+				return;
+			if (current->type == kActionMoveToPoint) {
+				const float dx = current->location.x - tx;
+				const float dy = current->location.y - ty;
+				if ((dx * dx + dy * dy) <= 6.25f) // within 2.5m of target's latest position
+					return;
+				// Target kited/moved significantly — refresh pursuit destination.
+				clearActions();
+			} else if (current->type == kActionFollowLeader) {
+				clearActions();
+			} else {
+				return; // Busy with something else (e.g. a scripted action).
+			}
+		}
+
 		Action move(kActionMoveToPoint);
 		move.location = glm::vec3(tx, ty, tz);
 		move.range = getMaxAttackRange();

@@ -1128,7 +1128,8 @@ bool GraphicsManager::renderWorld() {
 		glDisable(GL_FOG);
 	}
 
-	// Configure GL_LIGHT0 (directional key) and up to 4 most influential room MDL point lights
+	// Configure GL_LIGHT0 (directional key) and up to 7 most influential world point lights
+	// (prioritizing dynamic combat/lightsaber lights + nearby room MDL point lights)
 	// in world space (using the active camera view matrix) before per-object transforms.
 	_activePointLightCount = 0;
 	if (_worldLightingEnabled) {
@@ -1140,23 +1141,76 @@ bool GraphicsManager::renderWorld() {
 			1.0f
 		};
 		glLightModeli(GL_LIGHT_MODEL_LOCAL_VIEWER, GL_TRUE);
+#ifdef GL_LIGHT_MODEL_COLOR_CONTROL
+		glLightModeli(GL_LIGHT_MODEL_COLOR_CONTROL, GL_SEPARATE_SPECULAR_COLOR);
+#endif
 		glLightfv(GL_LIGHT0, GL_POSITION, _worldLightDir);
 		glLightfv(GL_LIGHT0, GL_AMBIENT, _worldAmbient);
 		glLightfv(GL_LIGHT0, GL_DIFFUSE, _worldDiffuse);
 		glLightfv(GL_LIGHT0, GL_SPECULAR, keySpec);
 
-		if (!_worldPointLights.empty()) {
-			// Pick up to 4 most visually influential nearby room point lights
-			// (attenuated intensity at camera/subject, preferring larger-radius corridor
-			//  and courtyard lights over tiny distant sconces).
-			static const size_t kMaxPointLights = 4;
+		// Rank point lights around a subject focus point 4.5m ahead of the camera
+		// along the view direction so lights over the player and nearby enemies take
+		// priority over lights behind the 3rd-person camera.
+		const float focusX = cPos[0] - _modelview[0][2] * 4.5f;
+		const float focusY = cPos[1] - _modelview[1][2] * 4.5f;
+		const float focusZ = cPos[2] - _modelview[2][2] * 4.5f;
+
+		static const size_t kMaxPointLights = 7;
+		static const size_t kMaxDynamicPointLights = 3;
+		size_t assigned = 0;
+
+		auto uploadPointLight = [&](size_t slot, const WorldPointLight &l) {
+			const GLenum lightId = static_cast<GLenum>(GL_LIGHT1 + slot);
+			const GLfloat pos[4] = { l.x, l.y, l.z, 1.0f };
+			const GLfloat diff[4] = { l.r, l.g, l.b, 1.0f };
+			const GLfloat spec[4] = { l.r * 0.70f, l.g * 0.70f, l.b * 0.70f, 1.0f };
+			const float rad = std::max(l.radius, 1.0f);
+			glLightfv(lightId, GL_POSITION, pos);
+			glLightfv(lightId, GL_AMBIENT, kZeroColor);
+			glLightfv(lightId, GL_DIFFUSE, diff);
+			glLightfv(lightId, GL_SPECULAR, spec);
+			glLightf(lightId, GL_CONSTANT_ATTENUATION, 1.0f);
+			glLightf(lightId, GL_LINEAR_ATTENUATION, 1.5f / rad);
+			glLightf(lightId, GL_QUADRATIC_ATTENUATION, 2.0f / (rad * rad));
+		};
+
+		if (!_dynamicWorldPointLights.empty()) {
+			_rankedPointLights.clear();
+			_rankedPointLights.reserve(_dynamicWorldPointLights.size());
+			for (size_t i = 0; i < _dynamicWorldPointLights.size(); ++i) {
+				const WorldPointLight &l = _dynamicWorldPointLights[i];
+				const float dx = l.x - focusX;
+				const float dy = l.y - focusY;
+				const float dz = l.z - focusZ;
+				const float distSq = dx * dx + dy * dy + dz * dz;
+				const float maxRange = l.radius * 2.5f + 16.0f;
+				if (distSq > maxRange * maxRange)
+					continue;
+				const float dist = std::sqrt(distSq);
+				const float rad = std::max(l.radius, 1.0f);
+				const float atten = 1.0f + (1.5f * dist / rad) + (2.0f * distSq / (rad * rad));
+				const float score = (l.r + l.g + l.b) / atten;
+				_rankedPointLights.emplace_back(score, i);
+			}
+			std::sort(_rankedPointLights.begin(), _rankedPointLights.end(),
+			          [](const std::pair<float, size_t> &a, const std::pair<float, size_t> &b) {
+				          return a.first > b.first;
+			          });
+			const size_t dynCount = std::min(_rankedPointLights.size(), kMaxDynamicPointLights);
+			for (size_t k = 0; k < dynCount; ++k) {
+				uploadPointLight(assigned++, _dynamicWorldPointLights[_rankedPointLights[k].second]);
+			}
+		}
+
+		if (!_worldPointLights.empty() && assigned < kMaxPointLights) {
 			_rankedPointLights.clear();
 			_rankedPointLights.reserve(_worldPointLights.size());
 			for (size_t i = 0; i < _worldPointLights.size(); ++i) {
 				const WorldPointLight &l = _worldPointLights[i];
-				const float dx = l.x - cPos[0];
-				const float dy = l.y - cPos[1];
-				const float dz = l.z - cPos[2];
+				const float dx = l.x - focusX;
+				const float dy = l.y - focusY;
+				const float dz = l.z - focusZ;
 				const float distSq = dx * dx + dy * dy + dz * dz;
 				const float maxRange = l.radius * 2.0f + 22.0f;
 				if (distSq > maxRange * maxRange)
@@ -1172,24 +1226,13 @@ bool GraphicsManager::renderWorld() {
 				          return a.first > b.first;
 			          });
 
-			const size_t count = std::min(_rankedPointLights.size(), kMaxPointLights);
+			const size_t remaining = kMaxPointLights - assigned;
+			const size_t count = std::min(_rankedPointLights.size(), remaining);
 			for (size_t k = 0; k < count; ++k) {
-				const WorldPointLight &l = _worldPointLights[_rankedPointLights[k].second];
-				const GLenum lightId = static_cast<GLenum>(GL_LIGHT1 + k);
-				const GLfloat pos[4] = { l.x, l.y, l.z, 1.0f };
-				const GLfloat diff[4] = { l.r, l.g, l.b, 1.0f };
-				const GLfloat spec[4] = { l.r * 0.65f, l.g * 0.65f, l.b * 0.65f, 1.0f };
-				const float rad = std::max(l.radius, 1.0f);
-				glLightfv(lightId, GL_POSITION, pos);
-				glLightfv(lightId, GL_AMBIENT, kZeroColor);
-				glLightfv(lightId, GL_DIFFUSE, diff);
-				glLightfv(lightId, GL_SPECULAR, spec);
-				glLightf(lightId, GL_CONSTANT_ATTENUATION, 1.0f);
-				glLightf(lightId, GL_LINEAR_ATTENUATION, 1.5f / rad);
-				glLightf(lightId, GL_QUADRATIC_ATTENUATION, 2.0f / (rad * rad));
+				uploadPointLight(assigned++, _worldPointLights[_rankedPointLights[k].second]);
 			}
-			_activePointLightCount = count;
 		}
+		_activePointLightCount = assigned;
 	}
 
 	// Draw opaque objects
@@ -1567,6 +1610,10 @@ void GraphicsManager::setWorldPointLights(const std::vector<WorldPointLight> &li
 	_worldPointLights = lights;
 }
 
+void GraphicsManager::setDynamicWorldPointLights(const std::vector<WorldPointLight> &lights) {
+	_dynamicWorldPointLights = lights;
+}
+
 void GraphicsManager::resetWorldLighting() {
 	_worldLightingEnabled = false;
 	_worldLightDir[0] = 0.35f;
@@ -1574,6 +1621,7 @@ void GraphicsManager::resetWorldLighting() {
 	_worldLightDir[2] = 0.82f;
 	_worldLightDir[3] = 0.0f;
 	_worldPointLights.clear();
+	_dynamicWorldPointLights.clear();
 	_activePointLightCount = 0;
 }
 
