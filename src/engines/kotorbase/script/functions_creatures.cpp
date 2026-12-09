@@ -31,6 +31,7 @@
 #include "src/common/debug.h"
 
 #include "src/aurora/nwscript/functioncontext.h"
+#include "src/aurora/nwscript/objectman.h"
 #include "src/aurora/2dafile.h"
 #include "src/aurora/2dareg.h"
 
@@ -510,6 +511,24 @@ void Functions::applyEffectToObject(Aurora::NWScript::FunctionContext &ctx) {
 
 		// Force push: thrown back away from the caster, as far as the walkmesh allows.
 		Area *area = _game->getModule().getCurrentArea();
+		if (area && applied.hasPart(kKotOREffectBeam)) {
+			auto emitBeam = [&](const Effect &beamEffect) {
+				if (beamEffect.getType() != kKotOREffectBeam)
+					return;
+				const int srcId = beamEffect.getDamageType();
+				Object *beamSource = (srcId > 0)
+					? ObjectContainer::toObject(ObjectMan.findObject(static_cast<uint32_t>(srcId)))
+					: nullptr;
+				if (!beamSource)
+					beamSource = _game->getModule().getSpellScriptCaster();
+				if (!beamSource)
+					beamSource = ObjectContainer::toObject(ctx.getCaller());
+				area->playBeamEffect(beamEffect.getAmount(), beamSource, target, duration > 0.0f ? duration : 1.2f);
+			};
+			emitBeam(applied);
+			for (const Effect &linked : applied.getLinkedEffects())
+				emitBeam(linked);
+		}
 		if (area && applied.hasPart(kKotOREffectForcePush) && !targetCreature->isDead() &&
 		    !targetCreature->isImmune(kImmunityTypeKnockdown)) {
 			Object *source = _game->getModule().getSpellScriptCaster();
@@ -1341,8 +1360,10 @@ void Functions::effectForceJump(Aurora::NWScript::FunctionContext &ctx) {
 }
 
 void Functions::effectBeam(Aurora::NWScript::FunctionContext &ctx) {
-	int beamType = ctx.getParams()[0].getInt();
-	ctx.getReturn() = Effect(kKotOREffectBeam, beamType);
+	const int beamType = ctx.getParams()[0].getInt();
+	const Aurora::NWScript::Object *effector = (ctx.getParams().size() > 1) ? ctx.getParams()[1].getObject() : nullptr;
+	const int effectorID = effector ? static_cast<int>(effector->getID()) : 0;
+	ctx.getReturn() = Effect(kKotOREffectBeam, beamType, effectorID);
 }
 
 void Functions::effectForceResistanceIncrease(Aurora::NWScript::FunctionContext &ctx) {

@@ -23,8 +23,12 @@
  */
 
 #include <cctype>
+#include <cmath>
 
 #include <algorithm>
+
+#include "external/glm/vec3.hpp"
+#include "external/glm/geometric.hpp"
 
 #include "src/common/util.h"
 #include "src/common/debug.h"
@@ -33,6 +37,8 @@
 #include "src/aurora/resman.h"
 
 #include "src/graphics/graphics.h"
+#include "src/graphics/renderable.h"
+#include "src/events/events.h"
 
 #include "src/graphics/aurora/model.h"
 
@@ -461,6 +467,112 @@ void WorldVisualEffects::playEffect(const VisualEffectInfo &effect, float x, flo
 	}
 }
 
+namespace {
+
+/** Animated 3D additive Force Lightning / Drain / Energy beam renderable. */
+class BeamRenderable : public Graphics::Renderable {
+public:
+	BeamRenderable(const glm::vec3 &start, const glm::vec3 &end,
+	               float r, float g, float b, bool jagged) :
+			Graphics::Renderable(Graphics::kRenderableTypeObject),
+			_start(start), _end(end), _r(r), _g(g), _b(b), _jagged(jagged) {
+	}
+
+	~BeamRenderable() {
+		hide();
+	}
+
+	void calculateDistance() override {
+		_distance = 0.0f;
+	}
+
+	void render(Graphics::RenderPass pass) override {
+		if (pass != Graphics::kRenderPassTransparent)
+			return;
+
+		const glm::vec3 dir = _end - _start;
+		const float len = glm::length(dir);
+		if (len < 0.05f)
+			return;
+
+		const glm::vec3 fwd = dir / len;
+		const glm::vec3 upRef = (std::fabs(fwd.z) < 0.9f) ? glm::vec3(0.0f, 0.0f, 1.0f) : glm::vec3(1.0f, 0.0f, 0.0f);
+		const glm::vec3 side = glm::normalize(glm::cross(fwd, upRef));
+		const glm::vec3 up = glm::normalize(glm::cross(side, fwd));
+
+		const float t = static_cast<float>(EventMan.getTimestamp()) * 0.015f;
+		const int segs = _jagged ? 12 : 4;
+
+		glDisable(GL_TEXTURE_2D);
+		glDepthMask(GL_FALSE);
+		glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+
+		// Outer colored energy halo + inner bright white-hot core.
+		for (int layer = 0; layer < 2; ++layer) {
+			const float width = (layer == 0) ? (_jagged ? 3.5f : 5.0f) : 1.5f;
+			glLineWidth(width);
+			if (layer == 0)
+				glColor4f(_r, _g, _b, 0.85f);
+			else
+				glColor4f(1.0f, 1.0f, 1.0f, 0.95f);
+
+			glBegin(GL_LINE_STRIP);
+			for (int i = 0; i <= segs; ++i) {
+				const float u = static_cast<float>(i) / static_cast<float>(segs);
+				glm::vec3 p = _start + dir * u;
+				if (_jagged && i > 0 && i < segs) {
+					const float env = std::sin(u * 3.1415926f);
+					const float j1 = std::sin(t * 7.3f + static_cast<float>(i) * 4.1f) * 0.22f * env;
+					const float j2 = std::cos(t * 5.9f + static_cast<float>(i) * 6.7f) * 0.22f * env;
+					p += side * j1 + up * j2;
+				}
+				glVertex3f(p.x, p.y, p.z);
+			}
+			glEnd();
+		}
+
+		glLineWidth(1.0f);
+		glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+		glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+		glDepthMask(GL_TRUE);
+		glEnable(GL_TEXTURE_2D);
+	}
+
+private:
+	glm::vec3 _start;
+	glm::vec3 _end;
+	float _r, _g, _b;
+	bool _jagged;
+};
+
+} // End of anonymous namespace
+
+void WorldVisualEffects::playBeam(float x0, float y0, float z0, float x1, float y1, float z1,
+                                  const Common::UString &label, float duration) {
+	const Common::UString lower = label.toLower();
+	float r = 0.45f, g = 0.72f, b = 1.0f; // Default electric blue (Force Lightning / Storm)
+	bool jagged = true;
+	if (lower.contains("drain") || lower.contains("death") || lower.contains("red") || lower.contains("evil")) {
+		r = 0.95f; g = 0.18f; b = 0.28f;
+		jagged = lower.contains("lightning");
+	} else if (lower.contains("stun") || lower.contains("cold") || lower.contains("droid")) {
+		r = 0.35f; g = 0.85f; b = 1.0f;
+		jagged = true;
+	} else if (lower.contains("heal") || lower.contains("green") || lower.contains("poison")) {
+		r = 0.25f; g = 0.95f; b = 0.45f;
+		jagged = false;
+	} else if (!lower.contains("lightning") && !lower.contains("shock") && !lower.contains("storm")) {
+		jagged = false;
+	}
+
+	ActiveBeam beam;
+	beam.timeLeft = (duration > 0.0f) ? CLIP(duration, 0.25f, kMaxEffectLength) : 1.2f;
+	beam.renderable = std::make_unique<BeamRenderable>(
+		glm::vec3(x0, y0, z0), glm::vec3(x1, y1, z1), r, g, b, jagged);
+	beam.renderable->show();
+	_beams.push_back(std::move(beam));
+}
+
 void WorldVisualEffects::update(float dt) {
 	for (std::vector<Active>::iterator a = _active.begin(); a != _active.end(); ) {
 		a->timeLeft -= dt;
@@ -474,24 +586,40 @@ void WorldVisualEffects::update(float dt) {
 		a = _active.erase(a);
 		GfxMan.unlockFrame();
 	}
+
+	for (std::vector<ActiveBeam>::iterator b = _beams.begin(); b != _beams.end(); ) {
+		b->timeLeft -= dt;
+		if (b->timeLeft > 0.0f) {
+			++b;
+			continue;
+		}
+
+		GfxMan.lockFrame();
+		b->renderable->hide();
+		b = _beams.erase(b);
+		GfxMan.unlockFrame();
+	}
 }
 
 void WorldVisualEffects::clear() {
-	if (_active.empty())
+	if (_active.empty() && _beams.empty())
 		return;
 
 	GfxMan.lockFrame();
 
 	for (Active &active : _active)
 		active.model->hide();
+	for (ActiveBeam &beam : _beams)
+		beam.renderable->hide();
 
 	_active.clear();
+	_beams.clear();
 
 	GfxMan.unlockFrame();
 }
 
 size_t WorldVisualEffects::getCount() const {
-	return _active.size();
+	return _active.size() + _beams.size();
 }
 
 } // End of namespace KotORBase

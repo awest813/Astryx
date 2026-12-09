@@ -1133,10 +1133,17 @@ bool GraphicsManager::renderWorld() {
 	_activePointLightCount = 0;
 	if (_worldLightingEnabled) {
 		static const GLfloat kZeroColor[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+		const GLfloat keySpec[4] = {
+			_worldDiffuse[0] * 0.75f,
+			_worldDiffuse[1] * 0.75f,
+			_worldDiffuse[2] * 0.75f,
+			1.0f
+		};
+		glLightModeli(GL_LIGHT_MODEL_LOCAL_VIEWER, GL_TRUE);
 		glLightfv(GL_LIGHT0, GL_POSITION, _worldLightDir);
 		glLightfv(GL_LIGHT0, GL_AMBIENT, _worldAmbient);
 		glLightfv(GL_LIGHT0, GL_DIFFUSE, _worldDiffuse);
-		glLightfv(GL_LIGHT0, GL_SPECULAR, kZeroColor);
+		glLightfv(GL_LIGHT0, GL_SPECULAR, keySpec);
 
 		if (!_worldPointLights.empty()) {
 			// Pick up to 4 most visually influential nearby room point lights
@@ -1171,11 +1178,12 @@ bool GraphicsManager::renderWorld() {
 				const GLenum lightId = static_cast<GLenum>(GL_LIGHT1 + k);
 				const GLfloat pos[4] = { l.x, l.y, l.z, 1.0f };
 				const GLfloat diff[4] = { l.r, l.g, l.b, 1.0f };
+				const GLfloat spec[4] = { l.r * 0.65f, l.g * 0.65f, l.b * 0.65f, 1.0f };
 				const float rad = std::max(l.radius, 1.0f);
 				glLightfv(lightId, GL_POSITION, pos);
 				glLightfv(lightId, GL_AMBIENT, kZeroColor);
 				glLightfv(lightId, GL_DIFFUSE, diff);
-				glLightfv(lightId, GL_SPECULAR, kZeroColor);
+				glLightfv(lightId, GL_SPECULAR, spec);
 				glLightf(lightId, GL_CONSTANT_ATTENUATION, 1.0f);
 				glLightf(lightId, GL_LINEAR_ATTENUATION, 1.5f / rad);
 				glLightf(lightId, GL_QUADRATIC_ATTENUATION, 2.0f / (rad * rad));

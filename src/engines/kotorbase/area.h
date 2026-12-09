@@ -294,6 +294,8 @@ public:
 	/** Play visualeffects.2da effect @p id at a place (ApplyEffectAtLocation).
 	 *  @param duration How long a lasting effect lasts; 0 plays it once. */
 	void playVisualEffectAt(int id, float x, float y, float z, float duration = 0.0f);
+	/** Play a 3D beam visual effect between two objects (Force Lightning, Drain Life, etc.). */
+	void playBeamEffect(int id, Object *source, Object *target, float duration = 1.2f);
 
 	Creature *findNearestEnemy(Creature *origin);
 

@@ -2216,11 +2216,40 @@ void Area::playVisualEffectAt(int id, float x, float y, float z, float duration)
 		return;
 	}
 
-	if (effect.isBeam())
+	if (effect.isBeam()) {
+		_worldVisualEffects->playBeam(x, y, z + 1.2f, x, y, z + 2.5f, effect.label, duration > 0.0f ? duration : 1.2f);
+		playSoundAt(effect.impactSound, x, y, z, Sound::kSoundTypeSFX, 3.0f, 30.0f);
 		return;
+	}
 
 	_worldVisualEffects->playEffect(effect, x, y, z, effect.isDuration() ? duration : 0.0f);
 	playSoundAt(effect.impactSound, x, y, z, Sound::kSoundTypeSFX, 3.0f, 30.0f);
+}
+
+void Area::playBeamEffect(int id, Object *source, Object *target, float duration) {
+	if (!source || !target)
+		return;
+
+	Common::UString label = "lightning";
+	Common::UString impactSound;
+	try {
+		VisualEffectInfo effect;
+		if (loadVisualEffect(TwoDAReg.get2DA("visualeffects"), id, effect)) {
+			label = effect.label;
+			impactSound = effect.impactSound;
+		}
+	} catch (...) {
+	}
+
+	float sx = 0.0f, sy = 0.0f, sz = 0.0f;
+	float tx = 0.0f, ty = 0.0f, tz = 0.0f;
+	source->getPosition(sx, sy, sz);
+	target->getPosition(tx, ty, tz);
+
+	_worldVisualEffects->playBeam(sx, sy, sz + 1.25f, tx, ty, tz + 1.15f,
+	                              label, duration > 0.0f ? duration : 1.2f);
+	if (!impactSound.empty())
+		playSoundAt(impactSound, tx, ty, tz, Sound::kSoundTypeSFX, 3.0f, 30.0f);
 }
 
 Creature *Area::findNearestEnemy(Creature *origin) {

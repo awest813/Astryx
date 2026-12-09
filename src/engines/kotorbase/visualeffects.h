@@ -36,6 +36,7 @@ namespace Aurora {
 }
 
 namespace Graphics {
+	class Renderable;
 	namespace Aurora {
 		class Model;
 	}
@@ -191,6 +192,9 @@ public:
 
 	/** Play the models of a visualeffects.2da effect at a position. */
 	void playEffect(const VisualEffectInfo &effect, float x, float y, float z, float duration = 0.0f);
+	/** Play an animated 3D energy/lightning beam between two world points. */
+	void playBeam(float x0, float y0, float z0, float x1, float y1, float z1,
+	              const Common::UString &label, float duration = 1.2f);
 
 	/** Advance time, removing finished effects. */
 	void update(float dt);
@@ -205,7 +209,13 @@ private:
 		float timeLeft { 0.0f };
 	};
 
+	struct ActiveBeam {
+		std::unique_ptr<Graphics::Renderable> renderable;
+		float timeLeft { 0.0f };
+	};
+
 	std::vector<Active> _active;
+	std::vector<ActiveBeam> _beams;
 };
 
 /** Load a model for a visual effect, nullptr if there's no such model. */

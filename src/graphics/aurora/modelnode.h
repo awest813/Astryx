@@ -219,6 +219,27 @@ public:
 		Light();
 	};
 
+	struct Emitter {
+		TextureHandle texture;
+		uint32_t xGrid { 1 };
+		uint32_t yGrid { 1 };
+		bool additive { true };
+		bool punchThrough { false };
+		bool singleParticle { false };
+		float birthRate { 6.0f };
+		float lifeExp { 1.5f };
+		float sizeStart { 0.35f };
+		float sizeEnd { 0.12f };
+		float velocity { 0.8f };
+		float spread { 0.25f };
+		float colorStart[3] { 1.0f, 1.0f, 1.0f };
+		float colorEnd[3] { 1.0f, 1.0f, 1.0f };
+		float alphaStart { 0.85f };
+		float alphaEnd { 0.0f };
+
+		Emitter();
+	};
+
 	struct Mesh {
 		float wirecolor[3]; ///< Color of the wireframe.
 		float ambient  [3]; ///< Ambient color.
@@ -303,6 +324,7 @@ protected:
 
 	Mesh *_mesh;
 	std::unique_ptr<Light> _light;
+	std::unique_ptr<Emitter> _emitter;
 	ModelNode *_rootStateNode;
 
 	Common::BoundingBox _boundBox;
@@ -384,6 +406,7 @@ private:
 	void renderGeometryNormal(Mesh &mesh);
 	void renderGeometryEnvMappedUnder(Mesh &mesh);
 	void renderGeometryEnvMappedOver(Mesh &mesh);
+	void renderEmitter(const Emitter &emitter);
 
 	static bool renderableMesh(Mesh *mesh);
 

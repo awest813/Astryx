@@ -78,6 +78,9 @@ ModelNode::Light::Light() : radius(0.0f), multiplier(1.0f), priority(5),
 	color[2] = 1.0f;
 }
 
+ModelNode::Emitter::Emitter() {
+}
+
 ModelNode::Mesh::Mesh() : shininess(1.0f), alpha(1.0f), tilefade(0), render(false),
 	shadow(false), beaming(false), inheritcolor(false), rotatetexture(false),
 	isTransparent(false), hasTransparencyHint(false), transparencyHint(false),
@@ -681,6 +684,7 @@ void ModelNode::renderGeometryNormal(Mesh &mesh) {
 	bool punchThrough     = false;
 	bool isDecal          = false;
 	bool isWater          = false;
+	bool isWetSurface     = false;
 	float waterAlpha      = 1.0f;
 	std::vector<size_t> animatedUnits;
 
@@ -703,6 +707,10 @@ void ModelNode::renderGeometryNormal(Mesh &mesh) {
 
 			if (t == 0 && feat.waterAlpha > 0.0f && feat.waterAlpha < 0.999f)
 				waterAlpha = feat.waterAlpha;
+
+			if (t == 0 && (!feat.bumpMapTexture.empty() || feat.isBumpMap ||
+			               mesh.data->textures[0].getName().toLower().contains("wet")))
+				isWetSurface = true;
 
 			if (feat.procedureType.equalsIgnoreCase("cycle") && feat.numX > 0 && feat.numY > 0) {
 				const uint32_t totalFrames = static_cast<uint32_t>(feat.numX) * static_cast<uint32_t>(feat.numY);
@@ -762,15 +770,16 @@ void ModelNode::renderGeometryNormal(Mesh &mesh) {
 		glColor4f(1.0f, 1.0f, 1.0f, effectiveAlpha);
 
 	// Apply world-space directional + room MDL point lighting to unlightmapped
-	// dynamic objects (creatures, placeables, doors, items — single-texture non-skybox/VFX).
-	// Light positions and attenuation were bound in world space by GraphicsManager::renderWorld().
+	// dynamic objects (creatures, placeables, doors, items — single-texture non-skybox/VFX)
+	// and specular sun glints to water / wet bump-mapped surfaces.
 	const bool applyObjectLighting =
 		GfxMan.isWorldLightingEnabled() &&
-		mesh.data->textures.size() == 1 &&
-		!isSkybox && !additiveBlending && !punchThrough && !isDecal && !isWater;
+		(mesh.data->textures.size() == 1 || isWater) &&
+		!isSkybox && !additiveBlending && !punchThrough && !isDecal;
 	const size_t activePointLights = applyObjectLighting ? GfxMan.getActiveWorldPointLightCount() : 0;
 	const bool hasSelfIllum = applyObjectLighting &&
 		(mesh.selfIllum[0] > 0.001f || mesh.selfIllum[1] > 0.001f || mesh.selfIllum[2] > 0.001f);
+	const bool applyWetSpecular = applyObjectLighting && (isWater || isWetSurface);
 	if (applyObjectLighting) {
 		glEnable(GL_LIGHTING);
 		glEnable(GL_LIGHT0);
@@ -779,6 +788,16 @@ void ModelNode::renderGeometryNormal(Mesh &mesh) {
 		glEnable(GL_NORMALIZE);
 		glEnable(GL_COLOR_MATERIAL);
 		glColorMaterial(GL_FRONT_AND_BACK, GL_AMBIENT_AND_DIFFUSE);
+		if (applyWetSpecular) {
+			const GLfloat spec[4] = {
+				isWater ? 0.72f : 0.36f,
+				isWater ? 0.75f : 0.38f,
+				isWater ? 0.80f : 0.42f,
+				1.0f
+			};
+			glMaterialfv(GL_FRONT_AND_BACK, GL_SPECULAR, spec);
+			glMaterialf(GL_FRONT_AND_BACK, GL_SHININESS, isWater ? 72.0f : 44.0f);
+		}
 		if (hasSelfIllum) {
 			const GLfloat emission[4] = {
 				CLIP(mesh.selfIllum[0], 0.0f, 1.0f),
@@ -800,10 +819,13 @@ void ModelNode::renderGeometryNormal(Mesh &mesh) {
 	mesh.data->rawMesh->renderImmediate();
 
 	if (applyObjectLighting) {
-		if (hasSelfIllum) {
-			static const GLfloat kZeroEmission[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
-			glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, kZeroEmission);
+		static const GLfloat kZeroMat[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+		if (applyWetSpecular) {
+			glMaterialfv(GL_FRONT_AND_BACK, GL_SPECULAR, kZeroMat);
+			glMaterialf(GL_FRONT_AND_BACK, GL_SHININESS, 0.0f);
 		}
+		if (hasSelfIllum)
+			glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, kZeroMat);
 		glDisable(GL_COLOR_MATERIAL);
 		glDisable(GL_NORMALIZE);
 		for (size_t k = 0; k < activePointLights; ++k)
@@ -883,6 +905,8 @@ void ModelNode::renderGeometryEnvMappedOver(Mesh &mesh) {
 	mesh.data->rawMesh->renderBind();
 
 	std::vector<size_t> animatedUnits;
+	bool isWater = false;
+	float waterAlpha = 1.0f;
 	if (!mesh.data->textures.empty()) {
 		for (size_t t = 0; t < mesh.data->textures.size(); t++) {
 			TextureMan.activeTexture(t);
@@ -890,6 +914,8 @@ void ModelNode::renderGeometryEnvMappedOver(Mesh &mesh) {
 
 			if (!mesh.data->textures[t].empty()) {
 				const TXI::Features &feat = mesh.data->textures[t].getTexture().getTXI().getFeatures();
+				if (t == 0 && feat.waterAlpha > 0.0f && feat.waterAlpha < 0.999f)
+					waterAlpha = feat.waterAlpha;
 				if (feat.procedureType.equalsIgnoreCase("cycle") && feat.numX > 0 && feat.numY > 0) {
 					const uint32_t totalFrames = static_cast<uint32_t>(feat.numX) * static_cast<uint32_t>(feat.numY);
 					const float rate = (feat.fps > 0.0f) ? feat.fps : 10.0f;
@@ -907,6 +933,7 @@ void ModelNode::renderGeometryEnvMappedOver(Mesh &mesh) {
 					animatedUnits.push_back(t);
 				} else if (feat.procedureType.equalsIgnoreCase("water") ||
 				           (t == 0 && (feat.waterWidth > 0 || feat.waterHeight > 0))) {
+					isWater = true;
 					const float secs = SDL_GetTicks() * 0.001f;
 					const float flow = (feat.speed > 0.0f) ? feat.speed : 0.04f;
 					const float uOff = std::fmod(secs * flow, 1.0f);
@@ -921,15 +948,15 @@ void ModelNode::renderGeometryEnvMappedOver(Mesh &mesh) {
 			}
 		}
 
-		const float effectiveAlpha = CLIP(mesh.alpha, 0.0f, 1.0f);
+		const float effectiveAlpha = CLIP(mesh.alpha, 0.0f, 1.0f) * CLIP(waterAlpha, 0.0f, 1.0f);
 		const bool customAlpha = (effectiveAlpha > 0.0f && effectiveAlpha < 0.999f);
 		const bool isSkybox = mesh.isBackgroundGeometry ||
 		                      _name.toLower().contains("sky") ||
 		                      (_model && _model->getName().toLower().contains("sky"));
 		const bool applyObjectLighting =
 			GfxMan.isWorldLightingEnabled() &&
-			mesh.data->textures.size() == 1 &&
-			!isSkybox && animatedUnits.empty();
+			(mesh.data->textures.size() == 1 || isWater) &&
+			!isSkybox;
 		const size_t activePointLights = applyObjectLighting ? GfxMan.getActiveWorldPointLightCount() : 0;
 		const bool hasSelfIllum = applyObjectLighting &&
 			(mesh.selfIllum[0] > 0.001f || mesh.selfIllum[1] > 0.001f || mesh.selfIllum[2] > 0.001f);
@@ -949,6 +976,14 @@ void ModelNode::renderGeometryEnvMappedOver(Mesh &mesh) {
 			glEnable(GL_NORMALIZE);
 			glEnable(GL_COLOR_MATERIAL);
 			glColorMaterial(GL_FRONT_AND_BACK, GL_AMBIENT_AND_DIFFUSE);
+			const GLfloat spec[4] = {
+				isWater ? 0.72f : 0.48f,
+				isWater ? 0.75f : 0.48f,
+				isWater ? 0.80f : 0.52f,
+				1.0f
+			};
+			glMaterialfv(GL_FRONT_AND_BACK, GL_SPECULAR, spec);
+			glMaterialf(GL_FRONT_AND_BACK, GL_SHININESS, isWater ? 72.0f : 42.0f);
 			if (hasSelfIllum) {
 				const GLfloat emission[4] = {
 					CLIP(mesh.selfIllum[0], 0.0f, 1.0f),
@@ -963,10 +998,11 @@ void ModelNode::renderGeometryEnvMappedOver(Mesh &mesh) {
 		mesh.data->rawMesh->render();
 
 		if (applyObjectLighting) {
-			if (hasSelfIllum) {
-				static const GLfloat kZeroEmission[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
-				glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, kZeroEmission);
-			}
+			static const GLfloat kZeroMat[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+			glMaterialfv(GL_FRONT_AND_BACK, GL_SPECULAR, kZeroMat);
+			glMaterialf(GL_FRONT_AND_BACK, GL_SHININESS, 0.0f);
+			if (hasSelfIllum)
+				glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, kZeroMat);
 			glDisable(GL_COLOR_MATERIAL);
 			glDisable(GL_NORMALIZE);
 			for (size_t k = 0; k < activePointLights; ++k)
@@ -990,27 +1026,138 @@ void ModelNode::renderGeometryEnvMappedOver(Mesh &mesh) {
 			TextureMan.set();
 		}
 
-		TextureMan.activeTexture(0);
-		TextureMan.set(mesh.data->textures[0], TextureManager::kModeDiffuse);
+		if (!customAlpha) {
+			TextureMan.activeTexture(0);
+			TextureMan.set(mesh.data->textures[0], TextureManager::kModeDiffuse);
 
-		glDisable(GL_ALPHA_TEST);
-		glBlendFunc(GL_ZERO, GL_ONE);
+			glDisable(GL_ALPHA_TEST);
+			glBlendFunc(GL_ZERO, GL_ONE);
 
-		mesh.data->rawMesh->render();
+			mesh.data->rawMesh->render();
+		}
 	}
 
 	TextureMan.activeTexture(0);
 	TextureMan.set(mesh.data->envMap, TextureManager::kModeEnvironmentMapReflective);
+	glEnable(GL_NORMALIZE);
 
-	glBlendFunc(GL_ONE_MINUS_DST_ALPHA, GL_ONE);
+	const float reflAlpha = CLIP(mesh.alpha, 0.0f, 1.0f) * CLIP(waterAlpha, 0.0f, 1.0f);
+	if (reflAlpha < 0.999f) {
+		const float strength = isWater ? 0.42f : (reflAlpha * 0.35f);
+		glDisable(GL_ALPHA_TEST);
+		glColor4f(strength, strength, strength, 1.0f);
+		glBlendFunc(GL_ONE, GL_ONE);
+	} else {
+		glBlendFunc(GL_ONE_MINUS_DST_ALPHA, GL_ONE);
+	}
 
 	mesh.data->rawMesh->render();
 
+	glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+	glDisable(GL_NORMALIZE);
 	TextureMan.set();
 
 	glEnable(GL_ALPHA_TEST);
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 	mesh.data->rawMesh->renderUnbind();
+}
+
+void ModelNode::renderEmitter(const Emitter &emitter) {
+	if (emitter.texture.empty())
+		return;
+
+	GLfloat mv[16];
+	glGetFloatv(GL_MODELVIEW_MATRIX, mv);
+
+	// Camera right & up vectors in local emitter space (unit-normalized).
+	glm::vec3 right(mv[0], mv[4], mv[8]);
+	glm::vec3 up(mv[1], mv[5], mv[9]);
+	const float rLen = glm::length(right);
+	const float uLen = glm::length(up);
+	if (rLen > 0.0001f) right /= rLen; else right = glm::vec3(1.0f, 0.0f, 0.0f);
+	if (uLen > 0.0001f) up /= uLen;    else up = glm::vec3(0.0f, 0.0f, 1.0f);
+
+	const float life = CLIP(emitter.lifeExp, 0.25f, 8.0f);
+	const float secs = SDL_GetTicks() * 0.001f;
+	const uint32_t xGrid = MAX<uint32_t>(emitter.xGrid, 1);
+	const uint32_t yGrid = MAX<uint32_t>(emitter.yGrid, 1);
+	const uint32_t totalFrames = xGrid * yGrid;
+
+	int count = 1;
+	if (!emitter.singleParticle) {
+		const float desired = CLIP(emitter.birthRate, 1.0f, 24.0f) * life;
+		count = CLIP(static_cast<int>(desired), 2, 12);
+	}
+
+	TextureMan.activeTexture(0);
+	TextureMan.set(emitter.texture, TextureManager::kModeDiffuse);
+
+	glDepthMask(GL_FALSE);
+	const GLboolean wasCull = glIsEnabled(GL_CULL_FACE);
+	if (wasCull)
+		glDisable(GL_CULL_FACE);
+
+	if (emitter.additive) {
+		glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+	} else if (emitter.punchThrough) {
+		glAlphaFunc(GL_GREATER, 0.4f);
+		glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+	} else {
+		glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+	}
+
+	glBegin(GL_QUADS);
+	for (int i = 0; i < count; ++i) {
+		const float phase = emitter.singleParticle ? 0.5f : (static_cast<float>(i) / static_cast<float>(count));
+		const float t = emitter.singleParticle ? (0.5f + 0.15f * std::sin(secs * 3.0f))
+		                                       : std::fmod(secs / life + phase, 1.0f);
+		const float age = t * life;
+
+		const float seed = static_cast<float>(i * 37 + (_nodeNumber & 255));
+		const float angle = seed * 2.39996f;
+		const float radial = emitter.singleParticle ? 0.0f : (emitter.spread * age * (0.35f + 0.65f * std::fmod(seed * 0.173f, 1.0f)));
+		const float rise = emitter.singleParticle ? 0.0f : (CLIP(emitter.velocity, -4.0f, 6.0f) * age);
+
+		const glm::vec3 center(std::cos(angle) * radial, std::sin(angle) * radial, rise);
+		const float size = CLIP(emitter.sizeStart + (emitter.sizeEnd - emitter.sizeStart) * t, 0.02f, 1.35f) * 0.45f;
+		const float r = CLIP(emitter.colorStart[0] + (emitter.colorEnd[0] - emitter.colorStart[0]) * t, 0.0f, 1.0f);
+		const float g = CLIP(emitter.colorStart[1] + (emitter.colorEnd[1] - emitter.colorStart[1]) * t, 0.0f, 1.0f);
+		const float b = CLIP(emitter.colorStart[2] + (emitter.colorEnd[2] - emitter.colorStart[2]) * t, 0.0f, 1.0f);
+		const float fadeIn = emitter.singleParticle ? 1.0f : CLIP(t * 4.0f, 0.0f, 1.0f);
+		const float fadeOut = emitter.singleParticle ? 1.0f : CLIP((1.0f - t) * 2.5f, 0.0f, 1.0f);
+		const float rawAlpha = emitter.alphaStart + (emitter.alphaEnd - emitter.alphaStart) * t;
+		const float a = CLIP(rawAlpha * fadeIn * fadeOut * 0.55f, 0.0f, 0.75f);
+
+		const uint32_t frame = (totalFrames > 1)
+			? (static_cast<uint32_t>(t * static_cast<float>(totalFrames)) % totalFrames)
+			: 0;
+		const float u0 = static_cast<float>(frame % xGrid) / static_cast<float>(xGrid);
+		const float u1 = u0 + 1.0f / static_cast<float>(xGrid);
+		const float vRow = static_cast<float>((yGrid - 1) - (frame / xGrid));
+		const float v0 = vRow / static_cast<float>(yGrid);
+		const float v1 = v0 + 1.0f / static_cast<float>(yGrid);
+
+		const glm::vec3 p0 = center - right * size - up * size;
+		const glm::vec3 p1 = center + right * size - up * size;
+		const glm::vec3 p2 = center + right * size + up * size;
+		const glm::vec3 p3 = center - right * size + up * size;
+
+		glColor4f(r, g, b, a);
+		glTexCoord2f(u0, v0); glVertex3f(p0.x, p0.y, p0.z);
+		glTexCoord2f(u1, v0); glVertex3f(p1.x, p1.y, p1.z);
+		glTexCoord2f(u1, v1); glVertex3f(p2.x, p2.y, p2.z);
+		glTexCoord2f(u0, v1); glVertex3f(p3.x, p3.y, p3.z);
+	}
+	glEnd();
+
+	glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+	if (emitter.punchThrough)
+		glAlphaFunc(GL_GREATER, 0.0f);
+	if (wasCull)
+		glEnable(GL_CULL_FACE);
+	glDepthMask(GL_TRUE);
+	TextureMan.set();
 }
 
 bool ModelNode::renderableMesh(Mesh *mesh) {
@@ -1054,6 +1201,9 @@ void ModelNode::render(RenderPass pass) {
 
 	if (shouldRender)
 		renderGeometry(*mesh);
+
+	if (pass == kRenderPassTransparent && _emitter && !_emitter->texture.empty())
+		renderEmitter(*_emitter);
 
 	if (_attachedModel) {
 		glPushMatrix();

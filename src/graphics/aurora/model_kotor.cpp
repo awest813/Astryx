@@ -118,6 +118,11 @@ static const uint32_t kControllerTypeAlpha                = 128;
 static const uint32_t kControllerTypeLightColor           =  76;
 static const uint32_t kControllerTypeLightRadius          =  88;
 static const uint32_t kControllerTypeLightMultiplier      = 140;
+static const uint32_t kControllerTypeEmitterAlphaEnd      =  80;
+static const uint32_t kControllerTypeEmitterAlphaStart    =  84;
+static const uint32_t kControllerTypeEmitterBirthRate     =  88;
+static const uint32_t kControllerTypeEmitterColorEnd      = 380;
+static const uint32_t kControllerTypeEmitterColorStart    = 392;
 
 namespace Graphics {
 
@@ -518,6 +523,8 @@ void ModelNode_KotOR::load(Model_KotOR::ParserContext &ctx) {
 
 	if (ctx.flags & kNodeFlagHasLight)
 		_light = std::make_unique<Light>();
+	if (ctx.flags & kNodeFlagHasEmitter)
+		_emitter = std::make_unique<Emitter>();
 
 	float parsedSelfIllum[3] = { 0.0f, 0.0f, 0.0f };
 	bool hasParsedSelfIllum = false;
@@ -698,12 +705,73 @@ void ModelNode_KotOR::readNodeControllers(Model_KotOR::ParserContext &ctx,
 				if (_light && rowCount > 0 && columnCount >= 1 &&
 				    static_cast<size_t>(dataIndex) < dataFloat.size()) {
 					_light->radius = dataFloat[dataIndex];
+				} else if (_emitter && rowCount > 0 && columnCount >= 1 &&
+				           static_cast<size_t>(dataIndex) < dataFloat.size()) {
+					_emitter->birthRate = dataFloat[dataIndex];
 				}
 				break;
 			case kControllerTypeLightMultiplier:
 				if (_light && rowCount > 0 && columnCount >= 1 &&
 				    static_cast<size_t>(dataIndex) < dataFloat.size()) {
 					_light->multiplier = dataFloat[dataIndex];
+				}
+				break;
+			case kControllerTypeEmitterAlphaEnd:
+				if (_emitter && rowCount > 0 && columnCount >= 1 &&
+				    static_cast<size_t>(dataIndex) < dataFloat.size()) {
+					_emitter->alphaEnd = dataFloat[dataIndex];
+				}
+				break;
+			case kControllerTypeEmitterAlphaStart:
+				if (_emitter && rowCount > 0 && columnCount >= 1 &&
+				    static_cast<size_t>(dataIndex) < dataFloat.size()) {
+					_emitter->alphaStart = dataFloat[dataIndex];
+				}
+				break;
+			case kControllerTypeLifeExp:
+				if (_emitter && rowCount > 0 && columnCount >= 1 &&
+				    static_cast<size_t>(dataIndex) < dataFloat.size()) {
+					_emitter->lifeExp = dataFloat[dataIndex];
+				}
+				break;
+			case kControllerTypeSizeStart:
+				if (_emitter && rowCount > 0 && columnCount >= 1 &&
+				    static_cast<size_t>(dataIndex) < dataFloat.size()) {
+					_emitter->sizeStart = dataFloat[dataIndex];
+				}
+				break;
+			case kControllerTypeSizeEnd:
+				if (_emitter && rowCount > 0 && columnCount >= 1 &&
+				    static_cast<size_t>(dataIndex) < dataFloat.size()) {
+					_emitter->sizeEnd = dataFloat[dataIndex];
+				}
+				break;
+			case kControllerTypeSpread:
+				if (_emitter && rowCount > 0 && columnCount >= 1 &&
+				    static_cast<size_t>(dataIndex) < dataFloat.size()) {
+					_emitter->spread = dataFloat[dataIndex];
+				}
+				break;
+			case kControllerTypeVelocity:
+				if (_emitter && rowCount > 0 && columnCount >= 1 &&
+				    static_cast<size_t>(dataIndex) < dataFloat.size()) {
+					_emitter->velocity = dataFloat[dataIndex];
+				}
+				break;
+			case kControllerTypeEmitterColorStart:
+				if (_emitter && rowCount > 0 && columnCount >= 3 &&
+				    static_cast<size_t>(dataIndex) + 2 < dataFloat.size()) {
+					_emitter->colorStart[0] = dataFloat[dataIndex + 0];
+					_emitter->colorStart[1] = dataFloat[dataIndex + 1];
+					_emitter->colorStart[2] = dataFloat[dataIndex + 2];
+				}
+				break;
+			case kControllerTypeEmitterColorEnd:
+				if (_emitter && rowCount > 0 && columnCount >= 3 &&
+				    static_cast<size_t>(dataIndex) + 2 < dataFloat.size()) {
+					_emitter->colorEnd[0] = dataFloat[dataIndex + 0];
+					_emitter->colorEnd[1] = dataFloat[dataIndex + 1];
+					_emitter->colorEnd[2] = dataFloat[dataIndex + 2];
 				}
 				break;
 		}
@@ -1232,6 +1300,24 @@ void ModelNode_KotOR::readEmitter(Model_KotOR::ParserContext &ctx) {
 	Common::UString texture = Common::readStringFixed(*ctx.mdl, Common::kEncodingASCII, 64);
 
 	ctx.mdl->skip(24); // Unknown
+
+	if (!_emitter)
+		_emitter = std::make_unique<Emitter>();
+
+	_emitter->xGrid = MAX<uint32_t>(xGrid, 1);
+	_emitter->yGrid = MAX<uint32_t>(yGrid, 1);
+	_emitter->additive = blend.toLower().contains("lighten");
+	_emitter->punchThrough = blend.toLower().contains("punch");
+	_emitter->singleParticle = update.toLower().contains("single");
+
+	texture.trim();
+	if (!texture.empty() && !texture.equalsIgnoreCase("NULL")) {
+		try {
+			_emitter->texture = TextureMan.get(texture);
+		} catch (...) {
+			_emitter->texture.clear();
+		}
+	}
 }
 
 } // End of namespace Aurora
