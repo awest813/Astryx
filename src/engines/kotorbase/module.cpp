@@ -637,6 +637,20 @@ void Module::unload(bool completeUnload) {
 			else if (member.first != PartyController::kPCSlot)
 				rememberNPCState(member.first, *member.second);
 		}
+
+		// Also persist progression/repair upgrades made to roster-spawned companions
+		// (e.g. HK-47 repaired on the Ebon Hawk while not in the active party).
+		for (Creature *c : _area->getCreatures()) {
+			if (!c || !c->isRosterSpawn() || _partyController.isObjectPartyMember(c))
+				continue;
+			const Common::UString &resRef = c->getTemplateResRef();
+			for (const auto &avail : _partyController.getAvailableNPCs()) {
+				if (avail.second.equalsIgnoreCase(resRef) && !isNPCPartyMember(avail.first)) {
+					rememberNPCState(avail.first, *c);
+					break;
+				}
+			}
+		}
 	}
 
 	GfxMan.pauseAnimations();
@@ -1700,11 +1714,24 @@ void Module::saveGame(const Common::UString &slot, const Common::UString &name) 
 			avail->addResRef("NPCResRef", entry.second);
 		}
 
-		// Progression of every companion met so far, including benched ones.
+		// Progression of every companion met so far, including benched and Ebon Hawk crew.
 		for (size_t i = 0; i < _partyController.getPartyMemberCount(); ++i) {
 			const std::pair<int, Creature *> &member = _partyController.getPartyMemberByIndex(static_cast<int>(i));
 			if (member.second)
 				rememberNPCState(member.first, *member.second);
+		}
+		if (_area) {
+			for (Creature *c : _area->getCreatures()) {
+				if (!c || !c->isRosterSpawn() || _partyController.isObjectPartyMember(c))
+					continue;
+				const Common::UString &resRef = c->getTemplateResRef();
+				for (const auto &avail : _partyController.getAvailableNPCs()) {
+					if (avail.second.equalsIgnoreCase(resRef) && !isNPCPartyMember(avail.first)) {
+						rememberNPCState(avail.first, *c);
+						break;
+					}
+				}
+			}
 		}
 
 		Aurora::GFF3WriterListPtr npcStates = partyRoot->addList("PT_NPC_STATES");
@@ -3466,9 +3493,24 @@ Creature *Module::spawnAvailableNPC(int npc, float x, float y, float z, float an
 	if (!_area || !_partyController.isAvailableCreature(npc))
 		return nullptr;
 
+	const Common::UString templ = _partyController.getAvailableNPCTemplate(npc);
+
+	// Avoid spawning duplicate clones if this companion is already roster-spawned in the area.
+	for (Creature *existing : _area->getCreatures()) {
+		if (!existing || existing->isDead() || !existing->isRosterSpawn())
+			continue;
+		if (existing->getTemplateResRef().equalsIgnoreCase(templ)) {
+			existing->setPosition(x, y, z);
+			existing->setOrientation(0.0f, 0.0f, 1.0f, angle);
+			existing->setUsable(true);
+			existing->show();
+			return existing;
+		}
+	}
+
 	Creature *creature = nullptr;
 	try {
-		creature = createPartyNPC(npc, _partyController.getAvailableNPCTemplate(npc));
+		creature = createPartyNPC(npc, templ);
 	} catch (Common::Exception &e) {
 		e.add("Failed to spawn available NPC %d", npc);
 		printException(e, "WARNING: ");
@@ -3477,6 +3519,7 @@ Creature *Module::spawnAvailableNPC(int npc, float x, float y, float z, float an
 
 	creature->setPosition(x, y, z);
 	creature->setOrientation(0.0f, 0.0f, 1.0f, angle);
+	creature->setUsable(true);
 	creature->setRosterSpawn(true);
 	_area->addCreature(creature);
 	creature->show();
@@ -3542,11 +3585,11 @@ void Module::onFrameUpdate(float UNUSED(frameTime)) {
 }
 
 void Module::setGlobalString(const Common::UString &id, const Common::UString &value) {
-	_globalStrings[id] = value;
+	_globalStrings[id.toLower()] = value;
 }
 
 bool Module::getGlobalLocation(const Common::UString &id, Location &location) const {
-	auto it = _globalLocations.find(id);
+	auto it = _globalLocations.find(id.toLower());
 	if (it == _globalLocations.end())
 		return false;
 
@@ -3557,11 +3600,11 @@ bool Module::getGlobalLocation(const Common::UString &id, Location &location) co
 }
 
 void Module::setGlobalLocation(const Common::UString &id, const Location &location) {
-	_globalLocations[id] = location;
+	_globalLocations[id.toLower()] = location;
 }
 
 Common::UString Module::getGlobalString(const Common::UString &id) const {
-	auto iter = _globalStrings.find(id);
+	auto iter = _globalStrings.find(id.toLower());
 	if (iter != _globalStrings.end())
 		return iter->second;
 	return Common::UString();
@@ -3592,11 +3635,11 @@ void Module::setReturnEnabled(bool enabled) {
 }
 
 void Module::setGlobalBoolean(const Common::UString &id, bool value) {
-	_globalBooleans[id] = value;
+	_globalBooleans[id.toLower()] = value;
 }
 
 bool Module::getGlobalBoolean(const Common::UString &id) const {
-	auto iter = _globalBooleans.find(id);
+	auto iter = _globalBooleans.find(id.toLower());
 	if (iter != _globalBooleans.end())
 		return iter->second;
 	else
@@ -3604,11 +3647,11 @@ bool Module::getGlobalBoolean(const Common::UString &id) const {
 }
 
 void Module::setGlobalNumber(const Common::UString &id, int value) {
-	_globalNumbers[id] = value;
+	_globalNumbers[id.toLower()] = value;
 }
 
 int Module::getGlobalNumber(const Common::UString &id) const {
-	auto iter = _globalNumbers.find(id);
+	auto iter = _globalNumbers.find(id.toLower());
 	if (iter != _globalNumbers.end())
 		return iter->second;
 	else
@@ -3737,7 +3780,7 @@ bool Module::addJournalQuestEntry(const Common::UString &quest, uint32_t state,
 		return false;
 
 	_journal[key] = state;
-	_globalNumbers["JRNL_" + quest] = static_cast<int>(state);
+	_globalNumbers["jrnl_" + key] = static_cast<int>(state);
 	debugC(Common::kDebugEngineLogic, 1, "Journal updated: Quest \"%s\" to state %u", quest.c_str(), state);
 
 	if (_ingame)
@@ -3776,7 +3819,7 @@ void Module::removeJournalQuestEntry(const Common::UString &quest) {
 	const Common::UString key = quest.toLower();
 	_journal.erase(key);
 	_journalQuestXP.erase(key);
-	_globalNumbers["JRNL_" + quest] = -1;
+	_globalNumbers["jrnl_" + key] = -1;
 }
 
 uint32_t Module::getJournalQuestState(const Common::UString &quest) const {
@@ -4599,7 +4642,7 @@ void Module::loadState(const Aurora::GFF3Struct &gff) {
 		for (const auto &entry : gff.getList("ValBoolean")) {
 			if (!entry)
 				continue;
-			_globalBooleans[entry->getString("Name")] = entry->getUint("Value") != 0;
+			_globalBooleans[entry->getString("Name").toLower()] = entry->getUint("Value") != 0;
 		}
 	}
 
@@ -4608,7 +4651,7 @@ void Module::loadState(const Aurora::GFF3Struct &gff) {
 		for (const auto &entry : gff.getList("ValNumber")) {
 			if (!entry)
 				continue;
-			_globalNumbers[entry->getString("Name")] = entry->getSint("Value");
+			_globalNumbers[entry->getString("Name").toLower()] = entry->getSint("Value");
 		}
 	}
 
@@ -4617,7 +4660,7 @@ void Module::loadState(const Aurora::GFF3Struct &gff) {
 		for (const auto &entry : gff.getList("ValString")) {
 			if (!entry)
 				continue;
-			_globalStrings[entry->getString("Name")] = entry->getString("Value");
+			_globalStrings[entry->getString("Name").toLower()] = entry->getString("Value");
 		}
 	}
 
@@ -4630,7 +4673,7 @@ void Module::loadState(const Aurora::GFF3Struct &gff) {
 			Location location;
 			location.setPosition(entry->getDouble("X"), entry->getDouble("Y"), entry->getDouble("Z"));
 			location.setFacing(entry->getDouble("Facing"));
-			_globalLocations[entry->getString("Name")] = location;
+			_globalLocations[entry->getString("Name").toLower()] = location;
 		}
 	}
 
@@ -4639,10 +4682,10 @@ void Module::loadState(const Aurora::GFF3Struct &gff) {
 		for (const auto &entry : gff.getList("JournalEntries")) {
 			if (!entry)
 				continue;
-			const Common::UString quest = entry->getString("Quest");
+			const Common::UString quest = entry->getString("Quest").toLower();
 			const uint32_t state = entry->getUint("State");
 			_journal[quest] = state;
-			_globalNumbers["JRNL_" + quest] = static_cast<int>(state);
+			_globalNumbers["jrnl_" + quest] = static_cast<int>(state);
 		}
 	}
 

@@ -24,6 +24,9 @@
 
 #include "src/aurora/talkman.h"
 
+#include "src/events/events.h"
+
+#include "src/engines/odyssey/button.h"
 #include "src/engines/odyssey/listbox.h"
 #include "src/engines/odyssey/label.h"
 
@@ -42,9 +45,6 @@ static Common::UString journalText(uint32_t strref, const char *fallback) {
 }
 
 void MenuJournal::setQuestPortrait(const Common::UString &portrait) {
-	if (portrait.empty())
-		return;
-
 	const char *const kPortraitTags[] = {
 		"LBL_PORTRAIT",
 		"LBL_QUESTPORTRAIT",
@@ -53,7 +53,12 @@ void MenuJournal::setQuestPortrait(const Common::UString &portrait) {
 
 	for (const char *tag : kPortraitTags) {
 		if (Odyssey::WidgetLabel *label = getLabel(tag, false)) {
-			label->setFill(portrait);
+			if (portrait.empty()) {
+				label->hide();
+			} else {
+				label->setFill(portrait);
+				label->show();
+			}
 			return;
 		}
 	}
@@ -102,6 +107,8 @@ void MenuJournal::fillJournal() {
 	_worldTags.clear();
 
 	setWidgetText("LBL_TITLE", _category == kCategoryActive ? "Active Quests" : "Completed Quests");
+	if (Odyssey::WidgetButton *swapBtn = getButton("BTN_SWAPTEXT", false))
+		swapBtn->setText(_category == kCategoryActive ? "Completed Quests" : "Active Quests");
 
 	const KotORBase::JournalCatalog &catalog = KotORBase::JournalCatalog::get();
 
@@ -131,6 +138,7 @@ void MenuJournal::fillJournal() {
 		const Common::UString msg = _category == kCategoryActive ?
 			journalText(395, "No active missions in your log.") :
 			journalText(396, "No completed missions in your log.");
+		setQuestPortrait("");
 		setWidgetText("LBL_ITEM_DESCRIPTION", msg);
 		setWidgetText("LBL_QUESTDESC", msg);
 	} else {
@@ -207,6 +215,35 @@ void MenuJournal::callbackActive(Widget &widget) {
 	if (tag == "BTN_EXIT") {
 		_returnCode = 1;
 		return;
+	}
+}
+
+void MenuJournal::callbackKeyInput(const Events::Key &key, const Events::EventType &type) {
+	if (type != Events::kEventKeyDown)
+		return;
+
+	if (key == Events::kKeyEscape) {
+		_returnCode = 1;
+		return;
+	}
+
+	Odyssey::WidgetListBox *list = getListBox("LB_ITEMS");
+	if (!list)
+		list = getListBox("LIST_QUESTS");
+	if (!list)
+		return;
+
+	switch (key) {
+	case Events::kKeyUp:
+		list->selectPreviousItem();
+		showQuestDescription(list->getSelectedIndex());
+		break;
+	case Events::kKeyDown:
+		list->selectNextItem();
+		showQuestDescription(list->getSelectedIndex());
+		break;
+	default:
+		break;
 	}
 }
 
