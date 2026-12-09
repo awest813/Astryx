@@ -84,13 +84,15 @@ void PartySelectionGUI::loadConfiguration(const PartyConfiguration &config) {
 			toggleSlot(i, true);
 		}
 
-		Odyssey::WidgetCheckBox *checkBox = getCheckBox("BTN_NPC" + Common::composeString(i));
-		const bool selected = _config.slotSelected[i];
-		checkBox->setState(selected);
-		checkBox->setHighlight(selected);
+		if (Odyssey::WidgetCheckBox *checkBox = getCheckBox("BTN_NPC" + Common::composeString(i))) {
+			const bool selected = _config.slotSelected[i];
+			checkBox->setState(selected);
+			checkBox->setHighlight(selected);
+		}
 	}
 
-	getButton("BTN_BACK")->setDisabled(!config.canCancel);
+	if (Odyssey::WidgetButton *btnBack = getButton("BTN_BACK"))
+		btnBack->setDisabled(!config.canCancel);
 
 	onSelectionChanged();
 }

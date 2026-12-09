@@ -79,11 +79,16 @@ void PartyController::clearCurrentParty() {
 }
 
 void PartyController::addPartyMember(int npc, Creature *creature) {
+	if (!creature || isObjectPartyMember(creature))
+		return;
+
 	if (!_party.empty()) {
 		Creature *partyLeader = getPartyLeader();
-		float x, y, z;
-		partyLeader->getPosition(x, y, z);
-		creature->setPosition(x, y, z);
+		if (partyLeader) {
+			float x, y, z;
+			partyLeader->getPosition(x, y, z);
+			creature->setPosition(x, y, z);
+		}
 	}
 
 	_party.push_back(std::make_pair(npc, creature));
@@ -145,7 +150,11 @@ void PartyController::setPartyLeader(int npc) {
 }
 
 void PartyController::setPartyLeaderByIndex(int index) {
-	if (index == 0)
+	if (index <= 0 || index >= static_cast<int>(_party.size()))
+		return;
+
+	Creature *targetCreature = _party[index].second;
+	if (!targetCreature || targetCreature->isDead())
 		return;
 
 	std::pair<int, Creature *> prevLeader = _party[0];
@@ -154,11 +163,15 @@ void PartyController::setPartyLeaderByIndex(int index) {
 	}
 	std::pair<int, Creature *> nextLeader = _party[0];
 
-	prevLeader.second->setUsable(true);
-	prevLeader.second->playDefaultAnimation();
+	if (prevLeader.second) {
+		prevLeader.second->setUsable(true);
+		prevLeader.second->playDefaultAnimation();
+	}
 
-	nextLeader.second->setUsable(false);
-	nextLeader.second->clearActions();
+	if (nextLeader.second) {
+		nextLeader.second->setUsable(false);
+		nextLeader.second->clearActions();
+	}
 
 	if (_module)
 		_module->notifyPartyLeaderChanged();
@@ -201,8 +214,14 @@ bool PartyController::handleEvent(const Events::Event &e) {
 		case Events::kEventKeyDown:
 		case Events::kEventKeyUp:
 			if (e.key.keysym.sym == Events::kKeyTab) {
-				if (!_party.empty() && (e.type == Events::kEventKeyUp))
-					setPartyLeaderByIndex(1);
+				if (_party.size() > 1 && (e.type == Events::kEventKeyUp)) {
+					for (size_t i = 1; i < _party.size(); ++i) {
+						if (_party[i].second && !_party[i].second->isDead()) {
+							setPartyLeaderByIndex(static_cast<int>(i));
+							break;
+						}
+					}
+				}
 
 				return true;
 			}

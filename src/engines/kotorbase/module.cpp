@@ -765,6 +765,7 @@ void Module::replaceModule() {
 		const auto savedBooleans        = _globalBooleans;
 		const auto savedNumbers         = _globalNumbers;
 		const auto savedStrings         = _globalStrings;
+		const auto savedLocations       = _globalLocations;
 		const auto savedJournal         = _journal;
 		const auto savedPazaakCards     = _pazaakCollection;
 		const auto savedJournalQuestXP  = _journalQuestXP;
@@ -787,6 +788,7 @@ void Module::replaceModule() {
 			_globalBooleans       = savedBooleans;
 			_globalNumbers        = savedNumbers;
 			_globalStrings        = savedStrings;
+			_globalLocations      = savedLocations;
 			_journal              = savedJournal;
 			_pazaakCollection     = savedPazaakCards;
 			_journalQuestXP       = savedJournalQuestXP;
@@ -3011,12 +3013,12 @@ void Module::showPartySelectionGUI(int forceNPC1, int forceNPC2) {
 
 	config.forceNPC1 = forceNPC1;
 	config.forceNPC2 = forceNPC2;
-	config.canCancel = false;
+	config.canCancel = (!_inDialog && forceNPC1 == -1 && forceNPC2 == -1);
 
 	_partySelection->loadConfiguration(config);
 
 	_partySelection->show();
-	_partySelection->run();
+	const int partySelResult = _partySelection->run();
 	_partySelection->hide();
 
 	// The GUI edits its own copy of the configuration.
@@ -3027,6 +3029,10 @@ void Module::showPartySelectionGUI(int forceNPC1, int forceNPC2) {
 	} else {
 		_ingame->show();
 	}
+
+	// User cancelled voluntary party selection from the map menu: leave party unchanged.
+	if (config.canCancel && partySelResult == 1)
+		return;
 
 	int npc1 = config.forceNPC1;
 	int npc2 = config.forceNPC2;
@@ -3069,7 +3075,11 @@ void Module::showPartySelectionGUI(int forceNPC1, int forceNPC2) {
 	}
 
 	_partyController.clearCurrentParty();
-	_partyController.addPartyMember(-1, _pc);
+	if (_pc) {
+		_pc->setUsable(false);
+		_pc->clearActions();
+		_partyController.addPartyMember(-1, _pc);
+	}
 
 	for (int npc : { npc1, npc2 }) {
 		if (npc == -1)
@@ -3078,16 +3088,24 @@ void Module::showPartySelectionGUI(int forceNPC1, int forceNPC2) {
 		try {
 			auto it = kept.find(npc);
 			Creature *creature = (it != kept.end()) ? it->second : createPartyNPC(npc, config.slotTemplate[npc]);
-			_partyController.addPartyMember(npc, creature);
+			if (creature) {
+				creature->setUsable(true);
+				_partyController.addPartyMember(npc, creature);
+			}
 		} catch (Common::Exception &e) {
 			e.add("Failed to add party member %d", npc);
 			printException(e, "WARNING: ");
 		}
 	}
 
-	for (Creature *creature : temporary)
-		_partyController.addPartyMember(PartyController::kTemporarySlot, creature);
+	for (Creature *creature : temporary) {
+		if (creature) {
+			creature->setUsable(true);
+			_partyController.addPartyMember(PartyController::kTemporarySlot, creature);
+		}
+	}
 
+	notifyPartyLeaderChanged();
 	updateCurrentPartyGUI();
 }
 

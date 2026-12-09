@@ -195,7 +195,14 @@ void MenuMap::callbackActive(Widget &widget) {
 
 	if (tag == "BTN_RETURN") {
 		ConfirmDialog dialog(_console);
-		dialog.setText(_returnQueryMessage);
+		Common::UString query = _returnQueryMessage;
+		if (query.empty()) {
+			const bool onHawk = _module && _module->getCurrentArea() &&
+				_module->getCurrentArea()->getResRef().toLower().beginsWith("m12");
+			query = onHawk ? "Transit back to your previous location?"
+			               : "Return to the Ebon Hawk?";
+		}
+		dialog.setText(query);
 
 		sub(dialog, kStartCodeNone, true, false);
 
@@ -206,7 +213,9 @@ void MenuMap::callbackActive(Widget &widget) {
 			if (ResMan.hasResource("k_sup_gohawk", Aurora::kFileTypeNCS)) {
 				KotORBase::ScriptContainer::runScript("k_sup_gohawk", _module->getCurrentArea(), _module->getPC());
 			} else {
-				_module->load(_module->getReturnDestinationModule());
+				const Common::UString dest = _module->getReturnDestinationModule();
+				if (!dest.empty())
+					_module->load(dest);
 			}
 		}
 		return;
