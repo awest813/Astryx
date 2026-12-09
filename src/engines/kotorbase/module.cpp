@@ -1499,6 +1499,7 @@ void Module::processEventQueue() {
 			pl.radius = 5.5f;
 			dynamicLights.push_back(pl);
 		}
+		_area->collectDynamicVisualEffectLights(dynamicLights);
 		GfxMan.setDynamicWorldPointLights(dynamicLights);
 	}
 
@@ -2136,8 +2137,95 @@ void Module::notifyCombatRoundBegan(int UNUSED(round)) {
 		}
 
 		if (!target || c->getDistanceTo(target) > (c->getMaxAttackRange() +
-		                (ObjectContainer::toSituated(target) ? BashRules::kExtraReach : 0.0f)))
+		                (ObjectContainer::toSituated(target) ? BashRules::kExtraReach : 0.0f))) {
+			// Still allow enemy Force users to heal or cast ranged Force powers even if out of melee reach.
+			if (!c->isPC() && c->isEnemy() && !c->getCurrentAction() &&
+			    c->getForcePoints() > 0 && !c->getCreatureInfo().getForcePowers().empty() &&
+			    target && !target->isDead() && c->getDistanceTo(target) <= 18.0f &&
+			    _area->hasLineOfSight(c, target)) {
+				const int fp = c->getForcePoints();
+				const bool wounded = (c->getMaxHitPoints() > 0) &&
+				                     (c->getCurrentHitPoints() * 100 < c->getMaxHitPoints() * 45);
+				int chosenSpell = -1;
+				Object *spellTarget = target;
+				try {
+					const Aurora::TwoDAFile &spells = TwoDAReg.get2DA("spells");
+					std::vector<int> offensive;
+					for (uint32_t powerId : c->getCreatureInfo().getForcePowers()) {
+						if (powerId >= spells.getRowCount())
+							continue;
+						const Aurora::TwoDARow &row = spells.getRow(powerId);
+						if (row.getString("impactscript").empty())
+							continue;
+						const int cost = row.getInt("forcepoints");
+						if (cost > fp)
+							continue;
+						const bool hostile = row.getInt("hostilesetting") != 0;
+						const Common::UString lbl = row.getString("label").toLower();
+						if (wounded && !hostile && (lbl.contains("heal") || lbl.contains("cure"))) {
+							chosenSpell = static_cast<int>(powerId);
+							spellTarget = c;
+							break;
+						}
+						if (hostile)
+							offensive.push_back(static_cast<int>(powerId));
+					}
+					if (chosenSpell < 0 && !offensive.empty() && RNG.getNext(0, 100) < 35)
+						chosenSpell = offensive[RNG.getNext(0, static_cast<int>(offensive.size()))];
+				} catch (...) {
+				}
+				if (chosenSpell >= 0) {
+					::Engines::KotORBase::Action cast(kActionCastSpell, chosenSpell);
+					cast.object = spellTarget;
+					c->addAction(cast);
+					c->setAttemptedAttackTarget(nullptr);
+				}
+			}
 			continue;
+		}
+
+		// Enemy Force users in weapon range also weave Force healing and offensive powers between strikes.
+		if (!c->isPC() && c->isEnemy() && !c->getCurrentAction() &&
+		    c->getForcePoints() > 0 && !c->getCreatureInfo().getForcePowers().empty()) {
+			const int fp = c->getForcePoints();
+			const bool wounded = (c->getMaxHitPoints() > 0) &&
+			                     (c->getCurrentHitPoints() * 100 < c->getMaxHitPoints() * 45);
+			int chosenSpell = -1;
+			Object *spellTarget = target;
+			try {
+				const Aurora::TwoDAFile &spells = TwoDAReg.get2DA("spells");
+				std::vector<int> offensive;
+				for (uint32_t powerId : c->getCreatureInfo().getForcePowers()) {
+					if (powerId >= spells.getRowCount())
+						continue;
+					const Aurora::TwoDARow &row = spells.getRow(powerId);
+					if (row.getString("impactscript").empty())
+						continue;
+					const int cost = row.getInt("forcepoints");
+					if (cost > fp)
+						continue;
+					const bool hostile = row.getInt("hostilesetting") != 0;
+					const Common::UString lbl = row.getString("label").toLower();
+					if (wounded && !hostile && (lbl.contains("heal") || lbl.contains("cure"))) {
+						chosenSpell = static_cast<int>(powerId);
+						spellTarget = c;
+						break;
+					}
+					if (hostile)
+						offensive.push_back(static_cast<int>(powerId));
+				}
+				if (chosenSpell < 0 && !offensive.empty() && RNG.getNext(0, 100) < 28)
+					chosenSpell = offensive[RNG.getNext(0, static_cast<int>(offensive.size()))];
+			} catch (...) {
+			}
+			if (chosenSpell >= 0) {
+				::Engines::KotORBase::Action cast(kActionCastSpell, chosenSpell);
+				cast.object = spellTarget;
+				c->addAction(cast);
+				c->setAttemptedAttackTarget(nullptr);
+				continue;
+			}
+		}
 
 		c->setAttemptedAttackTarget(target);
 		c->makeLookAt(target);

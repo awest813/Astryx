@@ -2250,6 +2250,11 @@ void Area::playBeamEffect(int id, Object *source, Object *target, float duration
 		playSoundAt(impactSound, tx, ty, tz, Sound::kSoundTypeSFX, 3.0f, 30.0f);
 }
 
+void Area::collectDynamicVisualEffectLights(std::vector<Graphics::GraphicsManager::WorldPointLight> &out) const {
+	if (_worldVisualEffects)
+		_worldVisualEffects->collectDynamicLights(out);
+}
+
 Creature *Area::findNearestEnemy(Creature *origin) {
 	if (!origin)
 		return nullptr;

@@ -30,6 +30,7 @@
 #include <vector>
 
 #include "src/common/ustring.h"
+#include "src/graphics/graphics.h"
 
 namespace Aurora {
 	class TwoDAFile;
@@ -201,17 +202,29 @@ public:
 	/** Remove all effects. */
 	void clear();
 
+	/** Append transient dynamic point lights for active explosions, impacts, and beams. */
+	void collectDynamicLights(std::vector<Graphics::GraphicsManager::WorldPointLight> &out) const;
+
 	size_t getCount() const;
 
 private:
 	struct Active {
 		std::unique_ptr<Graphics::Aurora::Model> model;
+		float x { 0.0f }, y { 0.0f }, z { 0.0f };
+		float r { 0.8f }, g { 0.7f }, b { 0.5f };
+		float radius { 6.5f };
+		float totalTime { 1.0f };
 		float timeLeft { 0.0f };
 	};
 
 	struct ActiveBeam {
 		std::unique_ptr<Graphics::Renderable> renderable;
+		float x { 0.0f }, y { 0.0f }, z { 0.0f };
+		float r { 0.45f }, g { 0.72f }, b { 1.0f };
+		float radius { 7.5f };
+		float totalTime { 1.2f };
 		float timeLeft { 0.0f };
+		bool  jagged { true };
 	};
 
 	std::vector<Active> _active;

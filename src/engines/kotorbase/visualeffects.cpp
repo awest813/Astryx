@@ -446,6 +446,29 @@ WorldVisualEffects::~WorldVisualEffects() {
 
 void WorldVisualEffects::playEffect(const VisualEffectInfo &effect, float x, float y, float z, float duration) {
 	const Common::UString *models[] = { &effect.impactModel, &effect.rootModels[1] };
+	const Common::UString lower = effect.label.toLower();
+
+	// Pick an appropriate transient point-light color for explosions, Force impacts, and plasma/ion bursts.
+	float lr = 0.85f, lg = 0.72f, lb = 0.48f;
+	float lrad = 6.5f;
+	if (lower.contains("expl") || lower.contains("fire") || lower.contains("frag") ||
+	    lower.contains("thermal") || lower.contains("plasma") || lower.contains("grenade") ||
+	    lower.contains("mine") || lower.contains("flame")) {
+		lr = 1.0f; lg = 0.55f; lb = 0.16f;
+		lrad = 9.0f;
+	} else if (lower.contains("ion") || lower.contains("lightning") || lower.contains("shock") ||
+	           lower.contains("stun") || lower.contains("cold") || lower.contains("cryo")) {
+		lr = 0.32f; lg = 0.75f; lb = 1.0f;
+		lrad = 7.5f;
+	} else if (lower.contains("heal") || lower.contains("cure") || lower.contains("poison") ||
+	           lower.contains("acid") || lower.contains("green")) {
+		lr = 0.25f; lg = 0.95f; lb = 0.42f;
+		lrad = 6.0f;
+	} else if (lower.contains("dark") || lower.contains("drain") || lower.contains("death") ||
+	           lower.contains("horror") || lower.contains("fear") || lower.contains("red")) {
+		lr = 0.92f; lg = 0.18f; lb = 0.28f;
+		lrad = 7.0f;
+	}
 
 	for (const Common::UString *name : models) {
 		std::unique_ptr<Graphics::Aurora::Model> model(loadVisualEffectModel(*name));
@@ -458,6 +481,14 @@ void WorldVisualEffects::playEffect(const VisualEffectInfo &effect, float x, flo
 		active.timeLeft = playVisualEffectAnimation(*model, lasting);
 		if (lasting)
 			active.timeLeft = duration;
+		active.totalTime = std::max(active.timeLeft, 0.25f);
+		active.x = x;
+		active.y = y;
+		active.z = z + 0.8f;
+		active.r = lr;
+		active.g = lg;
+		active.b = lb;
+		active.radius = lrad;
 
 		model->setPosition(x, y, z);
 		model->show();
@@ -567,10 +598,60 @@ void WorldVisualEffects::playBeam(float x0, float y0, float z0, float x1, float 
 
 	ActiveBeam beam;
 	beam.timeLeft = (duration > 0.0f) ? CLIP(duration, 0.25f, kMaxEffectLength) : 1.2f;
+	beam.totalTime = std::max(beam.timeLeft, 0.25f);
+	beam.x = (x0 + x1) * 0.5f;
+	beam.y = (y0 + y1) * 0.5f;
+	beam.z = (z0 + z1) * 0.5f;
+	beam.r = r;
+	beam.g = g;
+	beam.b = b;
+	beam.radius = 8.0f;
+	beam.jagged = jagged;
 	beam.renderable = std::make_unique<BeamRenderable>(
 		glm::vec3(x0, y0, z0), glm::vec3(x1, y1, z1), r, g, b, jagged);
 	beam.renderable->show();
 	_beams.push_back(std::move(beam));
+}
+
+void WorldVisualEffects::collectDynamicLights(std::vector<Graphics::GraphicsManager::WorldPointLight> &out) const {
+	const float flickerPhase = static_cast<float>(EventMan.getTimestamp()) * 0.025f;
+
+	for (const ActiveBeam &beam : _beams) {
+		if (beam.timeLeft <= 0.0f)
+			continue;
+		const float fade = CLIP(beam.timeLeft / std::max(beam.totalTime, 0.1f), 0.15f, 1.0f);
+		const float flicker = beam.jagged ? (0.78f + 0.22f * std::sin(flickerPhase * 5.7f)) : 1.0f;
+		const float scale = 0.85f * fade * flicker;
+
+		Graphics::GraphicsManager::WorldPointLight pl;
+		pl.x = beam.x;
+		pl.y = beam.y;
+		pl.z = beam.z;
+		pl.r = beam.r * scale;
+		pl.g = beam.g * scale;
+		pl.b = beam.b * scale;
+		pl.radius = beam.radius;
+		out.push_back(pl);
+	}
+
+	for (const Active &active : _active) {
+		if (active.timeLeft <= 0.0f)
+			continue;
+		const float fade = CLIP(active.timeLeft / std::max(active.totalTime, 0.1f), 0.0f, 1.0f);
+		const float scale = 0.75f * fade;
+		if (scale < 0.05f)
+			continue;
+
+		Graphics::GraphicsManager::WorldPointLight pl;
+		pl.x = active.x;
+		pl.y = active.y;
+		pl.z = active.z;
+		pl.r = active.r * scale;
+		pl.g = active.g * scale;
+		pl.b = active.b * scale;
+		pl.radius = active.radius;
+		out.push_back(pl);
+	}
 }
 
 void WorldVisualEffects::update(float dt) {

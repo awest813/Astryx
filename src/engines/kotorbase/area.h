@@ -46,6 +46,8 @@ class GFF3WriterStruct;
 
 #include "src/sound/types.h"
 
+#include "src/graphics/graphics.h"
+
 #include "src/events/types.h"
 #include "src/events/notifyable.h"
 
@@ -296,6 +298,8 @@ public:
 	void playVisualEffectAt(int id, float x, float y, float z, float duration = 0.0f);
 	/** Play a 3D beam visual effect between two objects (Force Lightning, Drain Life, etc.). */
 	void playBeamEffect(int id, Object *source, Object *target, float duration = 1.2f);
+	/** Append transient dynamic point lights from active area visual effects and beams. */
+	void collectDynamicVisualEffectLights(std::vector<Graphics::GraphicsManager::WorldPointLight> &out) const;
 
 	Creature *findNearestEnemy(Creature *origin);
 
