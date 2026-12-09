@@ -204,6 +204,22 @@ public:
 		TextureHandle      envMap;     ///< The environment map texture.
 		EnvironmentMapMode envMapMode; ///< The way the environment map is applied.
 
+		// Cached per-mesh TXI/material flags (computed once in loadTextures() to avoid per-frame allocations).
+		bool  cachedFlagsReady { false };
+		bool  isSkybox         { false };
+		bool  isWater          { false };
+		bool  isWet            { false };
+		bool  isDecal          { false };
+		bool  additiveBlending { false };
+		bool  additiveHasAlpha { false };
+		bool  punchThrough     { false };
+		float waterAlpha       { 1.0f };
+		float waterSpeed       { 0.04f };
+		bool  hasCycleAnim     { false };
+		uint32_t cycleNumX     { 0 };
+		uint32_t cycleNumY     { 0 };
+		float cycleFps         { 10.0f };
+
 		MeshData();
 	};
 

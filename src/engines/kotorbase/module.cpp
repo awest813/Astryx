@@ -76,6 +76,7 @@
 #include "src/engines/kotorbase/item.h"
 #include "src/engines/kotorbase/placeable.h"
 #include "src/engines/kotorbase/module.h"
+#include "src/engines/kotorbase/game.h"
 #include "src/engines/kotorbase/journal.h"
 #include "src/engines/kotorbase/reputation.h"
 #include "src/engines/kotorbase/itemupgrades.h"
@@ -1594,7 +1595,13 @@ void Module::saveGame(const Common::UString &slot, const Common::UString &name) 
 	nfoRoot->addExoString("SAVEGAMENAME", name);
 	nfoRoot->addExoString("LASTMODULE", _module);
 	nfoRoot->addUint32("TIMEPLAYED", static_cast<uint32_t>(_playTime));
-	nfoRoot->addExoString("AREANAME", _area ? _area->getResRef() : Common::UString(""));
+	Common::UString areaLabel;
+	if (_area) {
+		areaLabel = _area->getName();
+		if (areaLabel.empty())
+			areaLabel = _area->getResRef();
+	}
+	nfoRoot->addExoString("AREANAME", areaLabel);
 
 	Creature *pc = getPC();
 	nfoRoot->addExoString("PCNAME", pc ? pc->getTag() : Common::UString(""));
@@ -1806,6 +1813,35 @@ void Module::handleEvents() {
 		}
 
 		if (event->type == Events::kEventKeyDown) {
+			// Quick Save (F4) & Quick Load (F5)
+			if (event->key.keysym.sym == SDLK_F4) {
+				if (_pc && !_inDialog && !_pc->isInCombat()) {
+					const Common::UString slot = Common::FilePath::normalize(
+						ConfigMan.getString("path") + "/saves/000000 - QUICKSAVE");
+					try {
+						saveGame(slot, "Quick Save");
+						playSound("gui_actuse");
+						showFloatingText(_pc, "Quick Saved");
+					} catch (Common::Exception &e) {
+						warning("Quick save failed: %s", e.what());
+						showFloatingText(_pc, "Quick Save Failed");
+					}
+				} else if (_pc) {
+					showFloatingText(_pc, "Cannot Save Now");
+				}
+				continue;
+			}
+			if (event->key.keysym.sym == SDLK_F5) {
+				const Common::UString slot = Common::FilePath::normalize(
+					ConfigMan.getString("path") + "/saves/000000 - QUICKSAVE");
+				if (Common::FilePath::isDirectory(slot)) {
+					_game.loadGame(slot);
+				} else if (_pc) {
+					showFloatingText(_pc, "No Quick Save");
+				}
+				continue;
+			}
+
 			// Menu
 			if (event->key.keysym.sym == SDLK_ESCAPE) {
 				showMenu();

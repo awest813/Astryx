@@ -55,6 +55,7 @@ public:
 	virtual ~SavedGame();
 
 	const Common::UString &getName() const;
+	const Common::UString &getAreaName() const;
 	const Common::UString &getModuleName() const;
 	uint32_t getTimePlayed() const;
 	/** Get the PC's saved position. Returns false if the save has none. */
@@ -69,6 +70,7 @@ public:
 
 protected:
 	Common::UString _name;
+	Common::UString _areaName;
 	Common::UString _moduleName;
 	uint32_t _timePlayed;
 	uint8_t _pcGender;

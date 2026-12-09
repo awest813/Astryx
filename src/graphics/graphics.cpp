@@ -1150,8 +1150,8 @@ bool GraphicsManager::renderWorld() {
 			// (attenuated intensity at camera/subject, preferring larger-radius corridor
 			//  and courtyard lights over tiny distant sconces).
 			static const size_t kMaxPointLights = 4;
-			std::vector<std::pair<float, size_t>> ranked;
-			ranked.reserve(_worldPointLights.size());
+			_rankedPointLights.clear();
+			_rankedPointLights.reserve(_worldPointLights.size());
 			for (size_t i = 0; i < _worldPointLights.size(); ++i) {
 				const WorldPointLight &l = _worldPointLights[i];
 				const float dx = l.x - cPos[0];
@@ -1165,16 +1165,16 @@ bool GraphicsManager::renderWorld() {
 				const float rad = std::max(l.radius, 1.0f);
 				const float atten = 1.0f + (1.5f * dist / rad) + (2.0f * distSq / (rad * rad));
 				const float score = (l.r + l.g + l.b) / atten;
-				ranked.emplace_back(score, i);
+				_rankedPointLights.emplace_back(score, i);
 			}
-			std::sort(ranked.begin(), ranked.end(),
+			std::sort(_rankedPointLights.begin(), _rankedPointLights.end(),
 			          [](const std::pair<float, size_t> &a, const std::pair<float, size_t> &b) {
 				          return a.first > b.first;
 			          });
 
-			const size_t count = std::min(ranked.size(), kMaxPointLights);
+			const size_t count = std::min(_rankedPointLights.size(), kMaxPointLights);
 			for (size_t k = 0; k < count; ++k) {
-				const WorldPointLight &l = _worldPointLights[ranked[k].second];
+				const WorldPointLight &l = _worldPointLights[_rankedPointLights[k].second];
 				const GLenum lightId = static_cast<GLenum>(GL_LIGHT1 + k);
 				const GLfloat pos[4] = { l.x, l.y, l.z, 1.0f };
 				const GLfloat diff[4] = { l.r, l.g, l.b, 1.0f };

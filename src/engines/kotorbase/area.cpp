@@ -181,6 +181,7 @@ public:
 		glEnd();
 
 		TextureMan.set();
+		glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
 		glAlphaFunc(GL_GREATER, 0.0f);
 		glEnable(GL_CULL_FACE);
 	}

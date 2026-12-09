@@ -67,6 +67,7 @@ void SavedGame::load(const Common::UString &dir, bool loadSav) {
 void SavedGame::fillFromNFO(const Aurora::GFF3File &gff) {
 	const Aurora::GFF3Struct &root = gff.getTopLevel();
 	_name = root.getString("SAVEGAMENAME");
+	_areaName = root.getString("AREANAME");
 	_moduleName = root.getString("LASTMODULE");
 	_timePlayed = root.getUint("TIMEPLAYED");
 }
@@ -226,6 +227,10 @@ bool SavedGame::getPCPosition(float &x, float &y, float &z) const {
 
 const Common::UString &SavedGame::getName() const {
 	return _name;
+}
+
+const Common::UString &SavedGame::getAreaName() const {
+	return _areaName;
 }
 
 const Common::UString &SavedGame::getModuleName() const {

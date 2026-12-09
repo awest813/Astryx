@@ -56,14 +56,24 @@ public:
 
 	void show() override;
 private:
+	struct SaveEntry {
+		Common::UString dir;
+		Common::UString name;
+		Common::UString areaName;
+		uint32_t timePlayed { 0 };
+	};
+
 	KotORBase::Module *_module;
 	uint8_t _type;
-	std::vector<Common::UString> _saveDirs;
+	std::vector<SaveEntry> _saves;
 
 	void callbackActive(Widget &widget);
 	void callbackKeyInput(const Events::Key &key, const Events::EventType &type);
 	void addSavedGameItems(Odyssey::WidgetListBox *listBox);
 	void fillSavedGames();
+	void updateSelectionDetails();
+	void confirmSelectedSlot();
+	void deleteSelectedSlot();
 	void tryLoadGame(const Common::UString &dir);
 	void trySaveGame(const Common::UString &dir);
 	Common::UString getNewSaveDirectory() const;

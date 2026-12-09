@@ -22,6 +22,7 @@
  *  Load/save game menu.
  */
 
+#include <filesystem>
 #include <memory>
 
 #include "src/aurora/talkman.h"
@@ -101,28 +102,14 @@ SaveLoadMenu::SaveLoadMenu(KotORBase::Module &module,
 void SaveLoadMenu::callbackActive(Widget &widget) {
 	const Common::UString &tag = widget.getTag();
 	if (tag == "BTN_SAVELOAD") {
-		Odyssey::WidgetListBox *lbGames = getListBox("LB_GAMES");
-		if (!lbGames)
-			return;
-		const int selectedIndex = lbGames->getSelectedIndex();
-		if (selectedIndex < 0)
-			return;
-		switch (_type) {
-			case kSaveLoadMenuTypeLoad:
-				if (static_cast<size_t>(selectedIndex) < _saveDirs.size())
-					tryLoadGame(_saveDirs[selectedIndex]);
-				break;
-			case kSaveLoadMenuTypeSave:
-				if (selectedIndex == 0)
-					trySaveGame(getNewSaveDirectory());
-				else if (static_cast<size_t>(selectedIndex - 1) < _saveDirs.size())
-					trySaveGame(_saveDirs[selectedIndex - 1]);
-				break;
-			default:
-				break;
-		}
-	} else if (tag == "BTN_BACK")
+		confirmSelectedSlot();
+	} else if (tag == "BTN_DELETE") {
+		deleteSelectedSlot();
+	} else if (tag == "LB_GAMES" || tag.beginsWith("LB_GAMES_ITEM")) {
+		updateSelectionDetails();
+	} else if (tag == "BTN_BACK") {
 		_returnCode = 1;
+	}
 }
 
 void SaveLoadMenu::callbackKeyInput(const Events::Key &key, const Events::EventType &type) {
@@ -133,13 +120,92 @@ void SaveLoadMenu::callbackKeyInput(const Events::Key &key, const Events::EventT
 		switch (key) {
 			case Events::kKeyUp:
 				lbGames->selectPreviousItem();
+				updateSelectionDetails();
 				break;
 			case Events::kKeyDown:
 				lbGames->selectNextItem();
+				updateSelectionDetails();
+				break;
+			case Events::kKeyReturn:
+				confirmSelectedSlot();
+				break;
+			case Events::kKeyEscape:
+				_returnCode = 1;
 				break;
 			default:
 				break;
 		}
+	}
+}
+
+void SaveLoadMenu::confirmSelectedSlot() {
+	Odyssey::WidgetListBox *lbGames = getListBox("LB_GAMES");
+	if (!lbGames)
+		return;
+	const int selectedIndex = lbGames->getSelectedIndex();
+	if (selectedIndex < 0)
+		return;
+	switch (_type) {
+		case kSaveLoadMenuTypeLoad:
+			if (static_cast<size_t>(selectedIndex) < _saves.size())
+				tryLoadGame(_saves[selectedIndex].dir);
+			break;
+		case kSaveLoadMenuTypeSave:
+			if (selectedIndex == 0)
+				trySaveGame(getNewSaveDirectory());
+			else if (static_cast<size_t>(selectedIndex - 1) < _saves.size())
+				trySaveGame(_saves[selectedIndex - 1].dir);
+			break;
+		default:
+			break;
+	}
+}
+
+void SaveLoadMenu::deleteSelectedSlot() {
+	Odyssey::WidgetListBox *lbGames = getListBox("LB_GAMES");
+	if (!lbGames)
+		return;
+	const int selectedIndex = lbGames->getSelectedIndex();
+	if (selectedIndex < 0)
+		return;
+
+	const int saveIdx = (_type == kSaveLoadMenuTypeSave) ? (selectedIndex - 1) : selectedIndex;
+	if (saveIdx < 0 || static_cast<size_t>(saveIdx) >= _saves.size())
+		return;
+
+	const Common::UString targetDir = _saves[saveIdx].dir;
+	try {
+		std::error_code ec;
+		std::filesystem::remove_all(std::filesystem::u8path(targetDir.c_str()), ec);
+		if (ec)
+			warning("Failed to delete save directory \"%s\": %s", targetDir.c_str(), ec.message().c_str());
+	} catch (...) {
+		warning("Failed to delete save directory \"%s\"", targetDir.c_str());
+	}
+
+	fillSavedGames();
+}
+
+void SaveLoadMenu::updateSelectionDetails() {
+	Odyssey::WidgetListBox *lbGames = getListBox("LB_GAMES");
+	Odyssey::WidgetLabel *planetName = getLabel("LBL_PLANETNAME");
+	Odyssey::WidgetLabel *areaName   = getLabel("LBL_AREANAME");
+	if (!lbGames)
+		return;
+
+	const int selectedIndex = lbGames->getSelectedIndex();
+	const int saveIdx = (_type == kSaveLoadMenuTypeSave) ? (selectedIndex - 1) : selectedIndex;
+	if (saveIdx >= 0 && static_cast<size_t>(saveIdx) < _saves.size()) {
+		const SaveEntry &entry = _saves[saveIdx];
+		if (planetName)
+			planetName->setText(entry.name);
+		if (areaName)
+			areaName->setText(entry.areaName);
+	} else {
+		if (planetName)
+			planetName->setText((_type == kSaveLoadMenuTypeSave && selectedIndex == 0) ? "New Save Slot" : "");
+		if (areaName)
+			areaName->setText("");
 	}
 }
 
@@ -155,13 +221,14 @@ void SaveLoadMenu::fillSavedGames() {
 		return;
 
 	lbGames->removeAllItems();
-	_saveDirs.clear();
+	_saves.clear();
 
 	if (_type != kSaveLoadMenuTypeLoad)
 		lbGames->addItem(TalkMan.getString(1590)); // New save
 
 	addSavedGameItems(lbGames);
 	lbGames->refreshItemWidgets();
+	updateSelectionDetails();
 }
 
 void SaveLoadMenu::addSavedGameItems(Odyssey::WidgetListBox *listBox) {
@@ -197,8 +264,14 @@ void SaveLoadMenu::addSavedGameItems(Odyssey::WidgetListBox *listBox) {
 			continue;
 		}
 
-		_saveDirs.push_back(saveDir);
-		uint32_t timePlayed = save->getTimePlayed();
+		SaveEntry entry;
+		entry.dir        = saveDir;
+		entry.name       = save->getName();
+		entry.areaName   = save->getAreaName().empty() ? save->getModuleName() : save->getAreaName();
+		entry.timePlayed = save->getTimePlayed();
+		_saves.push_back(entry);
+
+		uint32_t timePlayed = entry.timePlayed;
 		Common::UString slotText(slotTextFormat);
 
 		slotText.replaceAll("Game <CUSTOM0>", baseName);
@@ -250,7 +323,8 @@ Common::UString SaveLoadMenu::getNewSaveDirectory() const {
 	Common::FileList dirs;
 	dirs.addSubDirectories(savesDir);
 
-	int nextSlot = 1;
+	// Slot 0 is QUICKSAVE, slot 1 is AUTOSAVE; manual saves start at 000002 (displayed as Game 1).
+	int nextSlot = 2;
 	for (Common::FileList::const_iterator it = dirs.begin(); it != dirs.end(); ++it) {
 		Common::UString relativeDir(Common::FilePath::getFile(*it));
 		if (!relativeDir.contains("Game"))

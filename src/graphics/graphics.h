@@ -192,6 +192,7 @@ public:
 	void setFog(bool enabled, float nearDist, float farDist, float r, float g, float b);
 	/** Disable world-space distance fog. */
 	void resetFog();
+	bool isFogEnabled() const { return _fogEnabled && _fogFar > _fogNear; }
 
 	struct WorldPointLight {
 		float x { 0.0f }, y { 0.0f }, z { 0.0f };
@@ -278,6 +279,7 @@ private:
 	float _worldDiffuse[4] { 0.65f, 0.65f, 0.62f, 1.0f };
 	float _worldLightDir[4] { 0.35f, 0.45f, 0.82f, 0.0f };
 	std::vector<WorldPointLight> _worldPointLights;
+	std::vector<std::pair<float, size_t>> _rankedPointLights;
 	size_t _activePointLightCount { 0 };
 
 	uint32_t _renderableID;             ///< The last ID given to a renderable.

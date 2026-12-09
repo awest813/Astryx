@@ -416,6 +416,58 @@ void ModelNode::setEnvironmentMap(const Common::UString &environmentMap) {
 		} catch (...) {
 		}
 	}
+	_mesh->data->cachedFlagsReady = true;
+	_mesh->data->isSkybox = _mesh->isBackgroundGeometry ||
+	                        _name.toLower().contains("sky") ||
+	                        (_model && _model->getName().toLower().contains("sky"));
+	_mesh->data->isWater          = false;
+	_mesh->data->isWet            = false;
+	_mesh->data->isDecal          = false;
+	_mesh->data->additiveBlending = false;
+	_mesh->data->additiveHasAlpha = false;
+	_mesh->data->punchThrough     = false;
+	_mesh->data->waterAlpha       = 1.0f;
+	_mesh->data->waterSpeed       = 0.04f;
+	_mesh->data->hasCycleAnim     = false;
+	_mesh->data->cycleNumX        = 0;
+	_mesh->data->cycleNumY        = 0;
+	_mesh->data->cycleFps         = 10.0f;
+
+	for (size_t t = 0; t != _mesh->data->textures.size(); ++t) {
+		if (_mesh->data->textures[t].empty())
+			continue;
+		const Graphics::Aurora::Texture &tex = _mesh->data->textures[t].getTexture();
+		const TXI::Features &feat = tex.getTXI().getFeatures();
+		if (feat.blending == TXI::kBlendingAdditive) {
+			_mesh->data->additiveBlending = true;
+			if (tex.hasAlpha())
+				_mesh->data->additiveHasAlpha = true;
+		} else if (feat.blending == TXI::kBlendingPunchThrough) {
+			_mesh->data->punchThrough = true;
+		}
+		if (t == 0) {
+			if (!_mesh->data->isSkybox && _mesh->data->textures[0].getName().toLower().contains("sky"))
+				_mesh->data->isSkybox = true;
+			if (feat.decal)
+				_mesh->data->isDecal = true;
+			if (feat.waterAlpha > 0.0f && feat.waterAlpha < 0.999f)
+				_mesh->data->waterAlpha = feat.waterAlpha;
+			if (!feat.bumpMapTexture.empty() || feat.isBumpMap ||
+			    _mesh->data->textures[0].getName().toLower().contains("wet"))
+				_mesh->data->isWet = true;
+		}
+		if (feat.procedureType.equalsIgnoreCase("cycle") && feat.numX > 0 && feat.numY > 0) {
+			_mesh->data->hasCycleAnim = true;
+			_mesh->data->cycleNumX    = feat.numX;
+			_mesh->data->cycleNumY    = feat.numY;
+			_mesh->data->cycleFps     = (feat.fps > 0.0f) ? feat.fps : 10.0f;
+		} else if (feat.procedureType.equalsIgnoreCase("water") ||
+		           (t == 0 && (feat.waterWidth > 0 || feat.waterHeight > 0))) {
+			_mesh->data->isWater    = true;
+			_mesh->data->waterSpeed = (feat.speed > 0.0f) ? feat.speed : 0.04f;
+		}
+	}
+
 	_dirtyRender = true;
 }
 
@@ -522,6 +574,58 @@ void ModelNode::loadTextures(const std::vector<Common::UString> &textures) {
 			_mesh->isTransparent = true;
 	} else {
 		_mesh->isTransparent = hasAlpha;
+	}
+
+	_mesh->data->cachedFlagsReady = true;
+	_mesh->data->isSkybox = _mesh->isBackgroundGeometry ||
+	                        _name.toLower().contains("sky") ||
+	                        (_model && _model->getName().toLower().contains("sky"));
+	_mesh->data->isWater          = false;
+	_mesh->data->isWet            = false;
+	_mesh->data->isDecal          = false;
+	_mesh->data->additiveBlending = false;
+	_mesh->data->additiveHasAlpha = false;
+	_mesh->data->punchThrough     = false;
+	_mesh->data->waterAlpha       = 1.0f;
+	_mesh->data->waterSpeed       = 0.04f;
+	_mesh->data->hasCycleAnim     = false;
+	_mesh->data->cycleNumX        = 0;
+	_mesh->data->cycleNumY        = 0;
+	_mesh->data->cycleFps         = 10.0f;
+
+	for (size_t t = 0; t != _mesh->data->textures.size(); ++t) {
+		if (_mesh->data->textures[t].empty())
+			continue;
+		const Graphics::Aurora::Texture &tex = _mesh->data->textures[t].getTexture();
+		const TXI::Features &feat = tex.getTXI().getFeatures();
+		if (feat.blending == TXI::kBlendingAdditive) {
+			_mesh->data->additiveBlending = true;
+			if (tex.hasAlpha())
+				_mesh->data->additiveHasAlpha = true;
+		} else if (feat.blending == TXI::kBlendingPunchThrough) {
+			_mesh->data->punchThrough = true;
+		}
+		if (t == 0) {
+			if (!_mesh->data->isSkybox && _mesh->data->textures[0].getName().toLower().contains("sky"))
+				_mesh->data->isSkybox = true;
+			if (feat.decal)
+				_mesh->data->isDecal = true;
+			if (feat.waterAlpha > 0.0f && feat.waterAlpha < 0.999f)
+				_mesh->data->waterAlpha = feat.waterAlpha;
+			if (!feat.bumpMapTexture.empty() || feat.isBumpMap ||
+			    _mesh->data->textures[0].getName().toLower().contains("wet"))
+				_mesh->data->isWet = true;
+		}
+		if (feat.procedureType.equalsIgnoreCase("cycle") && feat.numX > 0 && feat.numY > 0) {
+			_mesh->data->hasCycleAnim = true;
+			_mesh->data->cycleNumX    = feat.numX;
+			_mesh->data->cycleNumY    = feat.numY;
+			_mesh->data->cycleFps     = (feat.fps > 0.0f) ? feat.fps : 10.0f;
+		} else if (feat.procedureType.equalsIgnoreCase("water") ||
+		           (t == 0 && (feat.waterWidth > 0 || feat.waterHeight > 0))) {
+			_mesh->data->isWater    = true;
+			_mesh->data->waterSpeed = (feat.speed > 0.0f) ? feat.speed : 0.04f;
+		}
 	}
 
 	_dirtyRender = true;
@@ -679,85 +783,60 @@ void ModelNode::renderGeometry(ModelNode::Mesh &mesh) {
 }
 
 void ModelNode::renderGeometryNormal(Mesh &mesh) {
-	bool additiveBlending = false;
-	bool additiveHasAlpha = false;
-	bool punchThrough     = false;
-	bool isDecal          = false;
-	bool isWater          = false;
-	bool isWetSurface     = false;
-	float waterAlpha      = 1.0f;
-	std::vector<size_t> animatedUnits;
+	const MeshData &md = *mesh.data;
+	const bool additiveBlending = md.additiveBlending;
+	const bool additiveHasAlpha = md.additiveHasAlpha;
+	const bool punchThrough     = md.punchThrough;
+	const bool isDecal          = md.isDecal;
+	const bool isWater          = md.isWater;
+	const bool isWetSurface     = md.isWet;
+	const bool isSkybox         = md.isSkybox || mesh.isBackgroundGeometry;
+	const float waterAlpha      = md.waterAlpha;
 
-	for (size_t t = 0; t < mesh.data->textures.size(); t++) {
+	size_t animatedUnits[4];
+	size_t animatedCount = 0;
+
+	for (size_t t = 0; t < md.textures.size(); t++) {
 		TextureMan.activeTexture(t);
-		TextureMan.set(mesh.data->textures[t]);
+		TextureMan.set(md.textures[t]);
 
-		if (!mesh.data->textures[t].empty()) {
-			const Graphics::Aurora::Texture &texture = mesh.data->textures[t].getTexture();
-			const TXI::Features &feat = texture.getTXI().getFeatures();
-			if (feat.blending == TXI::kBlendingAdditive) {
-				additiveBlending = true;
-				if (texture.hasAlpha())
-					additiveHasAlpha = true;
-			} else if (feat.blending == TXI::kBlendingPunchThrough) {
-				punchThrough = true;
-			}
-			if (t == 0 && feat.decal)
-				isDecal = true;
-
-			if (t == 0 && feat.waterAlpha > 0.0f && feat.waterAlpha < 0.999f)
-				waterAlpha = feat.waterAlpha;
-
-			if (t == 0 && (!feat.bumpMapTexture.empty() || feat.isBumpMap ||
-			               mesh.data->textures[0].getName().toLower().contains("wet")))
-				isWetSurface = true;
-
-			if (feat.procedureType.equalsIgnoreCase("cycle") && feat.numX > 0 && feat.numY > 0) {
-				const uint32_t totalFrames = static_cast<uint32_t>(feat.numX) * static_cast<uint32_t>(feat.numY);
-				const float rate = (feat.fps > 0.0f) ? feat.fps : 10.0f;
-				const uint32_t frame = static_cast<uint32_t>(SDL_GetTicks() * 0.001f * rate) % totalFrames;
-				const uint32_t col = frame % feat.numX;
-				const uint32_t row = (feat.numY - 1) - (frame / feat.numX);
+		if (t == 0 && !md.textures[t].empty()) {
+			if (md.hasCycleAnim && md.cycleNumX > 0 && md.cycleNumY > 0) {
+				const uint32_t totalFrames = md.cycleNumX * md.cycleNumY;
+				const uint32_t frame = static_cast<uint32_t>(SDL_GetTicks() * 0.001f * md.cycleFps) % totalFrames;
+				const uint32_t col = frame % md.cycleNumX;
+				const uint32_t row = (md.cycleNumY - 1) - (frame / md.cycleNumX);
 				glMatrixMode(GL_TEXTURE);
 				glPushMatrix();
 				glLoadIdentity();
-				glTranslatef(static_cast<float>(col) / static_cast<float>(feat.numX),
-				             static_cast<float>(row) / static_cast<float>(feat.numY), 0.0f);
-				glScalef(1.0f / static_cast<float>(feat.numX),
-				         1.0f / static_cast<float>(feat.numY), 1.0f);
+				glTranslatef(static_cast<float>(col) / static_cast<float>(md.cycleNumX),
+				             static_cast<float>(row) / static_cast<float>(md.cycleNumY), 0.0f);
+				glScalef(1.0f / static_cast<float>(md.cycleNumX),
+				         1.0f / static_cast<float>(md.cycleNumY), 1.0f);
 				glMatrixMode(GL_MODELVIEW);
-				animatedUnits.push_back(t);
-			} else if (feat.procedureType.equalsIgnoreCase("water") ||
-			           (t == 0 && (feat.waterWidth > 0 || feat.waterHeight > 0))) {
-				isWater = true;
+				if (animatedCount < 4)
+					animatedUnits[animatedCount++] = t;
+			} else if (isWater) {
 				const float secs = SDL_GetTicks() * 0.001f;
-				const float flow = (feat.speed > 0.0f) ? feat.speed : 0.04f;
-				const float uOff = std::fmod(secs * flow, 1.0f);
+				const float uOff = std::fmod(secs * md.waterSpeed, 1.0f);
 				const float vOff = 0.025f * std::sin(secs * 1.4f);
 				glMatrixMode(GL_TEXTURE);
 				glPushMatrix();
 				glLoadIdentity();
 				glTranslatef(uOff, vOff, 0.0f);
 				glMatrixMode(GL_MODELVIEW);
-				animatedUnits.push_back(t);
+				if (animatedCount < 4)
+					animatedUnits[animatedCount++] = t;
 			}
 		}
 	}
 
-	if (mesh.data->textures.empty())
+	if (md.textures.empty())
 		glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
 
-	bool isSkybox = mesh.isBackgroundGeometry ||
-	                _name.toLower().contains("sky") ||
-	                (_model && _model->getName().toLower().contains("sky"));
-	if (!isSkybox && !mesh.data->textures.empty() && !mesh.data->textures[0].empty())
-		isSkybox = mesh.data->textures[0].getName().toLower().contains("sky");
-	GLboolean wasFog = GL_FALSE;
-	if (isSkybox) {
-		wasFog = glIsEnabled(GL_FOG);
-		if (wasFog)
-			glDisable(GL_FOG);
-	}
+	const bool disableFog = isSkybox && GfxMan.isFogEnabled();
+	if (disableFog)
+		glDisable(GL_FOG);
 
 	if (isDecal) {
 		glEnable(GL_POLYGON_OFFSET_FILL);
@@ -840,11 +919,11 @@ void ModelNode::renderGeometryNormal(Mesh &mesh) {
 	if (isDecal)
 		glDisable(GL_POLYGON_OFFSET_FILL);
 
-	if (wasFog)
+	if (disableFog)
 		glEnable(GL_FOG);
 
-	for (size_t unit : animatedUnits) {
-		TextureMan.activeTexture(unit);
+	for (size_t i = 0; i < animatedCount; ++i) {
+		TextureMan.activeTexture(animatedUnits[i]);
 		glMatrixMode(GL_TEXTURE);
 		glPopMatrix();
 		glMatrixMode(GL_MODELVIEW);
@@ -904,58 +983,53 @@ void ModelNode::renderGeometryEnvMappedOver(Mesh &mesh) {
 
 	mesh.data->rawMesh->renderBind();
 
-	std::vector<size_t> animatedUnits;
-	bool isWater = false;
-	float waterAlpha = 1.0f;
-	if (!mesh.data->textures.empty()) {
-		for (size_t t = 0; t < mesh.data->textures.size(); t++) {
+	const MeshData &md = *mesh.data;
+	size_t animatedUnits[4];
+	size_t animatedCount = 0;
+	const bool isWater = md.isWater;
+	const float waterAlpha = md.waterAlpha;
+	if (!md.textures.empty()) {
+		for (size_t t = 0; t < md.textures.size(); t++) {
 			TextureMan.activeTexture(t);
-			TextureMan.set(mesh.data->textures[t], TextureManager::kModeDiffuse);
+			TextureMan.set(md.textures[t], TextureManager::kModeDiffuse);
 
-			if (!mesh.data->textures[t].empty()) {
-				const TXI::Features &feat = mesh.data->textures[t].getTexture().getTXI().getFeatures();
-				if (t == 0 && feat.waterAlpha > 0.0f && feat.waterAlpha < 0.999f)
-					waterAlpha = feat.waterAlpha;
-				if (feat.procedureType.equalsIgnoreCase("cycle") && feat.numX > 0 && feat.numY > 0) {
-					const uint32_t totalFrames = static_cast<uint32_t>(feat.numX) * static_cast<uint32_t>(feat.numY);
-					const float rate = (feat.fps > 0.0f) ? feat.fps : 10.0f;
-					const uint32_t frame = static_cast<uint32_t>(SDL_GetTicks() * 0.001f * rate) % totalFrames;
-					const uint32_t col = frame % feat.numX;
-					const uint32_t row = (feat.numY - 1) - (frame / feat.numX);
+			if (t == 0 && !md.textures[t].empty()) {
+				if (md.hasCycleAnim && md.cycleNumX > 0 && md.cycleNumY > 0) {
+					const uint32_t totalFrames = md.cycleNumX * md.cycleNumY;
+					const uint32_t frame = static_cast<uint32_t>(SDL_GetTicks() * 0.001f * md.cycleFps) % totalFrames;
+					const uint32_t col = frame % md.cycleNumX;
+					const uint32_t row = (md.cycleNumY - 1) - (frame / md.cycleNumX);
 					glMatrixMode(GL_TEXTURE);
 					glPushMatrix();
 					glLoadIdentity();
-					glTranslatef(static_cast<float>(col) / static_cast<float>(feat.numX),
-					             static_cast<float>(row) / static_cast<float>(feat.numY), 0.0f);
-					glScalef(1.0f / static_cast<float>(feat.numX),
-					         1.0f / static_cast<float>(feat.numY), 1.0f);
+					glTranslatef(static_cast<float>(col) / static_cast<float>(md.cycleNumX),
+					             static_cast<float>(row) / static_cast<float>(md.cycleNumY), 0.0f);
+					glScalef(1.0f / static_cast<float>(md.cycleNumX),
+					         1.0f / static_cast<float>(md.cycleNumY), 1.0f);
 					glMatrixMode(GL_MODELVIEW);
-					animatedUnits.push_back(t);
-				} else if (feat.procedureType.equalsIgnoreCase("water") ||
-				           (t == 0 && (feat.waterWidth > 0 || feat.waterHeight > 0))) {
-					isWater = true;
+					if (animatedCount < 4)
+						animatedUnits[animatedCount++] = t;
+				} else if (isWater) {
 					const float secs = SDL_GetTicks() * 0.001f;
-					const float flow = (feat.speed > 0.0f) ? feat.speed : 0.04f;
-					const float uOff = std::fmod(secs * flow, 1.0f);
+					const float uOff = std::fmod(secs * md.waterSpeed, 1.0f);
 					const float vOff = 0.025f * std::sin(secs * 1.4f);
 					glMatrixMode(GL_TEXTURE);
 					glPushMatrix();
 					glLoadIdentity();
 					glTranslatef(uOff, vOff, 0.0f);
 					glMatrixMode(GL_MODELVIEW);
-					animatedUnits.push_back(t);
+					if (animatedCount < 4)
+						animatedUnits[animatedCount++] = t;
 				}
 			}
 		}
 
 		const float effectiveAlpha = CLIP(mesh.alpha, 0.0f, 1.0f) * CLIP(waterAlpha, 0.0f, 1.0f);
 		const bool customAlpha = (effectiveAlpha > 0.0f && effectiveAlpha < 0.999f);
-		const bool isSkybox = mesh.isBackgroundGeometry ||
-		                      _name.toLower().contains("sky") ||
-		                      (_model && _model->getName().toLower().contains("sky"));
+		const bool isSkybox = md.isSkybox || mesh.isBackgroundGeometry;
 		const bool applyObjectLighting =
 			GfxMan.isWorldLightingEnabled() &&
-			(mesh.data->textures.size() == 1 || isWater) &&
+			(md.textures.size() == 1 || isWater) &&
 			!isSkybox;
 		const size_t activePointLights = applyObjectLighting ? GfxMan.getActiveWorldPointLightCount() : 0;
 		const bool hasSelfIllum = applyObjectLighting &&
@@ -1014,8 +1088,8 @@ void ModelNode::renderGeometryEnvMappedOver(Mesh &mesh) {
 		if (customAlpha)
 			glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
 
-		for (size_t unit : animatedUnits) {
-			TextureMan.activeTexture(unit);
+		for (size_t i = 0; i < animatedCount; ++i) {
+			TextureMan.activeTexture(animatedUnits[i]);
 			glMatrixMode(GL_TEXTURE);
 			glPopMatrix();
 			glMatrixMode(GL_MODELVIEW);
@@ -1211,12 +1285,8 @@ void ModelNode::render(RenderPass pass) {
 
 	// Render the node's geometry
 
-	bool hasWaterAlpha = false;
-	if (mesh && mesh->data && !mesh->data->textures.empty() && !mesh->data->textures[0].empty()) {
-		const float wa = mesh->data->textures[0].getTexture().getTXI().getFeatures().waterAlpha;
-		hasWaterAlpha = (wa > 0.0f && wa < 0.999f);
-	}
-	bool isTransparent = mesh && (mesh->isTransparent || hasWaterAlpha || (mesh->alpha > 0.0f && mesh->alpha < 0.999f));
+	const bool hasWaterAlpha = mesh && mesh->data && (mesh->data->waterAlpha > 0.0f && mesh->data->waterAlpha < 0.999f);
+	const bool isTransparent = mesh && (mesh->isTransparent || hasWaterAlpha || (mesh->alpha > 0.0f && mesh->alpha < 0.999f));
 	bool shouldRender = doRender && renderableMesh(mesh);
 	if (((pass == kRenderPassOpaque)      &&  isTransparent) ||
 	    ((pass == kRenderPassTransparent) && !isTransparent))
