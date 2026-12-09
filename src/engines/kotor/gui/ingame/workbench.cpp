@@ -127,8 +127,12 @@ void WorkbenchMenu::fillItemList() {
 
 	lb->refreshItemWidgets();
 
-	if (lb->isEmpty())
+	if (lb->isEmpty()) {
 		setWidgetText("LBL_MESSAGE", "No upgradeable items in inventory.");
+	} else {
+		lb->selectItemByIndex(0);
+		selectItemByIndex(0);
+	}
 }
 
 void WorkbenchMenu::selectItemByIndex(int index) {
@@ -175,6 +179,11 @@ void WorkbenchMenu::fillUpgradeList() {
 	}
 
 	lb->refreshItemWidgets();
+
+	if (!_upgradeTags.empty()) {
+		lb->selectItemByIndex(0);
+		_selectedUpgradeIndex = 0;
+	}
 }
 
 int WorkbenchMenu::findFirstOpenSlot() const {
@@ -194,19 +203,30 @@ int WorkbenchMenu::findFirstOpenSlot() const {
 	return -1;
 }
 
-void WorkbenchMenu::showItemUpgrades(const Common::UString &itemTag) {
+void WorkbenchMenu::showItemUpgrades(const Common::UString &itemTag, const Common::UString &statusBanner) {
 	_selectedItemTag = itemTag;
 
 	try {
 		const KotORBase::Item item(itemTag);
 		setWidgetText("LBL_SLOTNAME", item.getName());
 
-		Common::UString status = "Upgrade slots: " + Common::composeString(KotORBase::getUpgradeSlotCount(item));
+		Common::UString status;
+		if (!statusBanner.empty())
+			status = statusBanner + "\n";
+
 		const int slotCount = KotORBase::getUpgradeSlotCount(item);
+		status += "Upgrade slots: " + Common::composeString(slotCount);
 		for (int slot = 0; slot < slotCount; ++slot) {
 			const Common::UString applied = KotORBase::getAppliedUpgrade(_module, itemTag, slot);
 			if (!applied.empty()) {
-				status += "\nSlot " + Common::composeString(slot + 1) + ": " + applied;
+				Common::UString upgradeName = applied;
+				try {
+					const KotORBase::Item upgradeItem(applied);
+					if (!upgradeItem.getName().empty())
+						upgradeName = upgradeItem.getName();
+				} catch (...) {
+				}
+				status += "\nSlot " + Common::composeString(slot + 1) + ": " + upgradeName;
 			}
 		}
 		setWidgetText("LBL_MESSAGE", status);
@@ -220,6 +240,7 @@ void WorkbenchMenu::showItemUpgrades(const Common::UString &itemTag) {
 
 void WorkbenchMenu::applyUpgrade(const Common::UString &upgradeTag, int slot) {
 	if (_selectedItemTag.empty()) {
+		_module.playSound("gui_actusebad");
 		setWidgetText("LBL_MESSAGE", "Select an item first.");
 		return;
 	}
@@ -231,14 +252,13 @@ void WorkbenchMenu::applyUpgrade(const Common::UString &upgradeTag, int slot) {
 	const KotORBase::ItemActionResult result =
 		KotORBase::applyWorkbenchUpgrade(_module, *pc, _selectedItemTag, upgradeTag, slot);
 
-	if (result.success)
-		_module.playSound("fx_workbench_apply");
-
-	setWidgetText("LBL_MESSAGE", result.message);
 	if (result.success) {
+		_module.playSound("fx_workbench_apply");
 		KotORBase::refreshCreatureEquipmentUpgrades(*pc, _module);
-		showItemUpgrades(_selectedItemTag);
-		fillUpgradeList();
+		showItemUpgrades(_selectedItemTag, result.message);
+	} else {
+		_module.playSound("gui_actusebad");
+		setWidgetText("LBL_MESSAGE", result.message);
 	}
 }
 
@@ -290,8 +310,29 @@ void WorkbenchMenu::callbackActive(Widget &widget) {
 }
 
 void WorkbenchMenu::callbackKeyInput(const Events::Key &key, const Events::EventType &type) {
+	if (type != Events::kEventKeyDown)
+		return;
+
+	if (key == Events::kKeyEscape) {
+		_returnCode = 1;
+		return;
+	}
+
+	if (key == Events::kKeyReturn) {
+		if (_selectedUpgradeIndex >= 0 && _selectedUpgradeIndex < (int)_upgradeTags.size()) {
+			const int slot = findFirstOpenSlot();
+			if (slot >= 0) {
+				applyUpgrade(_upgradeTags[_selectedUpgradeIndex], slot);
+			} else {
+				_module.playSound("gui_actusebad");
+				setWidgetText("LBL_MESSAGE", "All upgrade slots are full.");
+			}
+		}
+		return;
+	}
+
 	Odyssey::WidgetListBox *lb = getListBox("LB_ITEMS");
-	if (!lb || type != Events::kEventKeyDown)
+	if (!lb)
 		return;
 
 	switch (key) {

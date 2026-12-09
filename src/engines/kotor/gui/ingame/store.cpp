@@ -27,6 +27,8 @@
 
 #include "src/aurora/talkman.h"
 
+#include "src/events/events.h"
+
 #include "src/graphics/graphics.h"
 
 #include "src/engines/odyssey/button.h"
@@ -126,20 +128,28 @@ void StoreGUI::updateModeUI() {
 		}
 	}
 
+	const auto tlkOr = [](uint32_t strRef, const char *fallback) -> Common::UString {
+		const Common::UString s = TalkMan.getString(strRef);
+		return s.empty() ? Common::UString(fallback) : s;
+	};
+
 	if (Odyssey::WidgetLabel *lbl = getLabel("LBL_BUYSELL"))
-		lbl->setText(_sellMode ? "Sell" : "Buy");
+		lbl->setText(_sellMode ? tlkOr(32130, "Sell") : tlkOr(32132, "Buy"));
+
+	if (Odyssey::WidgetLabel *lblCost = getLabel("LBL_COST"))
+		lblCost->setText(_sellMode ? tlkOr(41945, "Value:") : tlkOr(41943, "Cost:"));
 
 	if (Odyssey::WidgetButton *btnExamine = getButton("BTN_Examine")) {
 		if (_store.getBuySellFlag() == KotORBase::Store::kBuyAndSell) {
 			btnExamine->show();
-			btnExamine->setText(_sellMode ? "Buy" : "Sell");
+			btnExamine->setText(_sellMode ? tlkOr(41937, "Buy") : tlkOr(41938, "Sell"));
 		} else {
 			btnExamine->hide();
 		}
 	}
 
 	if (Odyssey::WidgetButton *btnAccept = getButton("BTN_Accept"))
-		btnAccept->setText(_sellMode ? "Sell" : "Buy");
+		btnAccept->setText(_sellMode ? tlkOr(32130, "Sell") : tlkOr(32132, "Buy"));
 
 	_pricedStoreIdx = -2;
 	_pricedPlayerIdx = -2;
@@ -225,6 +235,9 @@ void StoreGUI::updatePrice() {
 }
 
 void StoreGUI::buySelectedItem() {
+	if (_store.getBuySellFlag() == KotORBase::Store::kSellOnly)
+		return;
+
 	Odyssey::WidgetListBox *lbStore = getShopListBox();
 	KotORBase::Creature *pc = _module.getPC();
 	const Common::UString *selected = lbStore ? getTag(_storeTags, lbStore->getSelectedIndex()) : nullptr;
@@ -237,8 +250,16 @@ void StoreGUI::buySelectedItem() {
 		KotORBase::Item item(itemTag);
 		const int price = _store.getBuyPrice(item, *pc);
 
-		if (pc->getInventory().getGold() < static_cast<uint32_t>(price))
+		if (pc->getInventory().getGold() < static_cast<uint32_t>(price)) {
+			_module.playSound("gui_actusebad");
+			if (Odyssey::WidgetListBox *lbDesc = getListBox("LB_DESCRIPTION")) {
+				const Common::UString cantAfford = TalkMan.getString(41950);
+				lbDesc->removeAllItems();
+				lbDesc->addItem(cantAfford.empty() ? "You do not have enough credits for that item." : cantAfford);
+				lbDesc->refreshItemWidgets();
+			}
 			return;
+		}
 
 		pc->getInventory().addGold(-price);
 		_store.getInventory().addGold(price);
@@ -247,6 +268,7 @@ void StoreGUI::buySelectedItem() {
 		if (!_store.isItemInfinite(itemTag))
 			_store.getInventory().removeItem(itemTag, 1);
 		_module.collectPazaakCards();
+		_module.playSound("gui_actuse");
 
 		fillStoreInventory();
 		fillPlayerInventory();
@@ -257,6 +279,9 @@ void StoreGUI::buySelectedItem() {
 }
 
 void StoreGUI::sellSelectedItem() {
+	if (_store.getBuySellFlag() == KotORBase::Store::kBuyOnly)
+		return;
+
 	Odyssey::WidgetListBox *lbPlayer = getPlayerListBox();
 	KotORBase::Creature *pc = _module.getPC();
 	const Common::UString *selected = lbPlayer ? getTag(_playerTags, lbPlayer->getSelectedIndex()) : nullptr;
@@ -267,11 +292,17 @@ void StoreGUI::sellSelectedItem() {
 
 	try {
 		KotORBase::Item item(itemTag);
+		if (item.getPlotFlag() || item.isCredits()) {
+			_module.playSound("gui_actusebad");
+			return;
+		}
+
 		const int price = _store.getSellPrice(item, *pc);
 
 		pc->getInventory().addGold(price);
 		_store.getInventory().addItem(itemTag, 1);
 		pc->getInventory().removeItem(itemTag, 1);
+		_module.playSound("gui_actuse");
 
 		fillStoreInventory();
 		fillPlayerInventory();
@@ -373,6 +404,8 @@ void StoreGUI::fillPlayerInventory() {
 	for (const auto &group : pc->getInventory().getItems()) {
 		try {
 			KotORBase::Item item(group.second.tag);
+			if (item.getPlotFlag() || item.isCredits())
+				continue;
 			lbPlayer->addItem(Common::String::format("%s|%s|%u",
 				item.getName().c_str(), item.getIcon().c_str(), group.second.count));
 			_playerTags.push_back(group.second.tag);
@@ -392,6 +425,41 @@ void StoreGUI::fillPlayerInventory() {
 		lblLegacyCredits->setText(goldText);
 
 	lbPlayer->refreshItemWidgets();
+}
+
+void StoreGUI::callbackKeyInput(const Events::Key &key, const Events::EventType &type) {
+	if (type != Events::kEventKeyDown)
+		return;
+
+	switch (key) {
+	case Events::kKeyEscape:
+		_returnCode = 1;
+		break;
+	case Events::kKeyReturn:
+		if (_sellMode)
+			sellSelectedItem();
+		else
+			buySelectedItem();
+		break;
+	case Events::kKeyUp:
+		if (Odyssey::WidgetListBox *lb = _sellMode ? getPlayerListBox() : getShopListBox()) {
+			lb->selectPreviousItem();
+			_pricedStoreIdx = -2;
+			_pricedPlayerIdx = -2;
+			updatePrice();
+		}
+		break;
+	case Events::kKeyDown:
+		if (Odyssey::WidgetListBox *lb = _sellMode ? getPlayerListBox() : getShopListBox()) {
+			lb->selectNextItem();
+			_pricedStoreIdx = -2;
+			_pricedPlayerIdx = -2;
+			updatePrice();
+		}
+		break;
+	default:
+		break;
+	}
 }
 
 void StoreGUI::callbackRun() {

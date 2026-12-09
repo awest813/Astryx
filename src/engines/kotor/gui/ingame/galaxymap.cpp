@@ -6,6 +6,8 @@
 #include "src/aurora/resman.h"
 #include "src/aurora/talkman.h"
 
+#include "src/events/events.h"
+
 #include "src/engines/odyssey/button.h"
 #include "src/engines/odyssey/label.h"
 #include "src/engines/kotorbase/area.h"
@@ -39,19 +41,36 @@ static const PlanetEntry kPlanets[] = {
 	{ "LBL_Planet_Leviathan",    "BTN_LEV", "leviathan", 8, "lev_m40aa"  },
 	{ "LBL_Planet_UnknownWorld", "BTN_UNK", "unknown",   9, "unk_m41aa"  },
 	{ "LBL_Planet_StarForge",    "BTN_STA", "star",     10, "sta_m45aa"  },
+	{ "LBL_Live01",              "BTN_YAV", "live01",   11, "liv_m99aa"  },
 };
 
 /** The planet's row in planetary.2da, falling back to the retail constant. */
 static int getPlanetIndex(const PlanetEntry &planet) {
 	try {
 		const Aurora::TwoDAFile &twoda = TwoDAReg.get2DA("planetary");
-		for (size_t i = 0; i < twoda.getRowCount(); ++i)
-			if (twoda.getRow(i).getString("label").toLower().contains(planet.label))
+		for (size_t i = 0; i < twoda.getRowCount(); ++i) {
+			const Aurora::TwoDARow &row = twoda.getRow(i);
+			if (row.getString("label").toLower().contains(planet.label) ||
+			    row.getString("guitag").equalsIgnoreCase(planet.retailTag))
 				return static_cast<int>(i);
+		}
 	} catch (...) {
 	}
 
 	return planet.planetIndex;
+}
+
+static Common::UString getPlanetIcon(int index) {
+	try {
+		const Aurora::TwoDAFile &twoda = TwoDAReg.get2DA("planetary");
+		if (index >= 0 && static_cast<size_t>(index) < twoda.getRowCount()) {
+			const Common::UString icon = twoda.getRow(index).getString("icon");
+			if (!icon.empty() && icon != "****")
+				return icon;
+		}
+	} catch (...) {
+	}
+	return "";
 }
 
 static Common::UString getPlanetGuiTag(int index, const char *fallback) {
@@ -96,10 +115,17 @@ void GalaxyMapMenu::show() {
 }
 
 void GalaxyMapMenu::fillPlanets() {
-	bool anyConfigured = false;
+	_anyConfigured = false;
 	for (size_t i = 0; i < ARRAYSIZE(kPlanets); ++i) {
 		if (_module.getPlanetAvailable(getPlanetIndex(kPlanets[i])))
-			anyConfigured = true;
+			_anyConfigured = true;
+	}
+
+	// Hide unused Xbox Live DLC planet placeholders (LBL_Live01..05) first;
+	// unlocked live planets (e.g., Yavin Station on LBL_Live01) are re-shown below.
+	for (int live = 1; live <= 5; ++live) {
+		if (Odyssey::WidgetButton *liveBtn = getButton(Common::String::format("LBL_Live%02d", live)))
+			liveBtn->hide();
 	}
 
 	int firstSelectable = -1;
@@ -110,13 +136,17 @@ void GalaxyMapMenu::fillPlanets() {
 		if (!btn)
 			continue;
 
-		const bool available = anyConfigured ? _module.getPlanetAvailable(index) : (index >= 3 && index <= 7);
-		const bool selectable = anyConfigured ? _module.getPlanetSelectable(index) : available;
+		const bool available = _anyConfigured ? _module.getPlanetAvailable(index) : (index >= 3 && index <= 7);
+		const bool selectable = _anyConfigured ? _module.getPlanetSelectable(index) : available;
 
 		if (!available) {
 			btn->hide();
 			continue;
 		}
+
+		const Common::UString icon = getPlanetIcon(index);
+		if (!icon.empty())
+			btn->setFill(icon);
 
 		btn->show();
 		btn->setDisabled(!selectable);
@@ -124,22 +154,29 @@ void GalaxyMapMenu::fillPlanets() {
 			firstSelectable = index;
 	}
 
-	// Hide unused Xbox Live DLC planet placeholders (LBL_Live01..05).
-	for (int live = 1; live <= 5; ++live) {
-		if (Odyssey::WidgetButton *liveBtn = getButton(Common::String::format("LBL_Live%02d", live)))
-			liveBtn->hide();
-	}
-
 	const int current = _module.getSelectedPlanet();
-	if (current >= 0 && _module.getPlanetAvailable(current) && _module.getPlanetSelectable(current))
+	if (current >= 0 && (!_anyConfigured || (_module.getPlanetAvailable(current) && _module.getPlanetSelectable(current)))) {
 		selectPlanet(current);
-	else if (firstSelectable >= 0)
+	} else if (firstSelectable >= 0) {
 		selectPlanet(firstSelectable);
+	} else {
+		_selectedPlanet = -1;
+		if (Odyssey::WidgetButton *acceptBtn = getButton("BTN_ACCEPT"))
+			acceptBtn->setDisabled(true);
+	}
 }
 
 void GalaxyMapMenu::selectPlanet(int planetIndex) {
+	if (planetIndex < 0)
+		return;
+	if (_anyConfigured && (!_module.getPlanetAvailable(planetIndex) || !_module.getPlanetSelectable(planetIndex)))
+		return;
+
 	_selectedPlanet = planetIndex;
 	_module.setSelectedPlanet(planetIndex);
+
+	if (Odyssey::WidgetButton *acceptBtn = getButton("BTN_ACCEPT"))
+		acceptBtn->setDisabled(false);
 
 	for (size_t i = 0; i < ARRAYSIZE(kPlanets); ++i) {
 		const int idx = getPlanetIndex(kPlanets[i]);
@@ -176,7 +213,10 @@ void GalaxyMapMenu::selectPlanet(int planetIndex) {
 void GalaxyMapMenu::acceptSelection() {
 	if (_selectedPlanet < 0)
 		return;
+	if (_anyConfigured && (!_module.getPlanetAvailable(_selectedPlanet) || !_module.getPlanetSelectable(_selectedPlanet)))
+		return;
 
+	_module.playSound("gui_actuse");
 	_module.setSelectedPlanet(_selectedPlanet);
 	_returnCode = 2;
 
@@ -214,12 +254,31 @@ void GalaxyMapMenu::callbackActive(Widget &widget) {
 		const Common::UString guiTag = getPlanetGuiTag(index, kPlanets[i].retailTag);
 		if (tag == guiTag || tag == kPlanets[i].retailTag ||
 		    tag == kPlanets[i].legacyTag || tag == Common::String::format("_%d", index)) {
+			if (_anyConfigured && (!_module.getPlanetAvailable(index) || !_module.getPlanetSelectable(index)))
+				return;
+			_module.playSound("gui_actscroll");
 			selectPlanet(index);
 			// If there is no BTN_ACCEPT (legacy test GUI), travel immediately.
 			if (!getButton("BTN_ACCEPT"))
 				acceptSelection();
 			return;
 		}
+	}
+}
+
+void GalaxyMapMenu::callbackKeyInput(const Events::Key &key, const Events::EventType &type) {
+	if (type != Events::kEventKeyDown)
+		return;
+
+	switch (key) {
+	case Events::kKeyEscape:
+		_returnCode = 1;
+		break;
+	case Events::kKeyReturn:
+		acceptSelection();
+		break;
+	default:
+		break;
 	}
 }
 

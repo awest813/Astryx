@@ -19,11 +19,13 @@ public:
 	void show();
 
 protected:
-	void callbackActive(Widget &widget);
+	void callbackActive(Widget &widget) override;
+	void callbackKeyInput(const Events::Key &key, const Events::EventType &type) override;
 
 private:
 	KotORBase::Module &_module;
 	int _selectedPlanet { -1 };
+	bool _anyConfigured { false };
 
 	void fillPlanets();
 	void selectPlanet(int planetIndex);

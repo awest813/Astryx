@@ -75,8 +75,9 @@ private:
 	void buySelectedItem();
 	void sellSelectedItem();
 
-	void callbackActive(Widget &widget);
-	void callbackRun();
+	void callbackActive(Widget &widget) override;
+	void callbackKeyInput(const Events::Key &key, const Events::EventType &type) override;
+	void callbackRun() override;
 };
 
 } // End of namespace KotOR

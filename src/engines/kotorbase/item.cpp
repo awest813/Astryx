@@ -297,6 +297,7 @@ void Item::load(const Aurora::GFF3Struct &gff) {
 	_textureVariation = gff.getSint("TextureVar");
 	_stackSize = gff.getSint("StackSize", 1);
 	_droppable = gff.getBool("Dropable", false);
+	_plotFlag = gff.getBool("Plot", false);
 	_cost = gff.getSint("Cost");
 
 	const Aurora::GFF3List &properties = gff.getList("PropertiesList");

@@ -60,7 +60,7 @@ private:
 
 	void fillItemList();
 	void fillUpgradeList();
-	void showItemUpgrades(const Common::UString &itemTag);
+	void showItemUpgrades(const Common::UString &itemTag, const Common::UString &statusBanner = "");
 	void applyUpgrade(const Common::UString &upgradeTag, int slot);
 	void selectItemByIndex(int index);
 	int findFirstOpenSlot() const;
