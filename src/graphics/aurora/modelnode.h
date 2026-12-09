@@ -229,13 +229,22 @@ public:
 		float birthRate { 6.0f };
 		float lifeExp { 1.5f };
 		float sizeStart { 0.35f };
+		float sizeMid { 0.35f };
 		float sizeEnd { 0.12f };
+		bool hasSizeMid { false };
 		float velocity { 0.8f };
+		float gravity { 0.0f };
 		float spread { 0.25f };
+		float xSize { 0.0f };  ///< Emitter spawn width in meters (MDL XSize / 100).
+		float ySize { 0.0f };  ///< Emitter spawn depth in meters (MDL YSize / 100).
 		float colorStart[3] { 1.0f, 1.0f, 1.0f };
+		float colorMid[3] { 1.0f, 1.0f, 1.0f };
 		float colorEnd[3] { 1.0f, 1.0f, 1.0f };
+		bool hasColorMid { false };
 		float alphaStart { 0.85f };
+		float alphaMid { 0.45f };
 		float alphaEnd { 0.0f };
+		bool hasAlphaMid { false };
 
 		Emitter();
 	};

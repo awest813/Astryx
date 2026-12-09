@@ -1106,6 +1106,17 @@ void ModelNode::renderEmitter(const Emitter &emitter) {
 		glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 	}
 
+	auto eval3 = [](float s, float m, float e, bool hasMid, float t) -> float {
+		if (!hasMid)
+			return s + (e - s) * t;
+		if (t < 0.5f)
+			return s + (m - s) * (t * 2.0f);
+		return m + (e - m) * ((t - 0.5f) * 2.0f);
+	};
+
+	const float halfX = CLIP(emitter.xSize, 0.0f, 12.0f) * 0.5f;
+	const float halfY = CLIP(emitter.ySize, 0.0f, 12.0f) * 0.5f;
+
 	glBegin(GL_QUADS);
 	for (int i = 0; i < count; ++i) {
 		const float phase = emitter.singleParticle ? 0.5f : (static_cast<float>(i) / static_cast<float>(count));
@@ -1115,18 +1126,23 @@ void ModelNode::renderEmitter(const Emitter &emitter) {
 
 		const float seed = static_cast<float>(i * 37 + (_nodeNumber & 255));
 		const float angle = seed * 2.39996f;
-		const float radial = emitter.singleParticle ? 0.0f : (emitter.spread * age * (0.35f + 0.65f * std::fmod(seed * 0.173f, 1.0f)));
-		const float rise = emitter.singleParticle ? 0.0f : (CLIP(emitter.velocity, -4.0f, 6.0f) * age);
+		const float sx = emitter.singleParticle ? 0.0f : (std::sin(seed * 1.71f) * halfX);
+		const float sy = emitter.singleParticle ? 0.0f : (std::cos(seed * 2.13f) * halfY);
+		const float radial = emitter.singleParticle ? 0.0f : (CLIP(emitter.spread, 0.0f, 3.0f) * age * (0.35f + 0.65f * std::fmod(seed * 0.173f, 1.0f)));
+		const float vel = CLIP(emitter.velocity, -4.0f, 6.0f);
+		const float grav = CLIP(emitter.gravity, -4.0f, 9.8f);
+		const float rise = emitter.singleParticle ? 0.0f : (vel * age - 0.5f * grav * age * age);
 
-		const glm::vec3 center(std::cos(angle) * radial, std::sin(angle) * radial, rise);
-		const float size = CLIP(emitter.sizeStart + (emitter.sizeEnd - emitter.sizeStart) * t, 0.02f, 1.35f) * 0.45f;
-		const float r = CLIP(emitter.colorStart[0] + (emitter.colorEnd[0] - emitter.colorStart[0]) * t, 0.0f, 1.0f);
-		const float g = CLIP(emitter.colorStart[1] + (emitter.colorEnd[1] - emitter.colorStart[1]) * t, 0.0f, 1.0f);
-		const float b = CLIP(emitter.colorStart[2] + (emitter.colorEnd[2] - emitter.colorStart[2]) * t, 0.0f, 1.0f);
-		const float fadeIn = emitter.singleParticle ? 1.0f : CLIP(t * 4.0f, 0.0f, 1.0f);
-		const float fadeOut = emitter.singleParticle ? 1.0f : CLIP((1.0f - t) * 2.5f, 0.0f, 1.0f);
-		const float rawAlpha = emitter.alphaStart + (emitter.alphaEnd - emitter.alphaStart) * t;
-		const float a = CLIP(rawAlpha * fadeIn * fadeOut * 0.55f, 0.0f, 0.75f);
+		const glm::vec3 center(sx + std::cos(angle) * radial, sy + std::sin(angle) * radial, rise);
+		const float rawSize = eval3(emitter.sizeStart, emitter.sizeMid, emitter.sizeEnd, emitter.hasSizeMid, t);
+		const float size = CLIP(rawSize, 0.02f, 2.2f) * 0.5f;
+		const float r = CLIP(eval3(emitter.colorStart[0], emitter.colorMid[0], emitter.colorEnd[0], emitter.hasColorMid, t), 0.0f, 1.0f);
+		const float g = CLIP(eval3(emitter.colorStart[1], emitter.colorMid[1], emitter.colorEnd[1], emitter.hasColorMid, t), 0.0f, 1.0f);
+		const float b = CLIP(eval3(emitter.colorStart[2], emitter.colorMid[2], emitter.colorEnd[2], emitter.hasColorMid, t), 0.0f, 1.0f);
+		const float rawAlpha = eval3(emitter.alphaStart, emitter.alphaMid, emitter.alphaEnd, emitter.hasAlphaMid, t);
+		const float a = CLIP(rawAlpha * (emitter.additive ? 0.75f : 0.65f), 0.0f, 0.75f);
+		if (a < 0.005f)
+			continue;
 
 		const uint32_t frame = (totalFrames > 1)
 			? (static_cast<uint32_t>(t * static_cast<float>(totalFrames)) % totalFrames)
@@ -1137,10 +1153,17 @@ void ModelNode::renderEmitter(const Emitter &emitter) {
 		const float v0 = vRow / static_cast<float>(yGrid);
 		const float v1 = v0 + 1.0f / static_cast<float>(yGrid);
 
-		const glm::vec3 p0 = center - right * size - up * size;
-		const glm::vec3 p1 = center + right * size - up * size;
-		const glm::vec3 p2 = center + right * size + up * size;
-		const glm::vec3 p3 = center - right * size + up * size;
+		// Gentle per-particle billboard rotation so steam/mist clouds look organic.
+		const float rot = emitter.singleParticle ? 0.0f : (seed * 0.85f + age * 0.35f);
+		const float cs = std::cos(rot);
+		const float sn = std::sin(rot);
+		const glm::vec3 rRot = (right * cs + up * sn) * size;
+		const glm::vec3 uRot = (-right * sn + up * cs) * size;
+
+		const glm::vec3 p0 = center - rRot - uRot;
+		const glm::vec3 p1 = center + rRot - uRot;
+		const glm::vec3 p2 = center + rRot + uRot;
+		const glm::vec3 p3 = center - rRot + uRot;
 
 		glColor4f(r, g, b, a);
 		glTexCoord2f(u0, v0); glVertex3f(p0.x, p0.y, p0.z);

@@ -118,11 +118,23 @@ static const uint32_t kControllerTypeAlpha                = 128;
 static const uint32_t kControllerTypeLightColor           =  76;
 static const uint32_t kControllerTypeLightRadius          =  88;
 static const uint32_t kControllerTypeLightMultiplier      = 140;
-static const uint32_t kControllerTypeEmitterAlphaEnd      =  80;
-static const uint32_t kControllerTypeEmitterAlphaStart    =  84;
-static const uint32_t kControllerTypeEmitterBirthRate     =  88;
-static const uint32_t kControllerTypeEmitterColorEnd      = 380;
-static const uint32_t kControllerTypeEmitterColorStart    = 392;
+// KotOR Odyssey emitter controller IDs (distinct from NWN IDs above)
+static const uint32_t kControllerTypeKotOREmitterAlphaEnd   =  80;
+static const uint32_t kControllerTypeKotOREmitterAlphaStart =  84;
+static const uint32_t kControllerTypeKotOREmitterBirthRate  =  88;
+static const uint32_t kControllerTypeKotOREmitterGravity    = 116;
+static const uint32_t kControllerTypeKotOREmitterLifeExp    = 120;
+static const uint32_t kControllerTypeKotOREmitterSizeStart  = 144;
+static const uint32_t kControllerTypeKotOREmitterSizeEnd    = 148;
+static const uint32_t kControllerTypeKotOREmitterSpread     = 160;
+static const uint32_t kControllerTypeKotOREmitterVelocity   = 168;
+static const uint32_t kControllerTypeKotOREmitterXSize      = 172;
+static const uint32_t kControllerTypeKotOREmitterYSize      = 176;
+static const uint32_t kControllerTypeKotOREmitterAlphaMid   = 216;
+static const uint32_t kControllerTypeKotOREmitterSizeMid    = 232;
+static const uint32_t kControllerTypeKotOREmitterColorMid   = 284;
+static const uint32_t kControllerTypeKotOREmitterColorEnd   = 380;
+static const uint32_t kControllerTypeKotOREmitterColorStart = 392;
 
 namespace Graphics {
 
@@ -701,7 +713,7 @@ void ModelNode_KotOR::readNodeControllers(Model_KotOR::ParserContext &ctx,
 					_light->color[2] = dataFloat[dataIndex + 2];
 				}
 				break;
-			case kControllerTypeLightRadius:
+			case kControllerTypeLightRadius: // 88 = Radius (Light) or BirthRate (Emitter)
 				if (_light && rowCount > 0 && columnCount >= 1 &&
 				    static_cast<size_t>(dataIndex) < dataFloat.size()) {
 					_light->radius = dataFloat[dataIndex];
@@ -716,49 +728,81 @@ void ModelNode_KotOR::readNodeControllers(Model_KotOR::ParserContext &ctx,
 					_light->multiplier = dataFloat[dataIndex];
 				}
 				break;
-			case kControllerTypeEmitterAlphaEnd:
+			case kControllerTypeKotOREmitterAlphaEnd:
 				if (_emitter && rowCount > 0 && columnCount >= 1 &&
 				    static_cast<size_t>(dataIndex) < dataFloat.size()) {
 					_emitter->alphaEnd = dataFloat[dataIndex];
 				}
 				break;
-			case kControllerTypeEmitterAlphaStart:
+			case kControllerTypeKotOREmitterAlphaStart:
 				if (_emitter && rowCount > 0 && columnCount >= 1 &&
 				    static_cast<size_t>(dataIndex) < dataFloat.size()) {
 					_emitter->alphaStart = dataFloat[dataIndex];
 				}
 				break;
-			case kControllerTypeLifeExp:
+			case kControllerTypeKotOREmitterAlphaMid:
+				if (_emitter && rowCount > 0 && columnCount >= 1 &&
+				    static_cast<size_t>(dataIndex) < dataFloat.size()) {
+					_emitter->alphaMid = dataFloat[dataIndex];
+					_emitter->hasAlphaMid = true;
+				}
+				break;
+			case kControllerTypeKotOREmitterGravity:
+				if (_emitter && rowCount > 0 && columnCount >= 1 &&
+				    static_cast<size_t>(dataIndex) < dataFloat.size()) {
+					_emitter->gravity = dataFloat[dataIndex];
+				}
+				break;
+			case kControllerTypeKotOREmitterLifeExp:
 				if (_emitter && rowCount > 0 && columnCount >= 1 &&
 				    static_cast<size_t>(dataIndex) < dataFloat.size()) {
 					_emitter->lifeExp = dataFloat[dataIndex];
 				}
 				break;
-			case kControllerTypeSizeStart:
+			case kControllerTypeKotOREmitterSizeStart:
 				if (_emitter && rowCount > 0 && columnCount >= 1 &&
 				    static_cast<size_t>(dataIndex) < dataFloat.size()) {
 					_emitter->sizeStart = dataFloat[dataIndex];
 				}
 				break;
-			case kControllerTypeSizeEnd:
+			case kControllerTypeKotOREmitterSizeMid:
+				if (_emitter && rowCount > 0 && columnCount >= 1 &&
+				    static_cast<size_t>(dataIndex) < dataFloat.size()) {
+					_emitter->sizeMid = dataFloat[dataIndex];
+					_emitter->hasSizeMid = true;
+				}
+				break;
+			case kControllerTypeKotOREmitterSizeEnd:
 				if (_emitter && rowCount > 0 && columnCount >= 1 &&
 				    static_cast<size_t>(dataIndex) < dataFloat.size()) {
 					_emitter->sizeEnd = dataFloat[dataIndex];
 				}
 				break;
-			case kControllerTypeSpread:
+			case kControllerTypeKotOREmitterSpread:
 				if (_emitter && rowCount > 0 && columnCount >= 1 &&
 				    static_cast<size_t>(dataIndex) < dataFloat.size()) {
 					_emitter->spread = dataFloat[dataIndex];
 				}
 				break;
-			case kControllerTypeVelocity:
+			case kControllerTypeKotOREmitterVelocity:
 				if (_emitter && rowCount > 0 && columnCount >= 1 &&
 				    static_cast<size_t>(dataIndex) < dataFloat.size()) {
 					_emitter->velocity = dataFloat[dataIndex];
 				}
 				break;
-			case kControllerTypeEmitterColorStart:
+			case kControllerTypeKotOREmitterXSize:
+				if (_emitter && rowCount > 0 && columnCount >= 1 &&
+				    static_cast<size_t>(dataIndex) < dataFloat.size()) {
+					_emitter->xSize = dataFloat[dataIndex] * 0.01f; // cm -> meters
+				}
+				break;
+			case kControllerTypeKotOREmitterYSize:
+				if (_emitter && rowCount > 0 && columnCount >= 1 &&
+				    static_cast<size_t>(dataIndex) < dataFloat.size()) {
+					_emitter->ySize = dataFloat[dataIndex] * 0.01f; // cm -> meters
+				}
+				break;
+			case kControllerTypeKotOREmitterColorStart:
 				if (_emitter && rowCount > 0 && columnCount >= 3 &&
 				    static_cast<size_t>(dataIndex) + 2 < dataFloat.size()) {
 					_emitter->colorStart[0] = dataFloat[dataIndex + 0];
@@ -766,7 +810,16 @@ void ModelNode_KotOR::readNodeControllers(Model_KotOR::ParserContext &ctx,
 					_emitter->colorStart[2] = dataFloat[dataIndex + 2];
 				}
 				break;
-			case kControllerTypeEmitterColorEnd:
+			case kControllerTypeKotOREmitterColorMid:
+				if (_emitter && rowCount > 0 && columnCount >= 3 &&
+				    static_cast<size_t>(dataIndex) + 2 < dataFloat.size()) {
+					_emitter->colorMid[0] = dataFloat[dataIndex + 0];
+					_emitter->colorMid[1] = dataFloat[dataIndex + 1];
+					_emitter->colorMid[2] = dataFloat[dataIndex + 2];
+					_emitter->hasColorMid = true;
+				}
+				break;
+			case kControllerTypeKotOREmitterColorEnd:
 				if (_emitter && rowCount > 0 && columnCount >= 3 &&
 				    static_cast<size_t>(dataIndex) + 2 < dataFloat.size()) {
 					_emitter->colorEnd[0] = dataFloat[dataIndex + 0];
