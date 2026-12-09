@@ -50,6 +50,7 @@ protected:
 	void initWidget(Widget &widget);
 
 	void callbackActive(Widget &widget);
+	void callbackKeyInput(const Events::Key &key, const Events::EventType &type);
 
 private:
 	KotORBase::Module *_module;
@@ -64,6 +65,11 @@ private:
 	std::unique_ptr<GUI> _loadGame;
 
 	Sound::ChannelHandle _menuMusic;
+	int _focusedButton { 0 };
+
+	void applyMenuLighting();
+	void updateButtonFocus(int index);
+	void activateButtonByTag(const Common::UString &tag);
 
 	void startMainMusic();
 	void startCharGenMusic();

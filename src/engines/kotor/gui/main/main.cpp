@@ -69,11 +69,13 @@ MainMenu::MainMenu(const Version &gameVersion, KotORBase::Module &module, ::Engi
 
 	load((_gameVersion->getPlatform() == Aurora::kPlatformXbox) ? "mainmenu" : "mainmenu16x12");
 
-	getListBox("LB_MODULES")->setInvisible(true);
+	if (Odyssey::WidgetListBox *lbModules = getListBox("LB_MODULES"))
+		lbModules->setInvisible(true);
 
 	addBackground(KotORBase::kBackgroundTypeMenu);
 
 	startMainMusic();
+	applyMenuLighting();
 
 	_malakScene = std::make_unique<Graphics::Aurora::SubSceneQuad>();
 
@@ -85,7 +87,8 @@ MainMenu::MainMenu(const Version &gameVersion, KotORBase::Module &module, ::Engi
 
 		_malakScene->add(_malakModel.get());
 
-		getLabel("LBL_3DVIEW")->setSubScene(_malakScene.get());
+		if (Odyssey::WidgetLabel *view = getLabel("LBL_3DVIEW"))
+			view->setSubScene(_malakScene.get());
 		// TODO: Possibly change this to perspective projection.
 		glm::mat4 projection = glm::ortho(-2.0f, 2.0f, -0.2f, 2.6f, -3.0f, 3.0f);
 		_malakScene->setProjectionMatrix(projection);
@@ -95,6 +98,55 @@ MainMenu::MainMenu(const Version &gameVersion, KotORBase::Module &module, ::Engi
 }
 
 MainMenu::~MainMenu() {
+	stopMenuMusic();
+	GfxMan.resetWorldLighting();
+}
+
+void MainMenu::applyMenuLighting() {
+	// Dramatic Sith key/rim lighting for the 3D Darth Malak backdrop.
+	GfxMan.setWorldLighting(true, 0.36f, 0.34f, 0.40f, 0.80f, 0.62f, 0.56f);
+	GfxMan.setWorldLightDirection(-0.50f, -0.40f, 0.76f);
+}
+
+void MainMenu::updateButtonFocus(int index) {
+	static const char * const kButtons[] = {
+		"BTN_NEWGAME", "BTN_LOADGAME", "BTN_MOVIES", "BTN_OPTIONS", "BTN_EXIT"
+	};
+	static const int kCount = static_cast<int>(ARRAYSIZE(kButtons));
+
+	_focusedButton = (index % kCount + kCount) % kCount;
+	for (int i = 0; i < kCount; ++i) {
+		if (Odyssey::WidgetButton *btn = getButton(kButtons[i]))
+			btn->setHighlight(i == _focusedButton);
+	}
+}
+
+void MainMenu::activateButtonByTag(const Common::UString &tag) {
+	if (Widget *w = getWidget(tag))
+		callbackActive(*w);
+}
+
+void MainMenu::callbackKeyInput(const Events::Key &key, const Events::EventType &type) {
+	if (type != Events::kEventKeyDown)
+		return;
+
+	static const char * const kButtons[] = {
+		"BTN_NEWGAME", "BTN_LOADGAME", "BTN_MOVIES", "BTN_OPTIONS", "BTN_EXIT"
+	};
+
+	switch (key) {
+		case Events::kKeyUp:
+			updateButtonFocus(_focusedButton - 1);
+			break;
+		case Events::kKeyDown:
+			updateButtonFocus(_focusedButton + 1);
+			break;
+		case Events::kKeyReturn:
+			activateButtonByTag(kButtons[_focusedButton]);
+			break;
+		default:
+			break;
+	}
 }
 
 void MainMenu::createClassSelection() {
@@ -102,11 +154,17 @@ void MainMenu::createClassSelection() {
 	LoadScreen loadScreen("chargen", _console);
 	loadScreen.show();
 
-	// Load the texture pack, needed for the character generator
-	_module->loadTexturePack();
+	try {
+		// Load the texture pack, needed for the character generator
+		_module->loadTexturePack();
 
-	// Create the class selection menu
-	_classSelection = std::make_unique<ClassSelectionMenu>(_module, _console);
+		// Create the class selection menu
+		_classSelection = std::make_unique<ClassSelectionMenu>(_module, _console);
+	} catch (...) {
+		loadScreen.hide();
+		show();
+		throw;
+	}
 
 	loadScreen.hide();
 	show();
@@ -138,10 +196,12 @@ void MainMenu::createLoadGame() {
 }
 
 void MainMenu::startMainMusic() {
+	stopMenuMusic();
 	_menuMusic = playSound("mus_theme_cult", Sound::kSoundTypeMusic, true);
 }
 
 void MainMenu::startCharGenMusic() {
+	stopMenuMusic();
 	_menuMusic = playSound("mus_theme_rep", Sound::kSoundTypeMusic, true);
 }
 
@@ -233,7 +293,10 @@ void MainMenu::callbackActive(Widget &widget) {
 	if (widget.getTag() == "BTN_MOVIES") {
 		createMovies();
 
+		stopMenuMusic();
 		sub(*_movies);
+		startMainMusic();
+		applyMenuLighting();
 		return;
 	}
 
@@ -241,6 +304,7 @@ void MainMenu::callbackActive(Widget &widget) {
 		createOptions();
 
 		sub(*_options);
+		applyMenuLighting();
 		return;
 	}
 

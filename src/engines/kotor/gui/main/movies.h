@@ -25,6 +25,10 @@
 #ifndef ENGINES_KOTOR_GUI_MAIN_MOVIES_H
 #define ENGINES_KOTOR_GUI_MAIN_MOVIES_H
 
+#include <vector>
+
+#include "src/common/ustring.h"
+
 #include "src/engines/kotorbase/gui/gui.h"
 
 namespace Engines {
@@ -39,6 +43,13 @@ public:
 
 protected:
 	void callbackActive(Widget &widget);
+	void callbackKeyInput(const Events::Key &key, const Events::EventType &type);
+
+private:
+	std::vector<Common::UString> _movies;
+
+	void populateMovies();
+	void playSelectedMovie();
 };
 
 } // End of namespace KotOR

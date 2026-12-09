@@ -46,6 +46,7 @@ public:
 
 protected:
 	void callbackActive(Widget &widget);
+	void callbackKeyInput(const Events::Key &key, const Events::EventType &type);
 
 private:
 	std::unique_ptr<KotORBase::GUI> _gameplay;

@@ -105,6 +105,11 @@ void OptionsMenu::callbackActive(Widget &widget) {
 	}
 }
 
+void OptionsMenu::callbackKeyInput(const Events::Key &key, const Events::EventType &type) {
+	if (type == Events::kEventKeyDown && key == Events::kKeyEscape)
+		_returnCode = 1;
+}
+
 } // End of namespace KotOR
 
 } // End of namespace Engines
