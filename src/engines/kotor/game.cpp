@@ -50,7 +50,12 @@
 #include "src/engines/kotor/console.h"
 #include "src/engines/kotor/module.h"
 
+#include <cstdlib>
+#include <sstream>
+#include <string>
+
 #include "src/engines/kotor/gui/main/main.h"
+#include "src/engines/kotor/gui/chargen/chargeninfo.h"
 #include "src/engines/kotor/savedgame.h"
 
 #include "src/engines/kotor/script/functions.h"
@@ -79,6 +84,53 @@ KotORBase::Functions &Game::getFunctions() {
 
 void Game::run() {
 	_module = std::make_unique<Module>(*this, *_console);
+
+	// Automated screenshot tour: ASTRYX_SCREENSHOT_TOUR="mod1=out1.bmp;mod2=out2.bmp"
+	if (const char *tourEnv = std::getenv("ASTRYX_SCREENSHOT_TOUR")) {
+		const std::string spec(tourEnv);
+		if (spec.find('=') != std::string::npos) {
+			std::unique_ptr<CharacterGenerationInfo> pcInfo(CharacterGenerationInfo::createRandomMaleSoldier());
+			_module->usePC(*pcInfo);
+
+			std::istringstream ss(spec);
+			std::string item;
+			while (std::getline(ss, item, ';') && !EventMan.quitRequested()) {
+				const size_t eq = item.find('=');
+				if (eq == std::string::npos || eq == 0 || eq + 1 >= item.size())
+					continue;
+				const Common::UString modName(item.substr(0, eq));
+				const Common::UString outPath(item.substr(eq + 1));
+				try {
+					_module->load(modName);
+					if (!_module->isLoaded())
+						continue;
+					_module->enter();
+					for (int f = 0; f < 30 && !EventMan.quitRequested(); ++f) {
+						Events::Event ev;
+						while (EventMan.pollEvent(ev))
+							_module->addEvent(ev);
+						_module->processEventQueue();
+						EventMan.delay(25);
+					}
+					GfxMan.takeScreenshotToFile(outPath);
+					for (int f = 0; f < 10 && !EventMan.quitRequested(); ++f) {
+						Events::Event ev;
+						while (EventMan.pollEvent(ev)) {}
+						EventMan.delay(30);
+					}
+					_module->leave();
+					_module->clear();
+				} catch (Common::Exception &e) {
+					warning("Screenshot tour failed for \"%s\": %s", modName.c_str(), e.what());
+					_module->clear();
+				}
+			}
+
+			_module.reset();
+			EventMan.requestQuit();
+			return;
+		}
+	}
 
 	while (!EventMan.quitRequested()) {
 		mainMenu();

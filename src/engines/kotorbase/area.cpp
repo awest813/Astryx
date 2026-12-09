@@ -903,7 +903,7 @@ void Area::show() {
 	}
 
 	// Configure directional + ambient lighting for unlightmapped dynamic objects (creatures, doors, placeables).
-	float ambR = 0.52f, ambG = 0.52f, ambB = 0.55f;
+	float ambR = 0.50f, ambG = 0.50f, ambB = 0.52f;
 	float diffR = 0.55f, diffG = 0.55f, diffB = 0.54f;
 	const bool hasKeyLight = (keyWeightSum > 0.001f);
 	if (hasKeyLight) {
@@ -914,29 +914,48 @@ void Area::show() {
 	if (_are) {
 		const uint32_t dynAmb = _are->getTopLevel().getUint("DynAmbientColor", 0);
 		if (dynAmb != 0) {
-			// Retail .are color is 0x00BBGGRR; clamp floors so dark interiors stay legible while keeping mood tint.
+			// Retail .are color is 0x00BBGGRR. Use a chroma-preserving lift so saturated
+			// worlds (Manaan Underwater, Korriban Tombs, Kashyyyk Shadowlands, Star Forge)
+			// keep their color mood while remaining clearly legible.
 			const float rawR = static_cast<float>( dynAmb        & 0xFF) / 255.0f;
 			const float rawG = static_cast<float>((dynAmb >>  8) & 0xFF) / 255.0f;
 			const float rawB = static_cast<float>((dynAmb >> 16) & 0xFF) / 255.0f;
-			ambR = std::clamp(rawR * 1.25f + 0.18f, 0.26f, 0.82f);
-			ambG = std::clamp(rawG * 1.25f + 0.18f, 0.26f, 0.82f);
-			ambB = std::clamp(rawB * 1.25f + 0.18f, 0.26f, 0.82f);
+			ambR = std::clamp(rawR * 1.20f + 0.14f, 0.18f, 0.82f);
+			ambG = std::clamp(rawG * 1.20f + 0.14f, 0.18f, 0.82f);
+			ambB = std::clamp(rawB * 1.20f + 0.14f, 0.18f, 0.82f);
+			const float avgAmb = (ambR + ambG + ambB) / 3.0f;
+			if (avgAmb > 0.001f && avgAmb < 0.26f) {
+				const float scale = 0.26f / avgAmb;
+				ambR = std::min(ambR * scale, 0.82f);
+				ambG = std::min(ambG * scale, 0.82f);
+				ambB = std::min(ambB * scale, 0.82f);
+			}
 
-			// When SunDiffuseColor is 0 (Endar Spire, Taris, Dantooine, Tatooine, Ebon Hawk),
-			// use the blended room MDL key light color if present, else a soft lift of DynAmbientColor.
+			// When SunDiffuseColor is 0 (virtually all KotOR modules), use the blended
+			// room MDL key light color if present, else a soft lift of DynAmbientColor.
 			if (hasKeyLight) {
 				diffR = std::clamp(keyLightR * 0.75f + 0.12f, 0.30f, 0.90f);
 				diffG = std::clamp(keyLightG * 0.75f + 0.12f, 0.30f, 0.90f);
 				diffB = std::clamp(keyLightB * 0.75f + 0.12f, 0.30f, 0.90f);
 			} else {
-				diffR = std::clamp(rawR * 0.65f + 0.32f, 0.34f, 0.80f);
-				diffG = std::clamp(rawG * 0.65f + 0.32f, 0.34f, 0.80f);
-				diffB = std::clamp(rawB * 0.65f + 0.32f, 0.34f, 0.80f);
+				diffR = std::clamp(rawR * 0.65f + 0.30f, 0.32f, 0.80f);
+				diffG = std::clamp(rawG * 0.65f + 0.30f, 0.32f, 0.80f);
+				diffB = std::clamp(rawB * 0.65f + 0.30f, 0.32f, 0.80f);
 			}
-		} else if (hasKeyLight) {
-			diffR = std::clamp(keyLightR * 0.75f + 0.12f, 0.30f, 0.90f);
-			diffG = std::clamp(keyLightG * 0.75f + 0.12f, 0.30f, 0.90f);
-			diffB = std::clamp(keyLightB * 0.75f + 0.12f, 0.30f, 0.90f);
+		} else {
+			// Modules with DynAmbientColor == 0 (Leviathan Detention/Command, Star Forge
+			// Viewing Platform, Taris Vulkar Lower): keep a moody dark ambient floor so
+			// local room MDL lights stand out dramatically.
+			if (!roomPointLights.empty() || hasKeyLight) {
+				ambR = _fogEnabled ? std::clamp(_fogColor[0] * 0.50f + 0.26f, 0.26f, 0.48f) : 0.30f;
+				ambG = _fogEnabled ? std::clamp(_fogColor[1] * 0.50f + 0.26f, 0.26f, 0.48f) : 0.30f;
+				ambB = _fogEnabled ? std::clamp(_fogColor[2] * 0.50f + 0.26f, 0.26f, 0.48f) : 0.33f;
+			}
+			if (hasKeyLight) {
+				diffR = std::clamp(keyLightR * 0.75f + 0.12f, 0.30f, 0.90f);
+				diffG = std::clamp(keyLightG * 0.75f + 0.12f, 0.30f, 0.90f);
+				diffB = std::clamp(keyLightB * 0.75f + 0.12f, 0.30f, 0.90f);
+			}
 		}
 		const uint32_t sunDiff = _are->getTopLevel().getUint("SunDiffuseColor", 0);
 		if (sunDiff != 0) {
