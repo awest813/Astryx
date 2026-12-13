@@ -249,7 +249,7 @@ void Game::showLevelUpGUI(KotORBase::Creature *target) {
 		return;
 	}
 
-	LevelUpGUI gui(*_module, *creature, _console);
+	LevelUpGUI gui(*_module, *creature, _console, forced);
 	gui.show();
 	gui.run();
 	gui.hide();

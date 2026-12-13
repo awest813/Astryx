@@ -25,6 +25,8 @@
 #include "src/common/string.h"
 #include "src/common/strutil.h"
 
+#include "src/events/events.h"
+
 #include "src/engines/aurora/widget.h"
 
 #include "src/engines/odyssey/button.h"
@@ -44,12 +46,14 @@ namespace Engines {
 
 namespace KotOR {
 
-LevelUpGUI::LevelUpGUI(KotORBase::Module &module, KotORBase::Creature &pc, ::Engines::Console *console) :
+LevelUpGUI::LevelUpGUI(KotORBase::Module &module, KotORBase::Creature &pc,
+                       ::Engines::Console *console, bool forced) :
 		KotORBase::GUI(console),
 		_module(module),
 		_pc(pc),
 		_currentStep(-1),
 		_firstStep(-1),
+		_forced(forced),
 		_initialInfo(pc.getCreatureInfo()),
 		_stepSnapshots(kStepCount, pc.getCreatureInfo()) {
 
@@ -174,7 +178,7 @@ void LevelUpGUI::callbackActive(::Engines::Widget &widget) {
 		return;
 	}
 
-	if (!KotORBase::canLevelUp(_pc)) {
+	if (!_forced && !KotORBase::canLevelUp(_pc)) {
 		_pc.getCreatureInfo() = _initialInfo;
 		_returnCode = 1;
 		return;
@@ -232,11 +236,28 @@ void LevelUpGUI::callbackActive(::Engines::Widget &widget) {
 	}
 }
 
+void LevelUpGUI::callbackKeyInput(const Events::Key &key, const Events::EventType &type) {
+	if (type != Events::kEventKeyDown)
+		return;
+
+	if (key == Events::kKeyEscape) {
+		retreatStep();
+		return;
+	}
+
+	if (key == Events::kKeyReturn) {
+		const Common::UString tag = Common::String::format("BTN_STEPNAME%d", _currentStep + 1);
+		if (Widget *w = getWidget(tag, false))
+			callbackActive(*w);
+	}
+}
+
 void LevelUpGUI::callbackRun() {
 }
 
 void LevelUpGUI::finalizeLevelUp() {
 	KotORBase::applyLevelUp(_pc);
+	_module.playSound("gui_levelup");
 }
 
 bool LevelUpGUI::showAbilities() {

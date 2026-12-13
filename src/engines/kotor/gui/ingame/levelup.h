@@ -45,10 +45,12 @@ namespace KotOR {
  */
 class LevelUpGUI : public KotORBase::GUI {
 public:
-	LevelUpGUI(KotORBase::Module &module, KotORBase::Creature &pc, ::Engines::Console *console = 0);
+	LevelUpGUI(KotORBase::Module &module, KotORBase::Creature &pc,
+	           ::Engines::Console *console = 0, bool forced = false);
 	~LevelUpGUI();
 
 	void callbackActive(Widget &widget) override;
+	void callbackKeyInput(const Events::Key &key, const Events::EventType &type) override;
 	void callbackRun() override;
 
 private:
@@ -78,6 +80,7 @@ private:
 
 	int _currentStep;
 	int _firstStep;
+	bool _forced;
 	KotORBase::CreatureInfo _initialInfo;
 	std::vector<KotORBase::CreatureInfo> _stepSnapshots;
 };
