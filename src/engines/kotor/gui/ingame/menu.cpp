@@ -24,8 +24,13 @@
 
 #include <cassert>
 
+#include "src/sound/sound.h"
+
+#include "src/events/events.h"
+
 #include "src/graphics/graphics.h"
 
+#include "src/engines/aurora/util.h"
 #include "src/engines/odyssey/button.h"
 
 #include "src/engines/kotor/gui/ingame/menu.h"
@@ -122,12 +127,14 @@ void Menu::showMenu(MenuType type) {
 
 	if (_currentMenu) {
 		removeChild(_currentMenu->menu.get());
-		_currentMenu->protoItem->setHighlight(false);
+		if (_currentMenu->protoItem)
+			_currentMenu->protoItem->setHighlight(false);
 	}
 
 	_currentMenu = &_menu[type];
 	addChild(_currentMenu->menu.get());
-	_currentMenu->protoItem->setHighlight(true);
+	if (_currentMenu->protoItem)
+		_currentMenu->protoItem->setHighlight(true);
 }
 
 void Menu::callbackRun() {
@@ -178,7 +185,15 @@ void Menu::hide() {
 }
 
 void Menu::callbackActive(Widget &widget) {
+	const MenuType next = getMenuTypeByButtonTag(widget.getTag());
+	if (next != kMenuTypeMAX && _currentMenu != &_menu[next])
+		::Engines::playSound("gui_actscroll", Sound::kSoundTypeSFX);
 	showMenu(widget.getTag());
+}
+
+void Menu::callbackKeyInput(const Events::Key &key, const Events::EventType &type) {
+	if (type == Events::kEventKeyDown && key == Events::kKeyEscape)
+		_returnCode = 1;
 }
 
 } // End of namespace KotOR

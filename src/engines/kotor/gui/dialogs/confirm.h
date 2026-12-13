@@ -43,7 +43,8 @@ public:
 	bool getAccepted();
 
 protected:
-	void callbackActive(Widget &widget);
+	void callbackActive(Widget &widget) override;
+	void callbackKeyInput(const Events::Key &key, const Events::EventType &type) override;
 
 private:
 	bool _accepted;

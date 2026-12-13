@@ -40,6 +40,9 @@
 #include "src/engines/odyssey/progressbar.h"
 #include "src/engines/odyssey/listbox.h"
 
+#include "src/events/events.h"
+
+#include "src/engines/aurora/util.h"
 #include "src/engines/kotorbase/gui/gui.h"
 
 namespace Engines {
@@ -316,6 +319,23 @@ void GUI::setCheckBoxState(const Common::UString &tag, bool state) {
 bool GUI::getCheckBoxState(const Common::UString &tag) {
 	Odyssey::WidgetCheckBox &checkbox = *getCheckBox(tag, true);
 	return checkbox.getState();
+}
+
+void GUI::callbackKeyInput(const Events::Key &key, const Events::EventType &type) {
+	if (type != Events::kEventKeyDown || key != Events::kKeyEscape)
+		return;
+
+	static const char * const kBackTags[] = {
+		"BTN_BACK", "BTN_EXIT", "BTN_CANCEL", "BTN_Cancel"
+	};
+	for (const char *tag : kBackTags) {
+		if (Widget *w = getWidget(tag, false)) {
+			if (!w->isDisabled()) {
+				callbackActive(*w);
+				return;
+			}
+		}
+	}
 }
 
 } // End of namespace KotORBase

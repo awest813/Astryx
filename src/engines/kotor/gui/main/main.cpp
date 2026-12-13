@@ -136,12 +136,18 @@ void MainMenu::callbackKeyInput(const Events::Key &key, const Events::EventType 
 
 	switch (key) {
 		case Events::kKeyUp:
+		case Events::kKeyW:
+			::Engines::playSound("gui_actscroll", Sound::kSoundTypeSFX);
 			updateButtonFocus(_focusedButton - 1);
 			break;
 		case Events::kKeyDown:
+		case Events::kKeyS:
+			::Engines::playSound("gui_actscroll", Sound::kSoundTypeSFX);
 			updateButtonFocus(_focusedButton + 1);
 			break;
 		case Events::kKeyReturn:
+		case Events::kKeySpace:
+			::Engines::playSound("gui_actuse", Sound::kSoundTypeSFX);
 			activateButtonByTag(kButtons[_focusedButton]);
 			break;
 		default:
@@ -153,13 +159,16 @@ void MainMenu::createClassSelection() {
 	hide();
 	LoadScreen loadScreen("chargen", _console);
 	loadScreen.show();
+	loadScreen.setLoadingProgress(20);
 
 	try {
 		// Load the texture pack, needed for the character generator
 		_module->loadTexturePack();
+		loadScreen.setLoadingProgress(65);
 
 		// Create the class selection menu
 		_classSelection = std::make_unique<ClassSelectionMenu>(_module, _console);
+		loadScreen.setLoadingProgress(100);
 	} catch (...) {
 		loadScreen.hide();
 		show();

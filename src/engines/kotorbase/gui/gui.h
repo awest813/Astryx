@@ -95,6 +95,7 @@ protected:
 
 	virtual void mouseUp();
 	virtual void mouseDown();
+	void callbackKeyInput(const Events::Key &key, const Events::EventType &type) override;
 
 	void load(const Common::UString &resref);
 

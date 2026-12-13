@@ -22,6 +22,12 @@
  *  Confirmation dialog.
  */
 
+#include "src/sound/sound.h"
+
+#include "src/events/events.h"
+
+#include "src/engines/aurora/util.h"
+
 #include "src/engines/odyssey/panel.h"
 #include "src/engines/odyssey/listbox.h"
 
@@ -37,18 +43,19 @@ ConfirmDialog::ConfirmDialog(Console *console) :
 
 	load("confirm");
 
-	Odyssey::WidgetPanel *guiPanel = getPanel("TGuiPanel");
-	guiPanel->setPosition(-guiPanel->getWidth()/2, -guiPanel->getHeight()/2, 0);
+	if (Odyssey::WidgetPanel *guiPanel = getPanel("TGuiPanel"))
+		guiPanel->setPosition(-guiPanel->getWidth()/2, -guiPanel->getHeight()/2, 0);
 
-	Odyssey::WidgetListBox *lbMessage = getListBox("LB_MESSAGE");
-	lbMessage->createItemWidgets(1);
+	if (Odyssey::WidgetListBox *lbMessage = getListBox("LB_MESSAGE"))
+		lbMessage->createItemWidgets(1);
 }
 
 void ConfirmDialog::setText(const Common::UString &text) {
-	Odyssey::WidgetListBox *lbMessage = getListBox("LB_MESSAGE");
-	lbMessage->removeAllItems();
-	lbMessage->addItem(text);
-	lbMessage->refreshItemWidgets();
+	if (Odyssey::WidgetListBox *lbMessage = getListBox("LB_MESSAGE")) {
+		lbMessage->removeAllItems();
+		lbMessage->addItem(text);
+		lbMessage->refreshItemWidgets();
+	}
 }
 
 void ConfirmDialog::setCancelShown(bool shown) {
@@ -69,14 +76,31 @@ bool ConfirmDialog::getAccepted() {
 
 void ConfirmDialog::callbackActive(Widget &widget) {
 	if (widget.getTag() == "BTN_OK") {
+		::Engines::playSound("gui_actuse", Sound::kSoundTypeSFX);
 		_accepted = true;
 		_returnCode = kReturnCodeAbort;
 		return;
 	}
 	if (widget.getTag() == "BTN_CANCEL") {
+		::Engines::playSound("gui_actscroll", Sound::kSoundTypeSFX);
 		_accepted = false;
 		_returnCode = kReturnCodeAbort;
 		return;
+	}
+}
+
+void ConfirmDialog::callbackKeyInput(const Events::Key &key, const Events::EventType &type) {
+	if (type != Events::kEventKeyDown)
+		return;
+
+	if (key == Events::kKeyReturn || key == Events::kKeySpace) {
+		::Engines::playSound("gui_actuse", Sound::kSoundTypeSFX);
+		_accepted = true;
+		_returnCode = kReturnCodeAbort;
+	} else if (key == Events::kKeyEscape) {
+		::Engines::playSound("gui_actscroll", Sound::kSoundTypeSFX);
+		_accepted = false;
+		_returnCode = kReturnCodeAbort;
 	}
 }
 

@@ -85,8 +85,9 @@ private:
 		SubMenu() : protoItem(0), button(0) { }
 	};
 
-	void callbackRun();
-	void callbackActive(Widget &widget);
+	void callbackRun() override;
+	void callbackActive(Widget &widget) override;
+	void callbackKeyInput(const Events::Key &key, const Events::EventType &type) override;
 
 	KotORBase::Module &_module;
 
