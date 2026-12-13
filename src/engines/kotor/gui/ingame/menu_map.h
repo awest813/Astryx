@@ -60,12 +60,17 @@ private:
 	KotORBase::Module *_module { nullptr };
 	std::unique_ptr<Minimap> _areaMap;
 	int _selectedMapNote { 0 };
+	bool _scriptReturnEnabled { true };
+	bool _canLeave { true };
+	bool _canReturn { true };
 
 	void refreshAreaMap();
 	void updateMapNoteLabel();
+	void updateLeaveState();
 
 protected:
-	void callbackActive(Widget &widget);
+	void callbackActive(Widget &widget) override;
+	void callbackKeyInput(const Events::Key &key, const Events::EventType &type) override;
 };
 
 } // End of namespace KotOR

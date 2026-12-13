@@ -27,6 +27,8 @@
 #include "src/aurora/resman.h"
 #include "src/aurora/talkman.h"
 
+#include "src/events/events.h"
+
 #include "src/graphics/graphics.h"
 
 #include "src/engines/aurora/widget.h"
@@ -80,9 +82,53 @@ void MenuMap::setReturnQueryStrref(uint32_t id) {
 }
 
 void MenuMap::setReturnEnabled(bool enabled) {
-	Odyssey::WidgetButton *btnReturn = getButton("BTN_RETURN");
-	if (btnReturn)
-		btnReturn->setDisabled(!enabled);
+	_scriptReturnEnabled = enabled;
+	updateLeaveState();
+}
+
+void MenuMap::updateLeaveState() {
+	bool inCombat = false;
+	bool partyApart = false;
+	bool unescapable = false;
+	bool onHawk = false;
+
+	if (_module) {
+		unescapable = _module->getAreaUnescapable();
+		if (KotORBase::Area *area = _module->getCurrentArea()) {
+			const Common::UString areaTag = area->getResRef().toLower();
+			onHawk = areaTag.beginsWith("m12") || areaTag.beginsWith("ebo_");
+			for (KotORBase::Creature *c : area->getCreatures()) {
+				if (c && !c->isDead() && c->isInCombat()) {
+					inCombat = true;
+					break;
+				}
+			}
+		}
+
+		KotORBase::Creature *leader = _module->getPartyLeader();
+		if (leader) {
+			static const float kPartyTogetherRange = 30.0f;
+			const int partyCount = _module->getPartyMemberCount();
+			for (int i = 0; i < partyCount; ++i) {
+				KotORBase::Creature *member = _module->getPartyMemberByIndex(i);
+				if (member && member != leader && !member->isDead() &&
+				    leader->getDistanceTo(member) > kPartyTogetherRange) {
+					partyApart = true;
+					break;
+				}
+			}
+		}
+	}
+
+	_canLeave = !unescapable && !inCombat && !partyApart;
+	// On the Ebon Hawk (m12aa), AreaUnescapable is true (no mid-ship party swapping),
+	// but k_sup_guiopen can still enable BTN_RETURN for "Transit Back".
+	_canReturn = _scriptReturnEnabled && !inCombat && !partyApart && (!unescapable || onHawk);
+
+	if (Odyssey::WidgetButton *btnParty = getButton("BTN_PRTYSLCT"))
+		btnParty->setDisabled(!_canLeave);
+	if (Odyssey::WidgetButton *btnReturn = getButton("BTN_RETURN"))
+		btnReturn->setDisabled(!_canReturn);
 }
 
 void MenuMap::show() {
@@ -93,6 +139,7 @@ void MenuMap::show() {
 	if (_module && ResMan.hasResource("k_sup_guiopen", Aurora::kFileTypeNCS))
 		KotORBase::ScriptContainer::runScript("k_sup_guiopen", _module->getCurrentArea(), _module->getPC());
 
+	updateLeaveState();
 	refreshAreaMap();
 	updateMapNoteLabel();
 }
@@ -186,6 +233,11 @@ void MenuMap::callbackActive(Widget &widget) {
 	}
 
 	if (tag == "BTN_PRTYSLCT") {
+		if (!_canLeave) {
+			if (_module)
+				_module->playSound("gui_actusebad");
+			return;
+		}
 		if (_module) {
 			_returnCode = 2;
 			_module->showPartySelectionGUI(-1, -1);
@@ -194,11 +246,17 @@ void MenuMap::callbackActive(Widget &widget) {
 	}
 
 	if (tag == "BTN_RETURN") {
+		if (!_canReturn) {
+			if (_module)
+				_module->playSound("gui_actusebad");
+			return;
+		}
 		ConfirmDialog dialog(_console);
 		Common::UString query = _returnQueryMessage;
 		if (query.empty()) {
-			const bool onHawk = _module && _module->getCurrentArea() &&
-				_module->getCurrentArea()->getResRef().toLower().beginsWith("m12");
+			const Common::UString areaTag = (_module && _module->getCurrentArea())
+				? _module->getCurrentArea()->getResRef().toLower() : Common::UString();
+			const bool onHawk = areaTag.beginsWith("m12") || areaTag.beginsWith("ebo_");
 			query = onHawk ? "Transit back to your previous location?"
 			               : "Return to the Ebon Hawk?";
 		}
@@ -224,6 +282,27 @@ void MenuMap::callbackActive(Widget &widget) {
 	if (tag == "BTN_EXIT") {
 		_returnCode = 1;
 		return;
+	}
+}
+
+void MenuMap::callbackKeyInput(const Events::Key &key, const Events::EventType &type) {
+	if (type != Events::kEventKeyDown)
+		return;
+
+	switch (key) {
+	case Events::kKeyEscape:
+		_returnCode = 1;
+		break;
+	case Events::kKeyUp:
+		--_selectedMapNote;
+		updateMapNoteLabel();
+		break;
+	case Events::kKeyDown:
+		++_selectedMapNote;
+		updateMapNoteLabel();
+		break;
+	default:
+		break;
 	}
 }
 

@@ -191,7 +191,7 @@ void Module::resetSessionState() {
 	_planetAvailable.clear();
 	_selectedPlanet = -1;
 	ReputationMan.reset();
-	_returnDestinationModule = "m12aa";
+	_returnDestinationModule = "ebo_m12aa";
 	_playTime = 0.0f;
 	_playerInputEnabled = true;
 	_cutsceneMode = false;
@@ -867,6 +867,21 @@ void Module::enter() {
 		_pc->setMinOneHitPoints(getGlobalBoolean("__pc_min1hp"));
 
 	moveParty(entryX, entryY, entryZ, _);
+
+	// Boarding the Ebon Hawk (ebo_m12aa / m12aa) restores party vitality/Force and clears combat.
+	if (!resumingSave &&
+	    (_module.toLower().beginsWith("ebo_m12") ||
+	     (_area && _area->getResRef().toLower().beginsWith("m12aa")))) {
+		for (size_t i = 0; i < _partyController.getPartyMemberCount(); ++i) {
+			Creature *member = _partyController.getPartyMemberByIndex(static_cast<int>(i)).second;
+			if (!member)
+				continue;
+			member->cancelCombat();
+			if (member->isDead())
+				member->resurrect(member->getMaxHitPoints());
+			member->restoreFully();
+		}
+	}
 
 	startModuleFadeIn();
 
