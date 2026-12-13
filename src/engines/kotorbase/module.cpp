@@ -229,8 +229,10 @@ void Module::loadModule(const Common::UString &module, const Common::UString &en
 	else
 		loadScreen.reset(createLoadScreen(module));
 	loadScreen->show();
+	loadScreen->setLoadingProgress(10);
 
 	unload(false);
+	loadScreen->setLoadingProgress(30);
 
 	_module = module;
 
@@ -240,6 +242,7 @@ void Module::loadModule(const Common::UString &module, const Common::UString &en
 	try {
 
 		load();
+		loadScreen->setLoadingProgress(85);
 
 	} catch (Common::Exception &e) {
 		_module.clear();
@@ -253,6 +256,7 @@ void Module::loadModule(const Common::UString &module, const Common::UString &en
 	}
 
 	initMinimap();
+	loadScreen->setLoadingProgress(100);
 
 	_newModule.clear();
 

@@ -554,9 +554,10 @@ void ShaderManager::genGLShader(ShaderObject *object) {
 	GLint gl_status;
 	glGetShaderiv(object->glid, GL_COMPILE_STATUS, &gl_status);
 	if (gl_status == GL_FALSE) {
-		GLsizei logolength;
+		GLsizei logolength = 0;
 		char logorama[4096];
 		glGetShaderInfoLog(object->glid, 4095, &logolength, logorama);
+		logorama[std::min<GLsizei>(logolength, 4095)] = '\0';
 		error("Shader compile failure! Updating your graphics driver might help. Driver output: %s", logorama);
 	}
 }
@@ -596,9 +597,10 @@ void ShaderManager::genGLProgram(ShaderProgram *program) {
 	GLint linkStatus;
 	glGetProgramiv(glid, GL_LINK_STATUS, &linkStatus);
 	if (linkStatus == GL_FALSE) {
-		GLsizei logolength;
+		GLsizei logolength = 0;
 		char logorama[4096];
 		glGetProgramInfoLog(glid, 4095, &logolength, logorama);
+		logorama[std::min<GLsizei>(logolength, 4095)] = '\0';
 		error("Shader link failure! Updating your graphics driver might help. Driver output: %s", logorama);
 
 		glDeleteProgram(glid);

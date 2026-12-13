@@ -876,6 +876,10 @@ void ModelNode::renderGeometryNormal(Mesh &mesh) {
 			};
 			glMaterialfv(GL_FRONT_AND_BACK, GL_SPECULAR, spec);
 			glMaterialf(GL_FRONT_AND_BACK, GL_SHININESS, isWater ? 72.0f : 44.0f);
+		} else {
+			static const GLfloat kSoftSpec[4] = { 0.16f, 0.16f, 0.18f, 1.0f };
+			glMaterialfv(GL_FRONT_AND_BACK, GL_SPECULAR, kSoftSpec);
+			glMaterialf(GL_FRONT_AND_BACK, GL_SHININESS, 24.0f);
 		}
 		if (hasSelfIllum) {
 			const GLfloat emission[4] = {
@@ -899,10 +903,8 @@ void ModelNode::renderGeometryNormal(Mesh &mesh) {
 
 	if (applyObjectLighting) {
 		static const GLfloat kZeroMat[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
-		if (applyWetSpecular) {
-			glMaterialfv(GL_FRONT_AND_BACK, GL_SPECULAR, kZeroMat);
-			glMaterialf(GL_FRONT_AND_BACK, GL_SHININESS, 0.0f);
-		}
+		glMaterialfv(GL_FRONT_AND_BACK, GL_SPECULAR, kZeroMat);
+		glMaterialf(GL_FRONT_AND_BACK, GL_SHININESS, 0.0f);
 		if (hasSelfIllum)
 			glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, kZeroMat);
 		glDisable(GL_COLOR_MATERIAL);

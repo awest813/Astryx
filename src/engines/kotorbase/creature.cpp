@@ -1572,6 +1572,10 @@ void Creature::clearImmunities() {
 void Creature::surrenderToEnemies(bool retainBuffs) {
 	cancelCombat();
 	clearActions();
+	_lastHostileActor = nullptr;
+	_lastAttacker = nullptr;
+	_attackedEventPending = false;
+	_damagedEventPending = false;
 	setFaction(kFactionSurrender1);
 	if (!retainBuffs) {
 		// Reverse the modifiers the effects applied, don't just drop them.

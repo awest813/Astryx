@@ -44,20 +44,30 @@ LoadScreen::LoadScreen(const Common::UString &loadScreenName, Console *console) 
 
 	load("loadscreen");
 
-	const Common::UString fillName = "load_" + loadScreenName;
-	if (ResMan.hasResource(fillName, Aurora::kResourceImage))
-		getPanel("TGuiPanel")->setFill(fillName);
-	else
-		getPanel("TGuiPanel")->setFill("load_default");
+	const Common::UString lowerName = loadScreenName.toLower();
+	const Common::UString fillName = lowerName.beginsWith("load_") ? lowerName : ("load_" + lowerName);
+	if (Odyssey::WidgetPanel *panel = getPanel("TGuiPanel")) {
+		if (ResMan.hasResource(fillName, Aurora::kResourceImage))
+			panel->setFill(fillName);
+		else
+			panel->setFill("load_default");
+	}
 
 	Common::UString hintText;
 	try {
 		const Aurora::TwoDAFile &hints = TwoDAReg.get2DA("loadscreenhints");
-		if (hints.getRowCount() > 0) {
-			const size_t row = static_cast<size_t>(RNG.getNext(0, static_cast<int>(hints.getRowCount())));
-			const int strRef = hints.getRow(row).getInt("gameplayhint");
-			if (strRef >= 0)
-				hintText = TalkMan.getString(static_cast<uint32_t>(strRef));
+		std::vector<uint32_t> validStrRefs;
+		validStrRefs.reserve(hints.getRowCount());
+		for (size_t i = 0; i < hints.getRowCount(); ++i) {
+			if (hints.getRow(i).empty("gameplayhint"))
+				continue;
+			const int strRef = hints.getRow(i).getInt("gameplayhint");
+			if (strRef > 0)
+				validStrRefs.push_back(static_cast<uint32_t>(strRef));
+		}
+		if (!validStrRefs.empty()) {
+			const size_t pick = static_cast<size_t>(RNG.getNext(0, static_cast<int>(validStrRefs.size())));
+			hintText = TalkMan.getString(validStrRefs[pick]);
 		}
 	} catch (...) {
 	}
@@ -67,7 +77,8 @@ LoadScreen::LoadScreen(const Common::UString &loadScreenName, Console *console) 
 	addBackground(KotORBase::kBackgroundTypeLoad);
 
 	_progressBar = getProgressbar("PB_PROGRESS");
-	_progressBar->setCurrentValue(0);
+	if (_progressBar)
+		_progressBar->setCurrentValue(0);
 }
 
 } // End of namespace KotOR
