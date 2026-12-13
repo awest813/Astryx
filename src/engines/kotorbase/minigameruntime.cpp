@@ -358,6 +358,8 @@ void MinigameRuntime::hideAll() {
 
 	for (std::pair<const uint32_t, std::unique_ptr<Graphics::Aurora::Model>> &bullet : _bullets)
 		hideModel(bullet.second.get());
+
+	GfxMan.setDynamicWorldPointLights({});
 }
 
 MinigameRuntime::FollowerModels *MinigameRuntime::getModels(MinigameObject &object) {
@@ -579,6 +581,7 @@ void MinigameRuntime::placeBullets() {
 	const std::list<MinigameBullet> &bullets = _minigame.getBullets();
 
 	std::map<uint32_t, bool> alive;
+	std::vector<Graphics::GraphicsManager::WorldPointLight> bulletLights;
 	for (const MinigameBullet &bullet : bullets) {
 		if (bullet.spent)
 			continue;
@@ -602,7 +605,21 @@ void MinigameRuntime::placeBullets() {
 		if (model->second)
 			placeModel(model->second.get(),
 			           glm::translate(glm::mat4(1.0f), bullet.position) * orientAlong(bullet.direction));
+
+		if (bulletLights.size() < 4) {
+			const bool isPlayerShot = (bullet.shooter == _player.object);
+			Graphics::GraphicsManager::WorldPointLight pl;
+			pl.x = bullet.position.x;
+			pl.y = bullet.position.y;
+			pl.z = bullet.position.z;
+			pl.r = isPlayerShot ? 0.95f : 0.20f;
+			pl.g = isPlayerShot ? 0.25f : 0.92f;
+			pl.b = isPlayerShot ? 0.15f : 0.28f;
+			pl.radius = 12.0f;
+			bulletLights.push_back(pl);
+		}
 	}
+	GfxMan.setDynamicWorldPointLights(bulletLights);
 
 	for (std::map<uint32_t, std::unique_ptr<Graphics::Aurora::Model>>::iterator b = _bullets.begin();
 	     b != _bullets.end(); ) {
@@ -748,6 +765,9 @@ bool MinigameRuntime::handleEvent(const Events::Event &event) {
 
 		case Events::kEventMouseDown:
 			if (event.button.button == SDL_BUTTON_LEFT) {
+				// KotOR I Swoop Racing uses Left-Click (as well as Space) to shift gears via OnFire.
+				if (!_firing && _minigame.getPlayerState().gunBanks.empty() && _player.object)
+					_minigame.onFire(*_player.object);
 				_firing = true;
 				return true;
 			}
@@ -881,6 +901,8 @@ void MinigameRuntime::onDeath(MinigameObject &object) {
 				linger = std::max(linger, part.model->getAnimationLength("die"));
 
 		models->hideTimer = linger;
+		if (_module)
+			_module->shakeCamera(0.25f, 0.12f);
 	}
 }
 

@@ -23,7 +23,13 @@
  *  The pazaak side deck setup and wager menus.
  */
 
+#include <algorithm>
+
 #include "src/common/strutil.h"
+
+#include "src/sound/sound.h"
+
+#include "src/engines/aurora/util.h"
 
 #include "src/aurora/talkman.h"
 
@@ -160,16 +166,20 @@ void PazaakSetupMenu::callbackActive(Widget &widget) {
 	const Common::UString &tag = widget.getTag();
 
 	if (tag == "BTN_ATEXT") {
-		if (_cards.isSideDeckComplete() && confirm(kStrConfirmSideDeck))
+		if (_cards.isSideDeckComplete() && confirm(kStrConfirmSideDeck)) {
+			::Engines::playSound("gui_actuse", Sound::kSoundTypeSFX);
 			_returnCode = kReturnCodeStart;
+		}
 		return;
 	}
 
 	if (tag.beginsWith("BTN_AVAIL") && (tag.size() == 11)) {
 		const int row    = tag.c_str()[9]  - '0';
 		const int column = tag.c_str()[10] - '0';
-		if ((row >= 0) && (row < 3) && (column >= 0) && (column < 6) && _cards.addToSideDeck(row * 6 + column))
+		if ((row >= 0) && (row < 3) && (column >= 0) && (column < 6) && _cards.addToSideDeck(row * 6 + column)) {
+			::Engines::playSound("gui_actscroll", Sound::kSoundTypeSFX);
 			refresh();
+		}
 		return;
 	}
 
@@ -178,6 +188,7 @@ void PazaakSetupMenu::callbackActive(Widget &widget) {
 		if ((slot >= 0) && (slot < PazaakCollection::kSideDeckSize) &&
 		    (_cards.getSideDeckCard(slot) != KotORBase::kPazaakCardInvalid)) {
 			_cards.removeFromSideDeck(slot);
+			::Engines::playSound("gui_actscroll", Sound::kSoundTypeSFX);
 			refresh();
 		}
 		return;
@@ -185,14 +196,23 @@ void PazaakSetupMenu::callbackActive(Widget &widget) {
 }
 
 void PazaakSetupMenu::callbackKeyInput(const Events::Key &key, const Events::EventType &type) {
-	if ((type == Events::kEventKeyDown) && (key == Events::kKeyEscape) && confirm(kStrQuitPazaak))
+	if (type != Events::kEventKeyDown)
+		return;
+
+	if ((key == Events::kKeyReturn) && _cards.isSideDeckComplete() && confirm(kStrConfirmSideDeck)) {
+		::Engines::playSound("gui_actuse", Sound::kSoundTypeSFX);
+		_returnCode = kReturnCodeStart;
+		return;
+	}
+
+	if ((key == Events::kKeyEscape) && confirm(kStrQuitPazaak))
 		_returnCode = kReturnCodeQuit;
 }
 
 // -- PazaakWagerMenu --
 
 PazaakWagerMenu::PazaakWagerMenu(uint32_t maxWager, uint32_t gold, Console *console) :
-		KotORBase::GUI(console), _maxWager(maxWager), _wager(maxWager) {
+		KotORBase::GUI(console), _maxWager(std::min(maxWager, gold)), _wager(_maxWager) {
 
 	load("pazaakwager");
 
@@ -206,7 +226,10 @@ PazaakWagerMenu::PazaakWagerMenu(uint32_t maxWager, uint32_t gold, Console *cons
 }
 
 void PazaakWagerMenu::step(int s) {
-	_wager = KotORBase::stepPazaakWager(_wager, s, _maxWager);
+	const uint32_t next = KotORBase::stepPazaakWager(_wager, s, _maxWager);
+	if (s != 0 && next != _wager)
+		::Engines::playSound("gui_actscroll", Sound::kSoundTypeSFX);
+	_wager = next;
 	setWidgetText("LBL_WAGERVAL", Common::composeString(_wager));
 }
 

@@ -241,8 +241,11 @@ void PazaakGUI::refresh() {
 
 			setShown(button, held);
 			setShown(label, held && own);
-			if (own)
+			if (own) {
+				if (Odyssey::Widget *w = dynamic_cast<Odyssey::Widget *>(getWidget(button)))
+					w->setDisabled(!playerTurn || table.handCardPlayed);
 				setShown(indexed("BTN_FLIP", i), plusMinus && playerTurn && !table.handCardPlayed);
+			}
 
 			if (!held)
 				continue;
@@ -314,8 +317,10 @@ void PazaakGUI::callbackActive(Widget &widget) {
 		_game.stand();
 	} else if (tag.beginsWith("BTN_FLIP")) {
 		const int index = atoi(tag.c_str() + 8);
-		if ((index >= 0) && (index < PazaakGame::kHandSize))
+		if ((index >= 0) && (index < PazaakGame::kHandSize)) {
 			_negative[index] = !_negative[index];
+			::Engines::playSound("gui_actscroll", Sound::kSoundTypeSFX);
+		}
 	} else if (tag.beginsWith("BTN_PLRSIDE")) {
 		const int index = atoi(tag.c_str() + 11);
 		if ((index < 0) || (index >= PazaakGame::kHandSize) ||
@@ -339,22 +344,40 @@ void PazaakGUI::callbackActive(Widget &widget) {
 }
 
 void PazaakGUI::callbackKeyInput(const Events::Key &key, const Events::EventType &type) {
-	// KotOR I has no forfeit button; Escape gives up the match, so that a
-	// broken table can't trap the player. It asks first: the wager is lost.
-	if ((type != Events::kEventKeyDown) || (key != Events::kKeyEscape))
+	if (type != Events::kEventKeyDown)
 		return;
 
-	ConfirmDialog dialog(_console);
-	dialog.setText(TalkMan.getString(kStrQuitPazaak));
-	dialog.show();
-	dialog.run();
-	dialog.hide();
+	// KotOR I has no forfeit button; Escape gives up the match, so that a
+	// broken table can't trap the player. It asks first: the wager is lost.
+	if (key == Events::kKeyEscape) {
+		ConfirmDialog dialog(_console);
+		dialog.setText(TalkMan.getString(kStrQuitPazaak));
+		dialog.show();
+		dialog.run();
+		dialog.hide();
 
-	if (dialog.getAccepted())
-		_returnCode = kReturnCodeForfeit;
+		if (dialog.getAccepted())
+			_returnCode = kReturnCodeForfeit;
 
-	// The opponent doesn't play on while the player is asked.
-	_lastTime = EventMan.getTimestamp();
+		// The opponent doesn't play on while the player is asked.
+		_lastTime = EventMan.getTimestamp();
+		return;
+	}
+
+	if ((_game.getState() != PazaakGame::kStatePlayerTurn) || (_game.getTurn() != PazaakGame::kSidePlayer))
+		return;
+
+	if (key == Events::kKeySpace || key == Events::kKeyReturn) {
+		if (Widget *w = getWidget("BTN_XTEXT"))
+			callbackActive(*w);
+	} else if (key == Events::kKeyS) {
+		if (Widget *w = getWidget("BTN_YTEXT"))
+			callbackActive(*w);
+	} else if (key >= Events::kKey1 && key <= Events::kKey4) {
+		const int idx = static_cast<int>(key) - static_cast<int>(Events::kKey1);
+		if (Widget *w = getWidget(indexed("BTN_PLRSIDE", idx)))
+			callbackActive(*w);
+	}
 }
 
 } // End of namespace KotOR
