@@ -24,6 +24,10 @@
 
 #include "src/aurora/talkman.h"
 
+#include "src/sound/sound.h"
+
+#include "src/engines/aurora/util.h"
+
 #include "src/engines/odyssey/panel.h"
 #include "src/engines/odyssey/scrollbar.h"
 #include "src/engines/odyssey/listbox.h"
@@ -141,6 +145,9 @@ void ContainerMenu::fillFromInventory(const KotORBase::Inventory &inv) {
 	}
 
 	lbItems->refreshItemWidgets();
+
+	if (!_itemTags.empty() && lbItems->getSelectedIndex() < 0)
+		lbItems->selectItem(0);
 }
 
 void ContainerMenu::takeSelectedItem() {
@@ -158,7 +165,12 @@ void ContainerMenu::takeSelectedItem() {
 	const Common::UString &tag = _itemTags[index];
 	if (tag.empty()) {
 		takeGold();
+		::Engines::playSound("gui_actuse", Sound::kSoundTypeSFX);
 		fillFromInventory(*_container);
+		if (_container->getItems().empty() && _container->getGold() == 0) {
+			_returnCode = 1;
+			return;
+		}
 		if (!lbItems->isEmpty())
 			lbItems->selectItem(MIN(index, (int)_itemTags.size() - 1));
 		return;
@@ -172,10 +184,17 @@ void ContainerMenu::takeSelectedItem() {
 	const Common::UString item = tag;
 	const int moved = KotORBase::takeInventoryItems(*_container, *_party, item, MAX(it->second.count, 1),
 	                                                getCreditsPerItem(item));
-	if (moved > 0)
+	if (moved > 0) {
+		::Engines::playSound("gui_actuse", Sound::kSoundTypeSFX);
 		_disturbances.push_back({ item, moved, KotORBase::kInventoryDisturbTypeRemoved });
+	}
 
 	fillFromInventory(*_container);
+
+	if (_container->getItems().empty() && _container->getGold() == 0) {
+		_returnCode = 1;
+		return;
+	}
 
 	if (!lbItems->isEmpty())
 		lbItems->selectItem(index < (int)_itemTags.size() ? index : (int)_itemTags.size() - 1);
@@ -193,6 +212,7 @@ void ContainerMenu::takeAllItems() {
 	if (!_container || !_party)
 		return;
 
+	const bool hadAnything = (_container->getGold() > 0) || !_container->getItems().empty();
 	takeGold();
 
 	const std::map<Common::UString, KotORBase::Inventory::ItemGroup> items = _container->getItems();
@@ -203,6 +223,9 @@ void ContainerMenu::takeAllItems() {
 		if (moved > 0)
 			_disturbances.push_back({ entry.first, moved, KotORBase::kInventoryDisturbTypeRemoved });
 	}
+
+	if (hadAnything)
+		::Engines::playSound("gui_actuse", Sound::kSoundTypeSFX);
 
 	_container->removeAllItems();
 	fillFromInventory(*_container);
@@ -222,8 +245,10 @@ void ContainerMenu::giveSelectedItem() {
 
 	// One at a time, like the original.
 	const Common::UString item = _itemTags[index];
-	if (KotORBase::moveInventoryItems(*_party, *_container, item, 1) > 0)
+	if (KotORBase::moveInventoryItems(*_party, *_container, item, 1) > 0) {
+		::Engines::playSound("gui_actuse", Sound::kSoundTypeSFX);
 		_disturbances.push_back({ item, 1, KotORBase::kInventoryDisturbTypeAdded });
+	}
 
 	fillFromInventory(*_party);
 
@@ -246,6 +271,7 @@ void ContainerMenu::callbackActive(Widget &widget) {
 	}
 
 	if (tag == "BTN_GIVEITEMS") {
+		::Engines::playSound("gui_actscroll", Sound::kSoundTypeSFX);
 		setGiveMode(!_giveMode);
 		return;
 	}
@@ -267,11 +293,22 @@ void ContainerMenu::callbackActive(Widget &widget) {
 void ContainerMenu::callbackKeyInput(const Events::Key &key, const Events::EventType &type) {
 	if (type == Events::kEventKeyDown) {
 		switch (key) {
+			case Events::kKeyEscape:
+				_returnCode = kReturnCodeAbort;
+				break;
 			case Events::kKeyUp:
-				getListBox("LB_ITEMS")->selectPreviousItem();
+				if (Odyssey::WidgetListBox *lb = getListBox("LB_ITEMS"))
+					lb->selectPreviousItem();
 				break;
 			case Events::kKeyDown:
-				getListBox("LB_ITEMS")->selectNextItem();
+				if (Odyssey::WidgetListBox *lb = getListBox("LB_ITEMS"))
+					lb->selectNextItem();
+				break;
+			case Events::kKeySpace:
+				if (!_giveMode) {
+					takeAllItems();
+					_returnCode = 1;
+				}
 				break;
 			case Events::kKeyReturn:
 				if (_giveMode)

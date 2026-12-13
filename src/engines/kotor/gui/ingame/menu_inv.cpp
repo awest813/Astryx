@@ -107,6 +107,7 @@ void MenuInventory::fillItems() {
 		return;
 
 	lbItems->removeAllItems();
+	lbItems->selectItem(-1);
 	_visibleItems.clear();
 	_selectedIndex = -1;
 
@@ -116,15 +117,22 @@ void MenuInventory::fillItems() {
 
 			const bool isWeapon = item.isSlotEquipable(KotORBase::kInventorySlotRightWeapon) ||
 			                      item.isSlotEquipable(KotORBase::kInventorySlotLeftWeapon);
-			const bool isArmor = item.isSlotEquipable(KotORBase::kInventorySlotBody);
+			const bool isArmor = item.isSlotEquipable(KotORBase::kInventorySlotBody) ||
+			                     item.isSlotEquipable(KotORBase::kInventorySlotHead) ||
+			                     item.isSlotEquipable(KotORBase::kInventorySlotHands) ||
+			                     item.isSlotEquipable(KotORBase::kInventorySlotBelt) ||
+			                     item.isSlotEquipable(KotORBase::kInventorySlotImplant) ||
+			                     item.isSlotEquipable(KotORBase::kInventorySlotLeftArm) ||
+			                     item.isSlotEquipable(KotORBase::kInventorySlotRightArm);
+			const bool isQuest = item.getPlotFlag();
 
 			bool show = false;
 			switch (_category) {
 			case kCategoryAll: show = true; break;
 			case kCategoryWeapons: show = isWeapon; break;
 			case kCategoryArmor: show = isArmor; break;
-			case kCategoryItems: show = !isWeapon && !isArmor; break;
-			case kCategoryMisc: show = !isWeapon && !isArmor; break;
+			case kCategoryItems: show = !isWeapon && !isArmor && !isQuest; break;
+			case kCategoryMisc: show = isQuest; break;
 			}
 
 			if (!show)
@@ -145,10 +153,14 @@ void MenuInventory::fillItems() {
 	lbItems->refreshItemWidgets();
 	GfxMan.unlockFrame();
 
+	if (Odyssey::WidgetButton *questBtn = getButton("BTN_QUESTITEMS"))
+		questBtn->setText(_category == kCategoryMisc ? "All Items" : "Quest Items");
+
 	if (_visibleItems.empty()) {
-		setWidgetText("LBL_DESC", TalkMan.getString(400).empty() ?
-		              "No items in this category." : TalkMan.getString(400));
-	} else if (lbItems->getSelectedIndex() < 0) {
+		const Common::UString emptyMsg = TalkMan.getString(400).empty() ?
+			"No items in this category." : TalkMan.getString(400);
+		setStatusMessage(emptyMsg);
+	} else {
 		lbItems->selectItem(0);
 		_selectedIndex = 0;
 		showItemDescription(0);
@@ -182,8 +194,18 @@ void MenuInventory::showItemDescription(int index) {
 }
 
 void MenuInventory::setStatusMessage(const Common::UString &message) {
-	if (!message.empty())
-		setWidgetText("LBL_DESC", message);
+	if (message.empty())
+		return;
+
+	setWidgetText("LBL_DESC", message);
+	Odyssey::WidgetListBox *lbDesc = getListBox("LB_DESCRIPTION");
+	if (!lbDesc)
+		lbDesc = getListBox("LB_DESC");
+	if (lbDesc) {
+		lbDesc->removeAllItems();
+		lbDesc->addItem(message);
+		lbDesc->refreshItemWidgets();
+	}
 }
 
 void MenuInventory::updateCreditsLabel() {
@@ -204,6 +226,7 @@ void MenuInventory::updateActionButtons() {
 	const bool hasSelection = _selectedIndex >= 0 && _selectedIndex < (int)_visibleItems.size();
 	bool canUse = false;
 	bool canEquip = false;
+	bool canDrop = false;
 
 	if (hasSelection) {
 		try {
@@ -213,6 +236,7 @@ void MenuInventory::updateActionButtons() {
 			                     _module->isItemNonEquippable(item.getTag());
 			canEquip = !blocked && KotORBase::isEquipableItem(item) && (!leader || leader->canEquip(item));
 			canUse = KotORBase::isUsableConsumable(item) || canEquip;
+			canDrop = !item.getPlotFlag() && !item.isCredits();
 		} catch (...) {
 		}
 	}
@@ -245,9 +269,9 @@ void MenuInventory::updateActionButtons() {
 	}
 
 	if (Odyssey::WidgetButton *dropBtn = getButton("BTN_DROP")) {
-		dropBtn->setDisabled(!hasSelection);
-		dropBtn->setInvisible(!hasSelection);
-		if (hasSelection)
+		dropBtn->setDisabled(!canDrop);
+		dropBtn->setInvisible(!canDrop);
+		if (canDrop)
 			dropBtn->show();
 		else
 			dropBtn->hide();
@@ -273,11 +297,16 @@ bool MenuInventory::performUseSelectedItem() {
 		return true;
 	}
 
-	setStatusMessage(result.message);
-	if (result.success && _module->getCurrentArea())
-		_module->getCurrentArea()->addToObjectMap(leader);
+	if (result.success) {
+		_module->playSound("gui_actuse");
+		if (_module->getCurrentArea())
+			_module->getCurrentArea()->addToObjectMap(leader);
+		fillItems();
+	} else {
+		_module->playSound("gui_actusebad");
+	}
 
-	fillItems();
+	setStatusMessage(result.message);
 	return result.success;
 }
 
@@ -293,11 +322,16 @@ bool MenuInventory::performEquipSelectedItem() {
 	const KotORBase::ItemActionResult result =
 		KotORBase::equipInventoryItem(*leader, *pc, _visibleItems[_selectedIndex], _module);
 
-	setStatusMessage(result.message);
-	if (result.success && _module->getCurrentArea())
-		_module->getCurrentArea()->addToObjectMap(leader);
+	if (result.success) {
+		_module->playSound("gui_actuse");
+		if (_module->getCurrentArea())
+			_module->getCurrentArea()->addToObjectMap(leader);
+		fillItems();
+	} else {
+		_module->playSound("gui_actusebad");
+	}
 
-	fillItems();
+	setStatusMessage(result.message);
 	return result.success;
 }
 
@@ -309,13 +343,27 @@ bool MenuInventory::performDropSelectedItem() {
 	if (!pc)
 		return false;
 
+	try {
+		const KotORBase::Item item(_visibleItems[_selectedIndex]);
+		if (item.getPlotFlag() || item.isCredits()) {
+			_module->playSound("gui_actusebad");
+			setStatusMessage("Quest items cannot be dropped.");
+			return false;
+		}
+	} catch (...) {
+	}
+
 	const KotORBase::ItemActionResult result =
 		KotORBase::dropInventoryItem(*pc, _visibleItems[_selectedIndex], 1, _module);
 
-	setStatusMessage(result.message);
-	if (result.success)
+	if (result.success) {
+		_module->playSound("gui_actuse");
 		fillItems();
+	} else {
+		_module->playSound("gui_actusebad");
+	}
 
+	setStatusMessage(result.message);
 	return result.success;
 }
 
@@ -397,6 +445,9 @@ void MenuInventory::callbackKeyInput(const Events::Key &key, const Events::Event
 		return;
 
 	switch (key) {
+	case Events::kKeyEscape:
+		_returnCode = 1;
+		break;
 	case Events::kKeyUp:
 		lbItems->selectPreviousItem();
 		_selectedIndex = lbItems->getSelectedIndex();
