@@ -325,6 +325,13 @@ void Encounter::spawn(Area &area, Module &module, const Creature &triggerer, int
 		creature->setPosition(position.x, position.y, position.z);
 		creature->setOrientation(0.0f, 0.0f, 1.0f, facing);
 
+		// Alert hostile encounter spawns to the creature that triggered the ambush
+		// so they engage even if their spawn point is beyond normal notice range.
+		if (ReputationMan.isHostile(static_cast<int>(creature->getFaction()),
+		                            static_cast<int>(triggerer.getFaction()))) {
+			creature->setLastHostileActor(const_cast<Creature *>(&triggerer));
+		}
+
 		// Like CreateObject: OnSpawn runs, and the area keeps it across visits.
 		area.addCreature(creature);
 

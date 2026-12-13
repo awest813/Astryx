@@ -2948,10 +2948,13 @@ bool Creature::handleDeath() {
 		_dead = true;
 		_deathEventPending = true;
 		_damagedEventPending = false;
-		// The dead don't perceive, get attacked or end combat rounds.
+		// The dead don't perceive, get attacked, fight, or keep lightsabers lit.
 		_attackedEventPending = false;
 		_endRoundEventPending = false;
 		_perceptionEvents.clear();
+		cancelCombat();
+		clearActions();
+		setLightsaberPowered(false);
 		if (!_lastKiller && _lastHostileActor)
 			_lastKiller = _lastHostileActor;
 		if (_model) {

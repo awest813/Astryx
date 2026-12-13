@@ -2491,6 +2491,12 @@ void Area::addCreature(Creature *creature) {
 	loadObject(std::unique_ptr<Creature>(creature));
 	_creatures.push_back(creature);
 
+	if (_visible) {
+		GfxMan.lockFrame();
+		creature->show();
+		GfxMan.unlockFrame();
+	}
+
 	// OnSpawn sets up AI and the user-defined event flags OnDeath & co rely on.
 	if (!creature->isPC())
 		creature->queueSpawnEvent();
