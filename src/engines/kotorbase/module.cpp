@@ -2674,6 +2674,10 @@ void Module::updateCombatAI() {
 		if (!leader || c == leader)
 			continue;
 
+		// Never auto-break a companion's stealth mode.
+		if (c->getStealthMode())
+			continue;
+
 		// Non-leader: if idle, mirror the leader's attack target. Following the
 		// leader counts as idle, whether Astryx queued it or the party AI's
 		// heartbeat did (ActionFollowLeader, ActionForceFollowObject).
@@ -2682,6 +2686,54 @@ void Module::updateCombatAI() {
 		             (ca->type == kActionFollow && ca->object == leader));
 		if (!idle)
 			continue;
+
+		// Jedi support healing: if any living party member is below 50% HP and
+		// this companion knows a Force healing power, heal the most injured ally.
+		if (c->getForcePoints() > 0 && !c->getCreatureInfo().getForcePowers().empty()) {
+			Creature *injuredAlly = nullptr;
+			float lowestRatio = 0.5f;
+			for (Creature *pm : partyMembers) {
+				if (!pm || pm->isDead())
+					continue;
+				const int maxHP = pm->getMaxHitPoints();
+				if (maxHP <= 0)
+					continue;
+				const float ratio = static_cast<float>(pm->getCurrentHitPoints()) / static_cast<float>(maxHP);
+				if (ratio < lowestRatio) {
+					lowestRatio = ratio;
+					injuredAlly = pm;
+				}
+			}
+			if (injuredAlly) {
+				int healSpell = -1;
+				try {
+					const Aurora::TwoDAFile &spells = TwoDAReg.get2DA("spells");
+					const int fp = c->getForcePoints();
+					for (uint32_t powerId : c->getCreatureInfo().getForcePowers()) {
+						if (powerId >= spells.getRowCount())
+							continue;
+						const Aurora::TwoDARow &row = spells.getRow(powerId);
+						const int cost = MAX(0, row.getInt("forcepoints"));
+						if (cost > fp)
+							continue;
+						const bool hostile = row.getInt("hostilesetting") != 0;
+						const Common::UString label = row.getString("label").toLower();
+						if (!hostile && (label.contains("heal") || label.contains("cure"))) {
+							healSpell = static_cast<int>(powerId);
+							break;
+						}
+					}
+				} catch (...) {
+				}
+				if (healSpell >= 0) {
+					c->clearActions();
+					CombatAction cast(kActionCastSpell, healSpell);
+					cast.object = injuredAlly;
+					c->addAction(cast);
+					continue;
+				}
+			}
+		}
 
 		// Already fighting a living target: only chase it when out of range.
 		// Re-queueing the attack every frame restarted combat and wiped the
@@ -2701,13 +2753,14 @@ void Module::updateCombatAI() {
 			c->cancelCombat();
 		}
 
-		// Prefer the leader's current attack target.
-		Object *leaderTarget = leader->isInCombat() ? leader->getAttackTarget() : nullptr;
+		// In Solo Mode, companions do not chase the leader's target; they only
+		// defend themselves against close-range threats or direct attackers.
+		Object *leaderTarget = (!_soloMode && leader->isInCombat()) ? leader->getAttackTarget() : nullptr;
 
 		// Otherwise find a hostile creature that is attacking any party member.
 		if (!leaderTarget || leaderTarget->isDead()) {
 			leaderTarget = nullptr;
-			float bestDist = kNPCEngageRange;
+			float bestDist = _soloMode ? 6.0f : kNPCEngageRange;
 			for (auto *nc : creatures) {
 				if (nc->isDead())
 					continue;
@@ -2719,8 +2772,10 @@ void Module::updateCombatAI() {
 				if (!ReputationMan.isHostile(static_cast<int>(c->getFaction()),
 				                             static_cast<int>(nc->getFaction())))
 					continue;
+				const bool attackingMe = nc->isInCombat() && (nc->getAttackTarget() == c);
 				float dist = c->getDistanceTo(nc);
-				if (dist < bestDist && _area->hasLineOfSight(c, nc)) {
+				if ((dist < bestDist || (_soloMode && attackingMe && dist <= kNPCEngageRange)) &&
+				    _area->hasLineOfSight(c, nc)) {
 					bestDist    = dist;
 					leaderTarget = nc;
 				}

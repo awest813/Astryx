@@ -178,6 +178,8 @@ void DialogGUI::callbackKeyInput(const Events::Key &key,
 				break;
 			case Events::kKeyReturn:
 			case Events::kKeyKPEnter: {
+				if (_autoAdvance && _dlg && !_dlg->isSkippable())
+					break;
 				int selected = 0;
 				if (Odyssey::WidgetListBox *lb = getListBox("LB_REPLIES"))
 					selected = lb->getSelectedIndex();

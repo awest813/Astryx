@@ -209,23 +209,28 @@ ShaderObject *ShaderManager::getShaderObject(const Common::UString &name, const 
 	shaderObject->glid = 0;
 	shaderObject->shaderString = source;
 
+	parseShaderVariables(source, shaderObject->variablesSelf);
+	genShaderVariableList(shaderObject, shaderObject->variablesCombined);
+	if (shaderObject->type == SHADER_VERTEX) {
+		shaderObject->id = _counterVID++; // Post increment intentional.
+	} else {
+		shaderObject->id = _counterFID++; // Post decrement intentional.
+	}
+
 	status("shader %s loaded", name.c_str());
 
 	_shaderObjectMap.insert(std::pair<Common::UString, ShaderObject *>(name, shaderObject));
 	_shaderMutex.unlock();
 
-	parseShaderVariables(source, shaderObject->variablesSelf);
-	genShaderVariableList(shaderObject, shaderObject->variablesCombined);
-	if (shaderObject->type == SHADER_VERTEX) {
-		shaderObject->id = _counterVID++; // Post decrement intentional.
-	} else {
-		shaderObject->id = _counterFID++; // Post decrement intentional.
-	}
-
 	return shaderObject;
 }
 
 void ShaderManager::bindShaderVariable(ShaderObject::ShaderObjectVariable &var, GLint loc, const void *data) {
+	if ((loc < 0) && (var.type != SHADER_UNIFORM_BUFFER))
+		return;
+	if (!data)
+		return;
+
 	switch (var.type) {
 		case SHADER_FLOAT: glUniform1fv(loc, var.count, static_cast<const float *>(data)); break;
 		case SHADER_VEC2:  glUniform2fv(loc, var.count, static_cast<const float *>(data)); break;
@@ -270,7 +275,7 @@ void ShaderManager::bindShaderVariable(ShaderObject::ShaderObjectVariable &var, 
 		case SHADER_SAMPLER1DSHADOW:
 			glUniform1i(loc, static_cast<const ShaderSampler *>(data)->unit);
 			glActiveTexture(GL_TEXTURE0 + static_cast<const ShaderSampler *>(data)->unit);
-			glBindTexture(GL_TEXTURE_1D_ARRAY, static_cast<const ShaderSampler *>(data)->handle.getTexture().getID());
+			glBindTexture(GL_TEXTURE_1D, static_cast<const ShaderSampler *>(data)->handle.getTexture().getID());
 			break;
 		case SHADER_SAMPLER2DSHADOW:
 			glUniform1i(loc, static_cast<const ShaderSampler *>(data)->unit);
@@ -322,13 +327,22 @@ void ShaderManager::bindShaderVariable(ShaderObject::ShaderObjectVariable &var, 
 }
 
 void ShaderManager::bindShaderInstance(ShaderProgram *prog, const void **vertexVariables, const void **fragmentVariables) {
+	if (!prog || prog->glid == 0)
+		return;
+
 	glUseProgram(prog->glid);
-	for (uint32_t i = 0; i < prog->vertexObject->variablesCombined.size(); ++i) {
-		bindShaderVariable(prog->vertexObject->variablesCombined[i], prog->vertexVariableLocations[i], vertexVariables[i]);
+	if (prog->vertexObject && vertexVariables) {
+		const size_t vCount = std::min(prog->vertexObject->variablesCombined.size(), prog->vertexVariableLocations.size());
+		for (size_t i = 0; i < vCount; ++i) {
+			bindShaderVariable(prog->vertexObject->variablesCombined[i], prog->vertexVariableLocations[i], vertexVariables[i]);
+		}
 	}
 
-	for (uint32_t i = 0; i < prog->fragmentObject->variablesCombined.size(); ++i) {
-		bindShaderVariable(prog->fragmentObject->variablesCombined[i], prog->fragmentVariableLocations[i], fragmentVariables[i]);
+	if (prog->fragmentObject && fragmentVariables) {
+		const size_t fCount = std::min(prog->fragmentObject->variablesCombined.size(), prog->fragmentVariableLocations.size());
+		for (size_t i = 0; i < fCount; ++i) {
+			bindShaderVariable(prog->fragmentObject->variablesCombined[i], prog->fragmentVariableLocations[i], fragmentVariables[i]);
+		}
 	}
 }
 
@@ -609,6 +623,10 @@ void ShaderManager::genGLProgram(ShaderProgram *program) {
 	}
 
 	program->glid = glid;
+	program->vertexVariableLocations.clear();
+	program->fragmentVariableLocations.clear();
+	program->vertexVariableLocations.reserve(vertexObject->variablesCombined.size());
+	program->fragmentVariableLocations.reserve(fragmentObject->variablesCombined.size());
 
 	for (uint32_t i = 0; i < vertexObject->variablesCombined.size(); ++i) {
 		GLint location;
