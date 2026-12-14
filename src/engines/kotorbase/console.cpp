@@ -168,7 +168,12 @@ void Console::cmdShowTriggers(const CommandLine &UNUSED(cl)) {
 }
 
 void Console::cmdGetPCRoom(const CommandLine &UNUSED(cl)) {
-	const Room *room = _engine->getGame().getModule().getPC()->getRoom();
+	Creature *pc = _engine->getGame().getModule().getPC();
+	const Room *room = pc ? pc->getRoom() : nullptr;
+	if (!room) {
+		printf("<none>");
+		return;
+	}
 	printf("%s", room->getResRef().c_str());
 }
 
@@ -178,7 +183,11 @@ void Console::cmdListRoomsVisibleFrom(const CommandLine &cl) {
 		return;
 	}
 
-	const std::vector<Common::UString> &rooms = _engine->getGame().getModule().getCurrentArea()->getRoomsVisibleFrom(cl.args);
+	Area *area = _engine->getGame().getModule().getCurrentArea();
+	if (!area)
+		return;
+
+	const std::vector<Common::UString> &rooms = area->getRoomsVisibleFrom(cl.args);
 	for (std::vector<Common::UString>::const_iterator r = rooms.begin();
 			r != rooms.end(); ++r) {
 		printf("%s", r->c_str());
@@ -263,7 +272,8 @@ void Console::cmdActionMoveToObject(const CommandLine &cl) {
 }
 
 void Console::cmdDescribe(const CommandLine &UNUSED(cl)) {
-	Object *object = _engine->getGame().getModule().getCurrentArea()->getActiveObject();
+	Area *area = _engine->getGame().getModule().getCurrentArea();
+	Object *object = area ? area->getActiveObject() : nullptr;
 	if (!object) {
 		object = _engine->getGame().getModule().getPartyLeader();
 		if (!object)

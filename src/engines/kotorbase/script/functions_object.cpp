@@ -535,8 +535,12 @@ void Functions::getItemPossessor(Aurora::NWScript::FunctionContext &ctx) {
 	if (!rawObj)
 		return;
 
+	Area *area = _game->getModule().getCurrentArea();
+	if (!area)
+		return;
+
 	// Search all creatures in the current area for one that has this item equipped or in script items
-	const std::vector<Creature *> &creatures = _game->getModule().getCurrentArea()->getCreatures();
+	const std::vector<Creature *> &creatures = area->getCreatures();
 	for (Creature *creature : creatures) {
 		if (!creature)
 			continue;
@@ -1351,9 +1355,12 @@ void Functions::getNearestCreatureToLocation(Aurora::NWScript::FunctionContext &
 	Location refLoc;
 	refLoc.setPosition(lx, ly, lz);
 
+	Area *area = _game->getModule().getCurrentArea();
+	if (!area)
+		return;
+
 	// Walk through all creatures sorted by distance to lLocation.
-	const std::vector<Creature *> &creatures =
-	    _game->getModule().getCurrentArea()->getCreatures();
+	const std::vector<Creature *> &creatures = area->getCreatures();
 
 	// Sort a copy by distance to the target location.
 	std::vector<std::pair<float, Creature *>> sorted;
