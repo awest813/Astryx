@@ -381,6 +381,16 @@ enum WeaponWield {
 	kWeaponWieldHeavy  = 6
 };
 
+inline bool canDualWield(WeaponWield rightWield, WeaponWield leftWield) {
+	const bool rightMelee = (rightWield == kWeaponWieldBaton) || (rightWield == kWeaponWieldSword);
+	const bool leftMelee  = (leftWield == kWeaponWieldBaton) || (leftWield == kWeaponWieldSword);
+	if (rightMelee && leftMelee)
+		return true;
+	if ((rightWield == kWeaponWieldPistol) && (leftWield == kWeaponWieldPistol))
+		return true;
+	return false;
+}
+
 enum BaseItem {
 	kBaseItemLightsaber       = 9,
 	kBaseItemDoubleLightsaber = 10,

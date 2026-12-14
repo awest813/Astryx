@@ -95,11 +95,13 @@ void MenuEquipment::update() {
 	}
 
 	Odyssey::WidgetListBox *lbItems = getListBox("LB_ITEMS");
-	int selected = lbItems->getSelectedIndex();
-	if (selected != _selectedItem) {
-		_selectedItem = selected;
-		updateDescription();
-		updateCantEquip();
+	if (lbItems) {
+		int selected = lbItems->getSelectedIndex();
+		if (selected != _selectedItem) {
+			_selectedItem = selected;
+			updateDescription();
+			updateCantEquip();
+		}
 	}
 
 	MenuBase::update();
@@ -126,10 +128,16 @@ void MenuEquipment::updateDescription() {
 
 	lbDesc->removeAllItems();
 
-	if (_selectedItem <= 0) {
+	if (_selectedItem < 0) {
 		lbDesc->addItem("Select an item to see its properties and description.");
 		return;
 	}
+	if (_selectedItem == 0) {
+		lbDesc->addItem("Unequip current item.");
+		return;
+	}
+	if (static_cast<size_t>(_selectedItem - 1) >= _visibleItems.size())
+		return;
 
 	Common::UString itemTag = _visibleItems[_selectedItem - 1];
 	try {
@@ -224,6 +232,15 @@ void MenuEquipment::callbackActive(Widget &widget) {
 			return;
 		}
 		if (tag.beginsWith("LBL_INV_")) {
+			const KotORBase::InventorySlot clickedSlot = getSlotByWidgetTag(tag);
+			if (clickedSlot != KotORBase::kInventorySlotInvalid && clickedSlot != _selectedSlot) {
+				if (_selectedSlot != KotORBase::kInventorySlotInvalid)
+					if (Odyssey::WidgetButton *prevBtn = getSlotButton(_selectedSlot))
+						prevBtn->setHighlight(false);
+				_selectedSlot = clickedSlot;
+				setWidgetText("LBL_SLOTNAME", getSlotName(_selectedSlot));
+				fillEquipableItemsList();
+			}
 			fixateOnSlot(true);
 			return;
 		}
@@ -233,20 +250,35 @@ void MenuEquipment::callbackActive(Widget &widget) {
 }
 
 void MenuEquipment::callbackKeyInput(const Events::Key &key, const Events::EventType &type) {
-	if (type == Events::kEventKeyDown) {
-		Odyssey::WidgetListBox *lbItems = getListBox("LB_ITEMS");
-		if (!lbItems)
-			return;
-		switch (key) {
-			case Events::kKeyUp:
-				lbItems->selectPreviousItem();
-				break;
-			case Events::kKeyDown:
-				lbItems->selectNextItem();
-				break;
-			default:
-				break;
-		}
+	if (type != Events::kEventKeyDown)
+		return;
+
+	if (key == Events::kKeyEscape) {
+		if (_slotFixated)
+			fixateOnSlot(false);
+		else
+			_returnCode = 1;
+		return;
+	}
+
+	if ((key == Events::kKeyReturn || key == Events::kKeyKPEnter) && _slotFixated) {
+		if (Widget *equipBtn = getWidget("BTN_EQUIP"))
+			callbackActive(*equipBtn);
+		return;
+	}
+
+	Odyssey::WidgetListBox *lbItems = getListBox("LB_ITEMS");
+	if (!lbItems)
+		return;
+	switch (key) {
+		case Events::kKeyUp:
+			lbItems->selectPreviousItem();
+			break;
+		case Events::kKeyDown:
+			lbItems->selectNextItem();
+			break;
+		default:
+			break;
 	}
 }
 
@@ -302,8 +334,8 @@ void MenuEquipment::fillEquipableItemsList() {
 
 			if (_selectedSlot == KotORBase::kInventorySlotLeftWeapon) {
 				KotORBase::Creature *partyLeader = _module->getPartyLeader();
-				KotORBase::Item *rightWeapon = partyLeader->getEquipedItem(KotORBase::kInventorySlotRightWeapon);
-				if (!rightWeapon || (item.getWeaponWield() != rightWeapon->getWeaponWield()))
+				KotORBase::Item *rightWeapon = partyLeader ? partyLeader->getEquipedItem(KotORBase::kInventorySlotRightWeapon) : nullptr;
+				if (!rightWeapon || !KotORBase::canDualWield(rightWeapon->getWeaponWield(), item.getWeaponWield()))
 					continue;
 			}
 
@@ -327,6 +359,8 @@ void MenuEquipment::fillEquipableItemsList() {
 		}
 	}
 
+	_selectedItem = -1;
+
 	GfxMan.lockFrame();
 	lbItems->refreshItemWidgets();
 	GfxMan.unlockFrame();
@@ -335,8 +369,8 @@ void MenuEquipment::fillEquipableItemsList() {
 KotORBase::InventorySlot MenuEquipment::getSlotByWidgetTag(const Common::UString &tag) const {
 	if (tag == "LBL_INV_IMPLANT")
 		return KotORBase::kInventorySlotImplant;
-	if (tag == "LBL_INV_BODY")
-		return KotORBase::kInventorySlotBody;
+	if (tag == "LBL_INV_HEAD")
+		return KotORBase::kInventorySlotHead;
 	if (tag == "LBL_INV_HANDS")
 		return KotORBase::kInventorySlotHands;
 	if (tag == "LBL_INV_ARM_R")

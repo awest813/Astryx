@@ -2080,12 +2080,14 @@ void Area::updateRoomsVisiblity() {
 
 	for (auto &o : _objects) {
 		const Room *room = o->getRoom();
-		bool shouldBeVisible = room && room->isVisible();
+		// Keep objects sitting on indoor doorway seams or walls (room == nullptr)
+		// from vanishing when transitioning between rooms.
+		bool shouldBeVisible = !room || room->isVisible();
 		bool visible = o->isVisible();
 
 		if (visible && !shouldBeVisible)
 			o->notifyNotSeen();
-		else if (shouldBeVisible && !visible)
+		else if (shouldBeVisible && !visible && room)
 			o->show();
 	}
 

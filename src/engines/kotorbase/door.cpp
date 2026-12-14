@@ -71,6 +71,19 @@ void Door::load(const Aurora::GFF3Struct &door) {
 
 	if (!utd)
 		warning("Door \"%s\" has no blueprint", _tag.c_str());
+
+	// Snap visuals / usability when a door starts already open or destroyed in the GIT.
+	if (_state == kStateDestroyed) {
+		_broken = true;
+		setUsable(false);
+		if (_model)
+			_model->playAnimation(_model->hasAnimation("dead") ? "dead" : "opened1");
+	} else if (isOpen()) {
+		if (_linkedTo.empty() && !hasScript(kScriptClick))
+			setUsable(false);
+		if (_model)
+			_model->playAnimation("opened1");
+	}
 }
 
 void Door::loadObject(const Aurora::GFF3Struct &gff) {
@@ -213,11 +226,24 @@ bool Door::open(Object *opener) {
 		return true;
 
 	if (isLocked()) {
-		if (Creature *creature = ObjectContainer::toCreature(opener))
-			creature->setBlockingDoor(this);
-		playSound(_soundLocked);
-		runScript(kScriptFailToOpen, this, opener);
-		return false;
+		Creature *creature = ObjectContainer::toCreature(opener);
+		const bool hasKey = creature && !_keyTag.empty() &&
+		                    ((_module && _module->getInventoryOf(*creature).hasItem(_keyTag)) ||
+		                     creature->getInventory().hasItem(_keyTag));
+		if (hasKey) {
+			_locked = false;
+			if (_module)
+				_module->showFloatingText(this, "Unlocked");
+			runScript(kScriptUnlock, this, opener);
+		} else {
+			if (creature)
+				creature->setBlockingDoor(this);
+			playSound(_soundLocked);
+			if (_module && creature && (creature == _module->getPartyLeader()))
+				_module->showFloatingText(this, isKeyRequired() ? "Key Required" : "Locked");
+			runScript(kScriptFailToOpen, this, opener);
+			return false;
+		}
 	}
 
 	if (Creature *creature = ObjectContainer::toCreature(opener))
@@ -233,7 +259,8 @@ bool Door::open(Object *opener) {
 
 	playSound(_soundOpened);
 	runScript(kScriptOpen, this, opener);
-	setUsable(false);
+	if (_linkedTo.empty() && !hasScript(kScriptClick))
+		setUsable(false);
 
 	_state = kStateOpened1;
 
@@ -274,7 +301,8 @@ void Door::loadState(const Aurora::GFF3Struct &gff) {
 		if (_model)
 			_model->playAnimation(_model->hasAnimation("dead") ? "dead" : "opened1");
 	} else if (isOpen()) {
-		setUsable(false);
+		if (_linkedTo.empty() && !hasScript(kScriptClick))
+			setUsable(false);
 		if (_model)
 			_model->playAnimation("opened1");
 	} else if (_state == kStateClosed) {

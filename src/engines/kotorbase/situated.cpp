@@ -447,10 +447,12 @@ void Situated::loadProperties(const Aurora::GFF3Struct &gff) {
 	// Key required
 	_keyRequired = gff.getBool("KeyRequired", _keyRequired);
 
-	// Key tag
+	// Key tag (KotOR blueprints use KeyName; some instances use KeyTag)
+	_keyTag = gff.getString("KeyName", _keyTag);
 	_keyTag = gff.getString("KeyTag", _keyTag);
 
-	// Lock DC
+	// Lock DC (KotOR blueprints use OpenLockDC; fallback to LockDC)
+	_lockDC = gff.getUint("OpenLockDC", _lockDC);
 	_lockDC = gff.getUint("LockDC", _lockDC);
 
 	// Lock Skill

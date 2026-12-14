@@ -197,9 +197,17 @@ void Functions::setTrapDisabled(Aurora::NWScript::FunctionContext &ctx) {
 		trap->disable();
 }
 
-void Functions::getLockKeyRequired(Aurora::NWScript::FunctionContext &ctx) { ctx.getReturn() = 0; }
+void Functions::getLockKeyRequired(Aurora::NWScript::FunctionContext &ctx) {
+	Situated *situated = ObjectContainer::toSituated(getParamObject(ctx, 0));
+	ctx.getReturn() = (situated && situated->isKeyRequired()) ? 1 : 0;
+}
+
 void Functions::getLockLockable(Aurora::NWScript::FunctionContext &ctx) { ctx.getReturn() = 1; }
-void Functions::getLockLockDC(Aurora::NWScript::FunctionContext &ctx) { ctx.getReturn() = 20; }
+
+void Functions::getLockLockDC(Aurora::NWScript::FunctionContext &ctx) {
+	Situated *situated = ObjectContainer::toSituated(getParamObject(ctx, 0));
+	ctx.getReturn() = situated ? situated->getLockDC() : 0;
+}
 
 static bool creatureHasDoorKey(Module &module, Creature *creature, const Situated *situated) {
 	return creature && situated && situated->isKeyRequired() &&
