@@ -90,9 +90,10 @@ void Trigger::load(const Aurora::GFF3Struct &gff) {
 		// Fall back to what the GIT instance itself carries (mines laid at runtime have no blueprint).
 		if (!_templateResRef.empty())
 			warning("Trigger \"%s\" has no blueprint", _templateResRef.c_str());
-		loadBlueprint(gff);
 	}
 
+	// Apply GIT instance overrides (Tag, LocalizedName, per-instance scripts) over the blueprint.
+	loadBlueprint(gff);
 	loadLinkedTo(gff);
 	loadTrap(gff);
 	loadTrapInfo();
@@ -138,11 +139,11 @@ const Common::UString &Trigger::getLinkedToModule() const {
 }
 
 void Trigger::loadBlueprint(const Aurora::GFF3Struct &gff) {
-	Object::_tag = gff.getString("Tag");
+	Object::_tag = gff.getString("Tag", Object::_tag);
 
-	_name = gff.getString("LocalizedName");
+	_name = gff.getString("LocalizedName", _name);
 
-	readScripts(gff);
+	readScripts(gff, false);
 }
 
 void Trigger::loadTrap(const Aurora::GFF3Struct &gff) {

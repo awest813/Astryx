@@ -62,11 +62,17 @@ void Placeable::load(const Aurora::GFF3Struct &placeable) {
 
 	Situated::load(placeable, utp ? &utp->getTopLevel() : 0);
 
-	if (utp)
-		readScripts(utp->getTopLevel());
-	else {
+	if (!utp)
 		warning("Placeable \"%s\" has no blueprint", _tag.c_str());
-		readScripts(placeable);
+
+	// Snap visuals when a placeable starts already open, activated, or destroyed in the GIT.
+	if (_model) {
+		if (_state == kStateDestroyed && _model->hasAnimation("dead"))
+			_model->playAnimation("dead");
+		else if (_state == kStateOpen && _model->hasAnimation("opened"))
+			_model->playAnimation("opened");
+		else if (_state == kStateActivated && _model->hasAnimation("on"))
+			_model->playAnimation("on");
 	}
 }
 
@@ -86,6 +92,7 @@ void Placeable::loadObject(const Aurora::GFF3Struct &gff) {
 	_hasInventory = gff.getBool("HasInventory", _hasInventory);
 
 	if (_hasInventory && gff.hasField("ItemList")) {
+		_inventory.removeAllItems();
 		Aurora::GFF3List classList = gff.getList("ItemList");
 		for (Aurora::GFF3List::const_iterator iter = classList.begin(); iter != classList.end(); ++iter) {
 			const Aurora::GFF3Struct &item = **iter;
@@ -132,9 +139,10 @@ bool Placeable::isActivated() const {
 bool Placeable::click(Object *triggerer) {
 	CursorMan.set();
 
-	// If the placeable is locked, just play the appropriate sound and bail
+	// If the placeable is locked, play the locked sound and run OnFailToOpen.
 	if (isLocked()) {
 		playSound(_soundLocked);
+		runScript(kScriptFailToOpen, this, triggerer);
 		return false;
 	}
 
@@ -168,10 +176,21 @@ bool Placeable::open(Object *opener) {
 
 	if (isLocked()) {
 		playSound(_soundLocked);
+		runScript(kScriptFailToOpen, this, opener);
 		return false;
 	}
 
+	if (getTrapActive())
+		triggerTrap(opener);
+
 	_lastOpenedBy = opener;
+
+	if (_model) {
+		if (_model->hasAnimation("open"))
+			_model->playAnimation("open");
+		else if (_model->hasAnimation("opened"))
+			_model->playAnimation("opened");
+	}
 
 	playSound(_soundOpened);
 	runScript(kScriptOpen, this, opener);
@@ -190,6 +209,13 @@ bool Placeable::close(Object *closer) {
 
 	_lastClosedBy = closer;
 
+	if (_model) {
+		if (_model->hasAnimation("close"))
+			_model->playAnimation("close");
+		else if (_model->hasAnimation("closed"))
+			_model->playAnimation("closed");
+	}
+
 	playSound(_soundClosed);
 	runScript(kScriptClosed, this, closer);
 
@@ -207,7 +233,18 @@ bool Placeable::activate(Object *user) {
 
 	if (isLocked()) {
 		playSound(_soundLocked);
+		runScript(kScriptFailToOpen, this, user);
 		return false;
+	}
+
+	if (getTrapActive())
+		triggerTrap(user);
+
+	if (_model) {
+		if (_model->hasAnimation("activate"))
+			_model->playAnimation("activate");
+		else if (_model->hasAnimation("on"))
+			_model->playAnimation("on");
 	}
 
 	playSound(_soundUsed);
@@ -227,7 +264,15 @@ bool Placeable::deactivate(Object *user) {
 
 	if (isLocked()) {
 		playSound(_soundLocked);
+		runScript(kScriptFailToOpen, this, user);
 		return false;
+	}
+
+	if (_model) {
+		if (_model->hasAnimation("deactivate"))
+			_model->playAnimation("deactivate");
+		else if (_model->hasAnimation("off"))
+			_model->playAnimation("off");
 	}
 
 	playSound(_soundUsed);
