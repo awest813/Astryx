@@ -24,6 +24,7 @@
 
 #include "src/common/configman.h"
 #include "src/common/string.h"
+#include "src/common/util.h"
 
 #include "src/sound/sound.h"
 
@@ -63,10 +64,11 @@ void OptionsSoundMenu::loadSettings() {
 
 void OptionsSoundMenu::applyVolume(const Common::UString &sliderTag, const Common::UString &labelTag,
                                    const Common::UString &configKey, int soundType, float value) {
+	value = CLIP(value, 0.0f, 1.0f);
 	if (Odyssey::WidgetSlider *slider = getSlider(sliderTag))
 		slider->setValue(value);
 
-	ConfigMan.setDouble(configKey, static_cast<double>(value));
+	ConfigMan.setDouble(configKey, static_cast<double>(value), true);
 	SoundMan.setTypeGain(static_cast<Sound::SoundType>(soundType), value);
 
 	if (Odyssey::WidgetLabel *lbl = getLabel(labelTag)) {

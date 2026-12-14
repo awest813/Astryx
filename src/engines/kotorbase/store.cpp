@@ -97,9 +97,10 @@ void Store::loadFromUTM(const Aurora::GFF3Struct &utm) {
 				continue;
 
 			const bool infinite = entry->getBool("Infinite", false);
-			_inventory.addItem(itemRes, 1);
+			const int quantity = MAX<int>(1, static_cast<int>(entry->getUint("Quantity", 1)));
+			_inventory.addItem(itemRes, quantity);
 			if (infinite)
-				_infiniteItems.insert(itemRes);
+				_infiniteItems.insert(itemRes.toLower());
 		}
 	}
 }
@@ -138,14 +139,15 @@ void Store::setBuySellFlag(int flag) {
 }
 
 bool Store::isItemInfinite(const Common::UString &tag) const {
-	return _infiniteItems.find(tag) != _infiniteItems.end();
+	return _infiniteItems.find(tag.toLower()) != _infiniteItems.end();
 }
 
 void Store::setItemInfinite(const Common::UString &tag, bool infinite) {
+	const Common::UString key = tag.toLower();
 	if (infinite)
-		_infiniteItems.insert(tag);
+		_infiniteItems.insert(key);
 	else
-		_infiniteItems.erase(tag);
+		_infiniteItems.erase(key);
 }
 
 void Store::setBonusMarks(int bonusMarkUp, int bonusMarkDown) {
@@ -199,7 +201,7 @@ void Store::loadState(const Aurora::GFF3Struct &gff) {
 		_infiniteItems.clear();
 		for (const Aurora::GFF3Struct *entry : gff.getList("InfiniteList")) {
 			if (entry) {
-				const Common::UString tag = entry->getString("Tag");
+				const Common::UString tag = entry->getString("Tag").toLower();
 				if (!tag.empty())
 					_infiniteItems.insert(tag);
 			}

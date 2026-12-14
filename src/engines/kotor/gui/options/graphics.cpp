@@ -69,6 +69,7 @@ void OptionsGraphicsMenu::callbackActive(Widget &widget) {
 	}
 
 	if (widget.getTag() == "BTN_RESOLUTION") {
+		adoptChanges();
 		sub(*_resolution, kStartCodeNone, true, false);
 		return;
 	}
@@ -76,6 +77,7 @@ void OptionsGraphicsMenu::callbackActive(Widget &widget) {
 	if (widget.getTag() == "BTN_DEFAULT") {
 		setDefault();
 		displayConfig();
+		return;
 	}
 
 	if (widget.getTag() == "BTN_BACK") {
