@@ -100,6 +100,9 @@ void FadeQuad::fadeIn() {
 	_fadeType = kFadeIn;
 	_start = EventMan.getTimestamp();
 	_opacity = getFadeStartOpacity(true, _opacity, _run);
+	// An immediate cut uncovers the screen at once, not on the next frame.
+	if ((_wait == 0) && (_run == 0))
+		_opacity = 0.0f;
 	_startOpacity = _opacity;
 	show();
 }
@@ -127,11 +130,6 @@ void FadeQuad::calculateDistance() {
 }
 
 void FadeQuad::render(Graphics::RenderPass pass) {
-	bool isTransparent = _opacity < 1.0f;
-	if (((pass == Graphics::kRenderPassOpaque     ) &&  isTransparent) ||
-	    ((pass == Graphics::kRenderPassTransparent) && !isTransparent))
-		return;
-
 	if (_fadeType == kFadeNone)
 		return;
 
@@ -142,14 +140,21 @@ void FadeQuad::render(Graphics::RenderPass pass) {
 	if (_holdFadeIn && _fadeType == kFadeIn)
 		_opacity = 1.0f;
 
+	if (_opacity <= 0.001f)
+		return;
+
+	bool isTransparent = _opacity < 1.0f;
+	if (((pass == Graphics::kRenderPassOpaque     ) &&  isTransparent) ||
+	    ((pass == Graphics::kRenderPassTransparent) && !isTransparent))
+		return;
+
 	GLint viewport[4];
 	glGetIntegerv(GL_VIEWPORT, viewport);
 
 	glColor4f(_r, _g, _b, _opacity);
 
-	float width, height;
-	width = viewport[2] / 2;
-	height = viewport[3] / 2;
+	const float width  = viewport[2] * 0.5f + 1.0f;
+	const float height = viewport[3] * 0.5f + 1.0f;
 
 	glBegin(GL_QUADS);
 	glVertex3f(width, height, -FLT_MAX);

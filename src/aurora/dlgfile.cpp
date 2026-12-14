@@ -163,10 +163,10 @@ void DLGFile::startConversation() {
 	_currentReplies.clear();
 
 	if (evaluateEntries(_entriesStart, _currentEntry)) {
-		evaluateReplies(_currentEntry->replies, _currentReplies);
-
 		runScript(_currentEntry->script1);
 		runScript(_currentEntry->script2);
+
+		evaluateReplies(_currentEntry->replies, _currentReplies);
 	}
 
 	_ended = false;
@@ -204,10 +204,10 @@ void DLGFile::pickReply(uint32_t id) {
 	runScript(_currentEntry->script2);
 
 	if (evaluateEntries(_currentEntry->replies, _currentEntry)) {
-		evaluateReplies(_currentEntry->replies, _currentReplies);
-
 		runScript(_currentEntry->script1);
 		runScript(_currentEntry->script2);
+
+		evaluateReplies(_currentEntry->replies, _currentReplies);
 	} else {
 		runScript(_convEnd);
 		_ended = true;
