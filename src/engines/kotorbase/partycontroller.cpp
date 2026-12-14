@@ -171,6 +171,7 @@ void PartyController::setPartyLeaderByIndex(int index) {
 	if (nextLeader.second) {
 		nextLeader.second->setUsable(false);
 		nextLeader.second->clearActions();
+		nextLeader.second->playRandomSoundSetBark(kSoundSetSelect1, 3);
 	}
 
 	if (_module)

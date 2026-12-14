@@ -24,6 +24,8 @@
 
 #include "src/common/maths.h"
 
+#include "src/graphics/windowman.h"
+
 #include "src/engines/kotorbase/partyleader.h"
 #include "src/engines/kotorbase/module.h"
 #include "src/engines/kotorbase/creature.h"
@@ -37,7 +39,8 @@ PartyLeaderController::PartyLeaderController(Module *module) :
 		_module(module),
 		_forwardMovementWanted(false),
 		_backwardMovementWanted(false),
-		_moving(false) {
+		_moving(false),
+		_movingWalk(false) {
 }
 
 void PartyLeaderController::clearUserInput() {
@@ -49,6 +52,7 @@ void PartyLeaderController::stopMovement() {
 	if (Creature *partyLeader = _module->getPartyLeader())
 		partyLeader->playDefaultAnimation();
 	_moving = false;
+	_movingWalk = false;
 }
 
 bool PartyLeaderController::handleEvent(const Events::Event &e) {
@@ -58,16 +62,16 @@ bool PartyLeaderController::handleEvent(const Events::Event &e) {
 	switch (e.type) {
 		case Events::kEventKeyDown:
 		case Events::kEventKeyUp:
-			if (e.key.keysym.scancode == SDL_SCANCODE_W) {
+			if (e.key.keysym.scancode == SDL_SCANCODE_W || e.key.keysym.scancode == SDL_SCANCODE_UP) {
 				_forwardMovementWanted = (e.type == Events::kEventKeyDown);
 				return true;
-			} else if (e.key.keysym.scancode == SDL_SCANCODE_S) {
+			} else if (e.key.keysym.scancode == SDL_SCANCODE_S || e.key.keysym.scancode == SDL_SCANCODE_DOWN) {
 				_backwardMovementWanted = (e.type == Events::kEventKeyDown);
 				return true;
 			} else if ((e.key.keysym.scancode == SDL_SCANCODE_X) && (e.type == Events::kEventKeyUp)) {
 				if (!_moving) {
 					if (Creature *partyLeader = _module->getPartyLeader())
-						if (!partyLeader->isDead())
+						if (!partyLeader->isDead() && !partyLeader->isIncapacitated())
 							partyLeader->playDrawWeaponAnimation();
 				}
 
@@ -89,10 +93,18 @@ bool PartyLeaderController::handleEvent(const Events::Event &e) {
 }
 
 bool PartyLeaderController::processMovement(float frameTime) {
+	if (!WindowMan.hasInputFocus())
+		clearUserInput();
+
 	Creature *partyLeader = _module->getPartyLeader();
 	Area *area = _module->getCurrentArea();
-	if (!partyLeader || !area || partyLeader->isDead()) {
-		_moving = false;
+	if (!partyLeader || !area || partyLeader->isDead() || partyLeader->isIncapacitated()) {
+		if (_moving) {
+			if (partyLeader && !partyLeader->isDead())
+				partyLeader->playDefaultAnimation();
+			_moving = false;
+			_movingWalk = false;
+		}
 		return false;
 	}
 
@@ -103,6 +115,7 @@ bool PartyLeaderController::processMovement(float frameTime) {
 		if (_moving) {
 			partyLeader->playDefaultAnimation();
 			_moving = false;
+			_movingWalk = false;
 		}
 		return false;
 	}
@@ -115,7 +128,8 @@ bool PartyLeaderController::processMovement(float frameTime) {
 	float yaw = _module->getCameraYaw();
 	float newX, newY;
 	const bool restricted = (_module->getGlobalNumber("__player_restrict_mode") != 0);
-	float moveRate = restricted ? partyLeader->getWalkRate() : partyLeader->getRunRate();
+	const bool walkMode = restricted || partyLeader->getStealthMode();
+	float moveRate = walkMode ? partyLeader->getWalkRate() : partyLeader->getRunRate();
 
 	if (moveForwards) {
 		partyLeader->setOrientation(0.0f, 0.0f, 1.0f, Common::rad2deg(yaw));
@@ -136,9 +150,10 @@ bool PartyLeaderController::processMovement(float frameTime) {
 		}
 	}
 
-	if (!_moving) {
-		partyLeader->playAnimation(Common::UString(restricted ? "walk" : "run"), false, -1.0f);
+	if (!_moving || (_movingWalk != walkMode)) {
+		partyLeader->playAnimation(Common::UString(walkMode ? "walk" : "run"), false, -1.0f);
 		_moving = true;
+		_movingWalk = walkMode;
 	}
 
 	return true;

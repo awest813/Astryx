@@ -341,6 +341,24 @@ void HUD::updatePortraitVitals(uint8_t n, KotORBase::Creature *creature) {
 			force->hide();
 		}
 	}
+
+	const bool disabled = visible && creature->isDead();
+	if (Odyssey::WidgetLabel *disableLbl = getLabel(Common::UString("LBL_DISABLE") + Common::composeString(n))) {
+		disableLbl->setInvisible(!disabled);
+		if (disabled && _visible)
+			disableLbl->show();
+		else
+			disableLbl->hide();
+	}
+
+	const bool debilitated = visible && !creature->isDead() && creature->isIncapacitated();
+	if (Odyssey::WidgetLabel *debilitatedLbl = getLabel(Common::UString("LBL_DEBILATATED") + Common::composeString(n))) {
+		debilitatedLbl->setInvisible(!debilitated);
+		if (debilitated && _visible)
+			debilitatedLbl->show();
+		else
+			debilitatedLbl->hide();
+	}
 }
 
 void HUD::setPortrait(uint8_t n, KotORBase::Creature *creature) {
@@ -473,6 +491,12 @@ void HUD::updateCombatModeMessage() {
 	if (Odyssey::WidgetCheckBox *stealth = getCheckBox("TB_STEALTH"))
 		if (stealth->getState() != stealthy)
 			stealth->setState(stealthy);
+
+	// And the solo button the party's solo mode (scripts can toggle it too).
+	const bool solo = _module.isSoloMode();
+	if (Odyssey::WidgetCheckBox *soloBtn = getCheckBox("TB_SOLO"))
+		if (soloBtn->getState() != solo)
+			soloBtn->setState(solo);
 }
 
 void HUD::update(float dt) {
@@ -620,6 +644,11 @@ void HUD::callbackActive(Widget &widget) {
 
 	if (widget.getTag() == "TB_STEALTH") {
 		_module.toggleLeaderStealth();
+		return;
+	}
+
+	if (widget.getTag() == "TB_SOLO") {
+		_module.toggleSoloMode();
 		return;
 	}
 

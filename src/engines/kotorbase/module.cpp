@@ -1956,6 +1956,20 @@ void Module::handleEvents() {
 					toggleGamePaused();
 				continue;
 			}
+
+			// Solo mode (V) and Stealth mode (G)
+			if (!_minigame && !(event->key.keysym.mod & (KMOD_CTRL | KMOD_ALT))) {
+				if (event->key.keysym.sym == SDLK_v) {
+					if (!event->key.repeat)
+						toggleSoloMode();
+					continue;
+				}
+				if (event->key.keysym.sym == SDLK_g) {
+					if (!event->key.repeat)
+						toggleLeaderStealth();
+					continue;
+				}
+			}
 		}
 
 		// A minigame takes all the input the menu and console don't.
@@ -1967,10 +1981,12 @@ void Module::handleEvents() {
 		if (_partyController.handleEvent(*event))
 			continue;
 
-		if (_partyLeaderController.handleEvent(*event))
+		// Camera runs before party leader movement so first-person mode exits
+		// cleanly on W/S/Up/Down (returning false) and flycam captures WASD.
+		if (_cameraController.handleEvent(*event))
 			continue;
 
-		if (_cameraController.handleEvent(*event))
+		if (_partyLeaderController.handleEvent(*event))
 			continue;
 
 		_area->addEvent(*event);
@@ -3048,12 +3064,26 @@ void Module::runUnpauseCommands() {
 		command();
 }
 
+void Module::toggleSoloMode() {
+	setSoloMode(!_soloMode);
+	if (Creature *leader = getPartyLeader()) {
+		if (!leader->isDead())
+			leader->playSoundSetBark(_soloMode ? kSoundSetSoloMode : kSoundSetPartyMode);
+	}
+}
+
 void Module::toggleLeaderStealth() {
 	Creature *leader = getPartyLeader();
 	if (!leader || leader->isDead() || !_area)
 		return;
 
-	leader->setStealthMode(!leader->getStealthMode());
+	const bool nextStealth = !leader->getStealthMode();
+	if (nextStealth && leader->isIncapacitated())
+		return;
+
+	leader->setStealthMode(nextStealth);
+	if (nextStealth)
+		leader->playSoundSetBark(kSoundSetStealth);
 
 	// The enemies around may lose sight of the leader, or spot them again.
 	_area->notifyObjectMoved(*leader);

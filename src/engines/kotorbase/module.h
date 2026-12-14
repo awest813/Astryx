@@ -531,7 +531,9 @@ public:
 	void unpauseGame();
 	/** Pause or unpause, as the pause key does. */
 	void toggleGamePaused();
-	/** Toggle the party leader's stealth mode (the HUD's stealth button). */
+	/** Toggle solo mode (the HUD's solo button and V key). */
+	void toggleSoloMode();
+	/** Toggle the party leader's stealth mode (the HUD's stealth button and G key). */
 	void toggleLeaderStealth();
 	/** Is the party leader sneaking? */
 	bool isLeaderStealthy() const;

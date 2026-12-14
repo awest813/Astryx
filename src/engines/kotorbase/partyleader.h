@@ -47,6 +47,7 @@ private:
 	bool _forwardMovementWanted;
 	bool _backwardMovementWanted;
 	bool _moving;
+	bool _movingWalk;
 };
 
 } // End of namespace KotORBase
