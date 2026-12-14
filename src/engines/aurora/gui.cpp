@@ -151,7 +151,7 @@ uint32_t GUI::run(uint32_t startCode) {
 
 		// Delay for a while
 		if (!EventMan.quitRequested() && (_returnCode != kReturnCodeNone))
-			EventMan.delay(10);
+			EventMan.delay(4);
 	}
 
 	return _returnCode;

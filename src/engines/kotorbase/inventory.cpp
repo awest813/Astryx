@@ -84,13 +84,35 @@ void Inventory::read(const Aurora::GFF3List &list) {
 	}
 }
 
+static std::map<Common::UString, Inventory::ItemGroup>::iterator findItemIgnoreCase(
+		std::map<Common::UString, Inventory::ItemGroup> &items, const Common::UString &tag) {
+	auto exact = items.find(tag);
+	if (exact != items.end())
+		return exact;
+	for (auto it = items.begin(); it != items.end(); ++it)
+		if (it->first.equalsIgnoreCase(tag))
+			return it;
+	return items.end();
+}
+
+static std::map<Common::UString, Inventory::ItemGroup>::const_iterator findItemIgnoreCase(
+		const std::map<Common::UString, Inventory::ItemGroup> &items, const Common::UString &tag) {
+	auto exact = items.find(tag);
+	if (exact != items.end())
+		return exact;
+	for (auto it = items.begin(); it != items.end(); ++it)
+		if (it->first.equalsIgnoreCase(tag))
+			return it;
+	return items.end();
+}
+
 void Inventory::addItem(const Common::UString &tag, int count) {
 	if (tag.empty())
 		return;
 
 	assert(count > 0);
 
-	ItemMap::iterator i = _items.find(tag);
+	ItemMap::iterator i = findItemIgnoreCase(_items, tag);
 	if (i == _items.end()) {
 		ItemGroup item;
 		item.tag = tag;
@@ -107,7 +129,7 @@ void Inventory::removeItem(const Common::UString &tag, int count) {
 
 	assert(count > 0);
 
-	ItemMap::iterator i = _items.find(tag);
+	ItemMap::iterator i = findItemIgnoreCase(_items, tag);
 	if (i == _items.end())
 		return;
 
@@ -146,7 +168,9 @@ const std::map<Common::UString, Inventory::ItemGroup> &Inventory::getItems() con
 }
 
 bool Inventory::hasItem(const Common::UString &tag) const {
-	return _items.find(tag) != _items.end();
+	if (tag.empty())
+		return false;
+	return findItemIgnoreCase(_items, tag) != _items.end();
 }
 
 int Inventory::countItems(const Common::UString &tag) const {

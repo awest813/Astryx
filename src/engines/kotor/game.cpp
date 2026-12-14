@@ -164,7 +164,7 @@ void Game::runModule() {
 			_module->addEvent(event);
 
 		_module->processEventQueue();
-		EventMan.delay(10);
+		EventMan.delay(4);
 	}
 
 	// Credits started just before the game ended (EndGame) still roll.

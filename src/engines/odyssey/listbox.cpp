@@ -437,13 +437,15 @@ void WidgetListBox::applyChangesToItemWidgets() {
 }
 
 void WidgetListBox::mouseWheel(uint8_t UNUSED(state), int UNUSED(x), int y) {
-	if ((y == 0) || !_adjustHeight)
+	if ((y == 0) || _items.empty())
 		return;
 
-	_startIndex = MIN(
-		MAX(_startIndex - y, 0),
-		MAX<int>(_itemWidgets.size() - _numVisibleItems, 0)
-	);
+	const int visibleCount = _adjustHeight
+		? static_cast<int>(_numVisibleItems)
+		: static_cast<int>(_itemWidgets.size());
+	const int maxStart = MAX<int>(static_cast<int>(_items.size()) - MAX(visibleCount, 1), 0);
+
+	_startIndex = CLIP(_startIndex - y, 0, maxStart);
 	refreshItemWidgets();
 }
 

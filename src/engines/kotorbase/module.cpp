@@ -1348,7 +1348,7 @@ void Module::runCinematicBeat(float duration) {
 			_ingame->getHUD().update(_frameTime);
 
 		unlockFrame();
-		EventMan.delay(10);
+		EventMan.delay(4);
 	}
 
 	updateFrameTimestamp();
