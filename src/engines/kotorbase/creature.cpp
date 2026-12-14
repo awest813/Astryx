@@ -1626,6 +1626,22 @@ void Creature::regenerateForcePoints() {
 	setForcePoints(MIN(maxFP, fp + MAX(1, maxFP / 20)));
 }
 
+void Creature::applyEquipmentRegeneration() {
+	if (_dead)
+		return;
+
+	const int regen = getEquipmentRegeneration();
+	if (regen <= 0)
+		return;
+
+	const int maxHP = getMaxHitPoints();
+	const int hp = getCurrentHitPoints();
+	if (maxHP <= 0 || hp >= maxHP)
+		return;
+
+	setCurrentHitPoints(MIN(maxHP, hp + regen));
+}
+
 void Creature::restoreFully() {
 	if (_dead)
 		return;

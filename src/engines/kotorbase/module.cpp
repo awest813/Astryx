@@ -2769,6 +2769,11 @@ void Module::updateOutOfCombatRecovery() {
 	if (!_area)
 		return;
 
+	// Passive equipment HP regeneration (Canderous's implant, Regeneration Implants,
+	// regenerating armor) ticks every 6-second round, in or out of combat.
+	for (Creature *c : _area->getCreatures())
+		c->applyEquipmentRegeneration();
+
 	bool anyInCombat = false;
 	for (Creature *c : _area->getCreatures()) {
 		if (!c->isDead() && c->isInCombat()) {

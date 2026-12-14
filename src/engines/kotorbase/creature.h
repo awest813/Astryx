@@ -468,6 +468,8 @@ public:
 
 	/** Regenerate a fraction of the maximum Force points (out of combat). */
 	void regenerateForcePoints();
+	/** Apply passive HP regeneration from equipped implants/armor (e.g. Canderous). */
+	void applyEquipmentRegeneration();
 	/** Full rest: restore hit points and Force points to their maximum. */
 	void restoreFully();
 

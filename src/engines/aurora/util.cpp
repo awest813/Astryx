@@ -45,6 +45,8 @@
 
 #include "src/sound/sound.h"
 
+#include "src/graphics/aurora/cursorman.h"
+
 #include "src/video/aurora/videoplayer.h"
 
 #include "src/events/events.h"
@@ -59,10 +61,15 @@ void playVideo(const Common::UString &video, bool allowSkip, int videoEffect) {
 		return;
 	}
 
-	// Mute other sound sources
+	// Mute other sound sources and apply configured movie volume.
 	SoundMan.setTypeGain(Sound::kSoundTypeMusic, 0.0f);
 	SoundMan.setTypeGain(Sound::kSoundTypeSFX  , 0.0f);
 	SoundMan.setTypeGain(Sound::kSoundTypeVoice, 0.0f);
+	SoundMan.setTypeGain(Sound::kSoundTypeVideo, ConfigMan.getDouble("volume_video", 1.0));
+
+	const bool cursorWasVisible = CursorMan.isVisible();
+	if (cursorWasVisible)
+		CursorMan.hideCursor();
 
 	try {
 		Video::Aurora::VideoPlayer videoPlayer(video.toString(), videoEffect);
@@ -73,6 +80,9 @@ void playVideo(const Common::UString &video, bool allowSkip, int videoEffect) {
 	} catch (...) {
 		Common::exceptionDispatcherWarning();
 	}
+
+	if (cursorWasVisible)
+		CursorMan.showCursor();
 
 	// Restore volumes
 	SoundMan.setTypeGain(Sound::kSoundTypeMusic, ConfigMan.getDouble("volume_music", 1.0));
