@@ -43,6 +43,7 @@ GeometryObject::GeometryObject(const VertexBuffer &vBuf, const IndexBuffer &iBuf
 }
 
 GeometryObject::~GeometryObject() {
+	hide();
 }
 
 void GeometryObject::getPosition(float &x, float &y, float &z) const {

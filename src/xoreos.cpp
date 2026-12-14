@@ -34,7 +34,39 @@ extern "C" {
 
 #include <cassert>
 #include <climits>
+#include <csignal>
 #include <cstdio>
+#include <cstdlib>
+#include <exception>
+#if defined(_MSC_VER) && defined(_DEBUG)
+#include <crtdbg.h>
+#include <windows.h>
+#include <dbghelp.h>
+#pragma comment(lib, "dbghelp.lib")
+static void printDebugBacktrace() {
+	HANDLE proc = GetCurrentProcess();
+	SymSetOptions(SYMOPT_LOAD_LINES | SYMOPT_UNDNAME);
+	SymInitialize(proc, nullptr, TRUE);
+	void *frames[32];
+	const USHORT count = CaptureStackBackTrace(0, 32, frames, nullptr);
+	char symBuf[sizeof(SYMBOL_INFO) + 256];
+	SYMBOL_INFO *sym = reinterpret_cast<SYMBOL_INFO *>(symBuf);
+	sym->SizeOfStruct = sizeof(SYMBOL_INFO);
+	sym->MaxNameLen = 255;
+	IMAGEHLP_LINE64 line;
+	line.SizeOfStruct = sizeof(IMAGEHLP_LINE64);
+	for (USHORT i = 0; i < count; ++i) {
+		DWORD64 addr = reinterpret_cast<DWORD64>(frames[i]);
+		DWORD disp = 0;
+		const char *name = SymFromAddr(proc, addr, nullptr, sym) ? sym->Name : "???";
+		if (SymGetLineFromAddr64(proc, addr, &disp, &line))
+			std::fprintf(stderr, "  #%02u %s (%s:%lu)\n", i, name, line.FileName, line.LineNumber);
+		else
+			std::fprintf(stderr, "  #%02u %s (0x%llx)\n", i, name, static_cast<unsigned long long>(addr));
+	}
+	std::fflush(stderr);
+}
+#endif
 
 #include <vector>
 
@@ -108,6 +140,36 @@ static Common::UString describeUnknownTarget(const Common::UString &target);
 static bool configFileIsBroken = false;
 
 int main(int argc, char **argv) {
+#if defined(_MSC_VER) && defined(_DEBUG)
+	if (std::getenv("ASTRYX_SCREENSHOT_TOUR") || std::getenv("ASTRYX_NONINTERACTIVE")) {
+		_CrtSetReportMode(_CRT_ASSERT, _CRTDBG_MODE_FILE);
+		_CrtSetReportFile(_CRT_ASSERT, _CRTDBG_FILE_STDERR);
+		_CrtSetReportMode(_CRT_ERROR, _CRTDBG_MODE_FILE);
+		_CrtSetReportFile(_CRT_ERROR, _CRTDBG_FILE_STDERR);
+		std::signal(SIGABRT, [](int) {
+			std::fprintf(stderr, "[SIGABRT] Backtrace:\n");
+			printDebugBacktrace();
+			std::_Exit(3);
+		});
+		std::set_terminate([]() {
+			if (auto ex = std::current_exception()) {
+				try {
+					std::rethrow_exception(ex);
+				} catch (const Common::Exception &e) {
+					std::fprintf(stderr, "[TERMINATE] Common::Exception: %s\n", e.what());
+				} catch (const std::exception &e) {
+					std::fprintf(stderr, "[TERMINATE] std::exception: %s\n", e.what());
+				} catch (...) {
+					std::fprintf(stderr, "[TERMINATE] unknown exception\n");
+				}
+			} else {
+				std::fprintf(stderr, "[TERMINATE] called without active exception\n");
+			}
+			printDebugBacktrace();
+			std::_Exit(3);
+		});
+	}
+#endif
 	// Fatal errors are also shown in a dialog window, unless the "errordialog" option is false
 	Common::enableFatalErrorDialog(true);
 

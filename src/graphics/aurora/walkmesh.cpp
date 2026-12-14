@@ -48,6 +48,7 @@ Walkmesh::Walkmesh(Engines::Pathfinding *pathfinding)
 }
 
 Walkmesh::~Walkmesh() {
+	hide();
 }
 
 void Walkmesh::setFaces(std::vector<uint32_t> &faces) {

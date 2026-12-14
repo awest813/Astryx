@@ -42,6 +42,10 @@ Trigger::Trigger()
 
 }
 
+Trigger::~Trigger() {
+	hide();
+}
+
 void Trigger::setVisible(bool visible) {
 	_visible = visible;
 }

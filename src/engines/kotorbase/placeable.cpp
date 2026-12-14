@@ -319,6 +319,9 @@ Inventory &Placeable::getInventory() {
 }
 
 Item *Placeable::addScriptItem(const Common::UString &tag) {
+	if (tag.empty())
+		return nullptr;
+
 	for (auto &item : _scriptItems)
 		if (item && (item->getTag().equalsIgnoreCase(tag) ||
 		             item->getTemplateResRef().equalsIgnoreCase(tag)))

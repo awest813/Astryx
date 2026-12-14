@@ -38,6 +38,7 @@ namespace Engines {
 class Trigger : public Graphics::Renderable {
 public:
 	Trigger();
+	~Trigger();
 
 	void setVisible(bool visible);
 	bool contains(float x, float y) const;

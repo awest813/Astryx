@@ -1081,9 +1081,13 @@ float Creature::getMaxAttackRange() const {
 }
 
 Item *Creature::addScriptItem(const Common::UString &tag) {
+	if (tag.empty())
+		return nullptr;
+
 	// Return an existing script item for this tag if one already exists
 	for (auto &item : _scriptItems)
-		if (item && item->getTag() == tag)
+		if (item && (item->getTag().equalsIgnoreCase(tag) ||
+		             item->getTemplateResRef().equalsIgnoreCase(tag)))
 			return item.get();
 	try {
 		_scriptItems.push_back(std::make_unique<Item>(tag));

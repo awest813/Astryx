@@ -36,6 +36,7 @@ Line::Line() : Renderable(kRenderableTypeObject) {
 }
 
 Line::~Line() {
+	hide();
 }
 
 void Line::setVertices(std::vector<glm::vec3> &points) {
