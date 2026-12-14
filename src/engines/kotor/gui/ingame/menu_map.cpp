@@ -239,6 +239,7 @@ void MenuMap::callbackActive(Widget &widget) {
 			return;
 		}
 		if (_module) {
+			hide();
 			_returnCode = 2;
 			_module->showPartySelectionGUI(-1, -1);
 		}

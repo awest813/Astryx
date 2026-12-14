@@ -153,25 +153,31 @@ void MenuEquipment::updateDescription() {
 void MenuEquipment::callbackRun() {
 	if (_slotFixated) return;
 
+	auto isSlotHovered = [this](const char *lblTag, const char *btnTag) {
+		Odyssey::WidgetLabel *lbl = getLabel(lblTag);
+		Odyssey::WidgetButton *btn = getButton(btnTag);
+		return (lbl && lbl->isHovered()) || (btn && btn->isHovered());
+	};
+
 	KotORBase::InventorySlot newSlot = KotORBase::kInventorySlotInvalid;
-	
-	if (getLabel("LBL_INV_IMPLANT")->isHovered())
+
+	if (isSlotHovered("LBL_INV_IMPLANT", "BTN_INV_IMPLANT"))
 		newSlot = KotORBase::kInventorySlotImplant;
-	else if (getLabel("LBL_INV_HEAD")->isHovered())
+	else if (isSlotHovered("LBL_INV_HEAD", "BTN_INV_HEAD"))
 		newSlot = KotORBase::kInventorySlotHead;
-	else if (getLabel("LBL_INV_HANDS")->isHovered())
+	else if (isSlotHovered("LBL_INV_HANDS", "BTN_INV_HANDS"))
 		newSlot = KotORBase::kInventorySlotHands;
-	else if (getLabel("LBL_INV_ARM_L")->isHovered())
+	else if (isSlotHovered("LBL_INV_ARM_L", "BTN_INV_ARM_L"))
 		newSlot = KotORBase::kInventorySlotLeftArm;
-	else if (getLabel("LBL_INV_BODY")->isHovered())
+	else if (isSlotHovered("LBL_INV_BODY", "BTN_INV_BODY"))
 		newSlot = KotORBase::kInventorySlotBody;
-	else if (getLabel("LBL_INV_ARM_R")->isHovered())
+	else if (isSlotHovered("LBL_INV_ARM_R", "BTN_INV_ARM_R"))
 		newSlot = KotORBase::kInventorySlotRightArm;
-	else if (getLabel("LBL_INV_WEAP_L")->isHovered())
+	else if (isSlotHovered("LBL_INV_WEAP_L", "BTN_INV_WEAP_L"))
 		newSlot = KotORBase::kInventorySlotLeftWeapon;
-	else if (getLabel("LBL_INV_BELT")->isHovered())
+	else if (isSlotHovered("LBL_INV_BELT", "BTN_INV_BELT"))
 		newSlot = KotORBase::kInventorySlotBelt;
-	else if (getLabel("LBL_INV_WEAP_R")->isHovered())
+	else if (isSlotHovered("LBL_INV_WEAP_R", "BTN_INV_WEAP_R"))
 		newSlot = KotORBase::kInventorySlotRightWeapon;
 
 	if (newSlot != KotORBase::kInventorySlotInvalid && newSlot != _selectedSlot) {
@@ -231,7 +237,11 @@ void MenuEquipment::callbackActive(Widget &widget) {
 			_returnCode = 1;
 			return;
 		}
-		if (tag.beginsWith("LBL_INV_")) {
+		if (tag == "BTN_EQUIP") {
+			fixateOnSlot(true);
+			return;
+		}
+		if (tag.beginsWith("LBL_INV_") || tag.beginsWith("BTN_INV_")) {
 			const KotORBase::InventorySlot clickedSlot = getSlotByWidgetTag(tag);
 			if (clickedSlot != KotORBase::kInventorySlotInvalid && clickedSlot != _selectedSlot) {
 				if (_selectedSlot != KotORBase::kInventorySlotInvalid)
@@ -367,23 +377,23 @@ void MenuEquipment::fillEquipableItemsList() {
 }
 
 KotORBase::InventorySlot MenuEquipment::getSlotByWidgetTag(const Common::UString &tag) const {
-	if (tag == "LBL_INV_IMPLANT")
+	if (tag == "LBL_INV_IMPLANT" || tag == "BTN_INV_IMPLANT")
 		return KotORBase::kInventorySlotImplant;
-	if (tag == "LBL_INV_HEAD")
+	if (tag == "LBL_INV_HEAD" || tag == "BTN_INV_HEAD")
 		return KotORBase::kInventorySlotHead;
-	if (tag == "LBL_INV_HANDS")
+	if (tag == "LBL_INV_HANDS" || tag == "BTN_INV_HANDS")
 		return KotORBase::kInventorySlotHands;
-	if (tag == "LBL_INV_ARM_R")
+	if (tag == "LBL_INV_ARM_R" || tag == "BTN_INV_ARM_R")
 		return KotORBase::kInventorySlotRightArm;
-	if (tag == "LBL_INV_BODY")
+	if (tag == "LBL_INV_BODY" || tag == "BTN_INV_BODY")
 		return KotORBase::kInventorySlotBody;
-	if (tag == "LBL_INV_ARM_L")
+	if (tag == "LBL_INV_ARM_L" || tag == "BTN_INV_ARM_L")
 		return KotORBase::kInventorySlotLeftArm;
-	if (tag == "LBL_INV_WEAP_R")
+	if (tag == "LBL_INV_WEAP_R" || tag == "BTN_INV_WEAP_R")
 		return KotORBase::kInventorySlotRightWeapon;
-	if (tag == "LBL_INV_BELT")
+	if (tag == "LBL_INV_BELT" || tag == "BTN_INV_BELT")
 		return KotORBase::kInventorySlotBelt;
-	if (tag == "LBL_INV_WEAP_L")
+	if (tag == "LBL_INV_WEAP_L" || tag == "BTN_INV_WEAP_L")
 		return KotORBase::kInventorySlotLeftWeapon;
 
 	return KotORBase::kInventorySlotInvalid;
