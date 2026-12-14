@@ -40,43 +40,42 @@ namespace Engines {
 
 namespace KotORBase {
 
-SoundObject::SoundObject(const Aurora::GFF3Struct &sound) {
+SoundObject::SoundObject(const Aurora::GFF3Struct &sound) :
+		Object(kObjectTypeSound),
+		_positional(false),
+		_looping(false),
+		_random(false),
+		_interval(0) {
 	_templateResRef = sound.getString("TemplateResRef");
+	_tag = sound.getString("Tag");
 
 	std::unique_ptr<Aurora::GFF3File> uts;
 	if (!_templateResRef.empty())
 		uts.reset(loadOptionalGFF3(_templateResRef, Aurora::kFileTypeUTS, MKTAG('U', 'T', 'S', ' ')));
 
-	if (!uts)
-		throw Common::Exception("Sound \"%s\" has no blueprint", _tag.c_str());
+	if (!uts) {
+		warning("Sound \"%s\" has no blueprint", _templateResRef.c_str());
+		return;
+	}
 
 	const Aurora::GFF3Struct &gff = uts->getTopLevel();
 
-	Aurora::GFF3List soundFileList = gff.getList("Sounds");
-	for (Aurora::GFF3List::const_iterator c = soundFileList.begin(); c != soundFileList.end(); ++c) {
-		_soundFiles.push_back((*c)->getString("Sound"));
+	_tag  = sound.getString("Tag", gff.getString("Tag", _tag));
+	_name = gff.getString("LocName", _tag);
+
+	if (gff.hasField("Sounds")) {
+		Aurora::GFF3List soundFileList = gff.getList("Sounds");
+		for (Aurora::GFF3List::const_iterator c = soundFileList.begin(); c != soundFileList.end(); ++c) {
+			const Common::UString file = (*c)->getString("Sound");
+			if (!file.empty())
+				_soundFiles.push_back(file);
+		}
 	}
 
-	_looping = gff.getBool("Looping");
+	_looping    = gff.getBool("Looping");
 	_positional = gff.getBool("Positional");
-	_random = gff.getBool("Random");
-
-	_interval = gff.getUint("Interval");
-
-	// TODO: Investigate how kotor handles randomness of sounds.
-	Common::UString soundFile = _soundFiles[0];
-	if (_random)
-		soundFile = _soundFiles[RNG.getNext(0, _soundFiles.size())];
-
-	Common::SeekableReadStream *soundStream = ResMan.getResource(Aurora::kResourceSound, soundFile);
-
-	_sound = SoundMan.playSoundFile(soundStream, Sound::kSoundTypeSFX, _looping);
-
-	_name = gff.getString("Tag");
-
-	if (gff.getBool("Active")) {
-		play();
-	}
+	_random     = gff.getBool("Random");
+	_interval   = gff.getUint("Interval");
 
 	setPosition(
 			static_cast<float>(sound.getDouble("XPosition")),
@@ -84,14 +83,40 @@ SoundObject::SoundObject(const Aurora::GFF3Struct &sound) {
 			static_cast<float>(sound.getDouble("ZPosition"))
 	);
 
-	SoundMan.setChannelGain(_sound, static_cast<float>(gff.getUint("Volume"))/100.0f);
+	if (_soundFiles.empty())
+		return;
+
+	Common::UString soundFile = _soundFiles[0];
+	if (_random && _soundFiles.size() > 1)
+		soundFile = _soundFiles[RNG.getNext(0, static_cast<int>(_soundFiles.size()))];
+
+	Common::SeekableReadStream *soundStream = ResMan.getResource(Aurora::kResourceSound, soundFile);
+	if (!soundStream)
+		return;
+
+	_sound = SoundMan.playSoundFile(soundStream, Sound::kSoundTypeSFX, _looping);
+
+	const float gain = CLIP(static_cast<float>(gff.getUint("Volume", 127)) / 127.0f, 0.0f, 1.0f);
+	SoundMan.setChannelGain(_sound, gain);
 	SoundMan.setChannelRelative(_sound, false);
+	if (_positional) {
+		float x, y, z;
+		getPosition(x, y, z);
+		SoundMan.setChannelPosition(_sound, x, y, z);
+	}
 
 	SoundMan.setChannelDistance(
 		_sound,
 		static_cast<float>(gff.getDouble("MinDistance")),
 		static_cast<float>(gff.getDouble("MaxDistance"))
 	);
+
+	if (sound.getBool("Active", gff.getBool("Active")))
+		play();
+}
+
+SoundObject::~SoundObject() {
+	stop();
 }
 
 void SoundObject::setPosition(float x, float y, float z) {
@@ -99,6 +124,11 @@ void SoundObject::setPosition(float x, float y, float z) {
 
 	if (_positional)
 		SoundMan.setChannelPosition(_sound, x, y, z);
+}
+
+void SoundObject::setVolume(uint8_t volume) {
+	const float gain = CLIP(static_cast<float>(volume) / 127.0f, 0.0f, 1.0f);
+	SoundMan.setChannelGain(_sound, gain);
 }
 
 void SoundObject::play() {

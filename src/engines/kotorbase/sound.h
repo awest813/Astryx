@@ -36,8 +36,10 @@ namespace KotORBase {
 class SoundObject : public Object {
 public:
 	SoundObject(const Aurora::GFF3Struct &sound);
+	~SoundObject() override;
 
-	void setPosition(float x, float y, float z);
+	void setPosition(float x, float y, float z) override;
+	void setVolume(uint8_t volume);
 
 	void play();
 	void stop();

@@ -91,12 +91,15 @@ void Functions::soundObjectGetFixedVariance(Aurora::NWScript::FunctionContext &c
 }
 
 void Functions::soundObjectSetVolume(Aurora::NWScript::FunctionContext &ctx) {
-	Object *sound = ObjectContainer::toObject(ctx.getParams()[0].getObject());
-	if (!sound)
+	Object *obj = ObjectContainer::toObject(ctx.getParams()[0].getObject());
+	if (!obj)
 		return;
+	const int vol = CLIP(ctx.getParams()[1].getInt(), 0, 127);
+	if (SoundObject *sound = ObjectContainer::toSoundObject(obj))
+		sound->setVolume(static_cast<uint8_t>(vol));
 	_game->getModule().setGlobalNumber(
-		Common::String::format("__snd_vol_%s", sound->getTag().c_str()),
-		ctx.getParams()[1].getInt());
+		Common::String::format("__snd_vol_%s", obj->getTag().c_str()),
+		vol);
 }
 
 void Functions::soundObjectSetPosition(Aurora::NWScript::FunctionContext &ctx) {
