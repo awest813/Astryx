@@ -37,7 +37,7 @@ LoadScreen::LoadScreen(const Common::UString &UNUSED(name), ::Engines::Console *
 
 void LoadScreen::setLoadingProgress(unsigned int progress) {
 	if (_progressBar)
-		_progressBar->setCurrentValue(progress);
+		_progressBar->setCurrentValue(progress > 100 ? 100 : progress);
 }
 
 LoadingProgressFunc LoadScreen::getLoadingProgressFunc() {

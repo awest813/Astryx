@@ -136,7 +136,7 @@ void CameraController::updateCameraStyle() {
 	_pitch = style.pitch;
 	_height = style.height;
 
-	GfxMan.setPerspective(style.viewAngle, 0.1f, 10000.0f);
+	GfxMan.setPerspective(style.viewAngle, 0.25f, 5000.0f);
 
 	_dirty = true;
 	_actualDistance = _distance;
@@ -609,10 +609,10 @@ void CameraController::setShotFieldOfView(float fov) {
 	_shotFieldOfView = fov;
 
 	if (fov > 1.0f && fov < 179.0f) {
-		GfxMan.setPerspective(fov, 0.1f, 10000.0f);
+		GfxMan.setPerspective(fov, 0.25f, 5000.0f);
 	} else if (Area *area = _module->getCurrentArea()) {
 		const Area::CameraStyle &style = area->getCameraStyle();
-		GfxMan.setPerspective(style.viewAngle, 0.1f, 10000.0f);
+		GfxMan.setPerspective(style.viewAngle, 0.25f, 5000.0f);
 	}
 }
 

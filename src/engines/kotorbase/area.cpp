@@ -139,7 +139,11 @@ public:
 		const float cx = cam[0];
 		const float cy = cam[1];
 		const float t = static_cast<float>(EventMan.getTimestamp()) * 0.0018f;
-		static const float kMaxDistSq = 60.0f * 60.0f;
+		static const float kFadeStart = 60.0f;
+		static const float kMaxDist   = 85.0f;
+		static const float kMaxDistSq = kMaxDist * kMaxDist;
+		static const float kFadeStartSq = kFadeStart * kFadeStart;
+		static const float kInvFadeRange = 1.0f / (kMaxDist - kFadeStart);
 
 		glDisable(GL_CULL_FACE);
 		glEnable(GL_ALPHA_TEST);
@@ -153,11 +157,20 @@ public:
 		for (const Tuft &g : _tufts) {
 			const float dx = g.x - cx;
 			const float dy = g.y - cy;
-			if (dx * dx + dy * dy > kMaxDistSq)
+			const float distSq = dx * dx + dy * dy;
+			if (distSq > kMaxDistSq)
 				continue;
 
+			float heightScale = 1.0f;
+			if (distSq > kFadeStartSq) {
+				const float dist = std::sqrt(distSq);
+				heightScale = CLIP((kMaxDist - dist) * kInvFadeRange, 0.0f, 1.0f);
+				if (heightScale <= 0.05f)
+					continue;
+			}
+
 			const float hw = g.size * 0.5f;
-			const float h  = g.size * 0.85f;
+			const float h  = g.size * 0.85f * heightScale;
 			const float sway = std::sin(t + g.phase) * (g.size * 0.14f);
 			const float sx = sway * 0.8f;
 			const float sy = sway * 0.6f;

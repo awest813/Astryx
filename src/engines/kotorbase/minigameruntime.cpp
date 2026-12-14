@@ -161,7 +161,7 @@ MinigameRuntime::~MinigameRuntime() {
 
 	if (_loaded) {
 		const Area::CameraStyle &style = _area->getCameraStyle();
-		GfxMan.setPerspective(style.viewAngle, 0.1f, 10000.0f);
+		GfxMan.setPerspective(style.viewAngle, 0.25f, 5000.0f);
 	}
 }
 

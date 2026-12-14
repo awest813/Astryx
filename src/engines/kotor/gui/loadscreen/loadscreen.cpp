@@ -45,7 +45,34 @@ LoadScreen::LoadScreen(const Common::UString &loadScreenName, Console *console) 
 	load("loadscreen");
 
 	const Common::UString lowerName = loadScreenName.toLower();
-	const Common::UString fillName = lowerName.beginsWith("load_") ? lowerName : ("load_" + lowerName);
+	Common::UString fillName = lowerName.beginsWith("load_") ? lowerName : ("load_" + lowerName);
+	if (!ResMan.hasResource(fillName, Aurora::kResourceImage)) {
+		static const struct {
+			const char *prefix;
+			const char *fallback;
+		} kPlanetFallbacks[] = {
+			{ "end_",  "load_end_m01aa"  },
+			{ "tar_",  "load_tar_m02aa"  },
+			{ "dan",   "load_danm13"     },
+			{ "ebo_",  "load_ebo_m12aa"  },
+			{ "m12",   "load_ebo_m12aa"  },
+			{ "tat_",  "load_tat_m17aa"  },
+			{ "kas_",  "load_kas_m22aa"  },
+			{ "man",   "load_manm26aa"   },
+			{ "korr_", "load_korr_m33aa" },
+			{ "lev_",  "load_lev_m40aa"  },
+			{ "unk_",  "load_unk_m41aa"  },
+			{ "sta_",  "load_sta_m45aa"  },
+			{ "liv_",  "load_liv_m99aa"  }
+		};
+		for (size_t i = 0; i < ARRAYSIZE(kPlanetFallbacks); ++i) {
+			if (lowerName.beginsWith(kPlanetFallbacks[i].prefix) &&
+			    ResMan.hasResource(kPlanetFallbacks[i].fallback, Aurora::kResourceImage)) {
+				fillName = kPlanetFallbacks[i].fallback;
+				break;
+			}
+		}
+	}
 	if (Odyssey::WidgetPanel *panel = getPanel("TGuiPanel")) {
 		if (ResMan.hasResource(fillName, Aurora::kResourceImage))
 			panel->setFill(fillName);

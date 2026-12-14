@@ -411,9 +411,19 @@ void ModelNode::setEnvironmentMap(const Common::UString &environmentMap) {
 	_mesh->data->envMap.clear();
 
 	if (!environmentMap.empty()) {
+		Common::UString resolved = environmentMap;
+		resolved.trim();
+		if (resolved.equalsIgnoreCase("default") || resolved.equalsIgnoreCase("mycubemap"))
+			resolved = "CM_BareMetal";
 		try {
-			_mesh->data->envMap = TextureMan.get(environmentMap);
+			_mesh->data->envMap = TextureMan.get(resolved);
 		} catch (...) {
+			if (!resolved.equalsIgnoreCase("CM_BareMetal")) {
+				try {
+					_mesh->data->envMap = TextureMan.get("CM_BareMetal");
+				} catch (...) {
+				}
+			}
 		}
 	}
 	_mesh->data->cachedFlagsReady = true;
@@ -561,10 +571,18 @@ void ModelNode::loadTextures(const std::vector<Common::UString> &textures) {
 
 	envMap.trim();
 	if (!envMap.empty()) {
+		if (envMap.equalsIgnoreCase("default") || envMap.equalsIgnoreCase("mycubemap"))
+			envMap = "CM_BareMetal";
 		try {
 			_mesh->data->envMap = TextureMan.get(envMap);
 		} catch (...) {
-			Common::exceptionDispatcherWarning();
+			if (!envMap.equalsIgnoreCase("CM_BareMetal")) {
+				try {
+					_mesh->data->envMap = TextureMan.get("CM_BareMetal");
+				} catch (...) {
+					Common::exceptionDispatcherWarning();
+				}
+			}
 		}
 	}
 
@@ -1107,6 +1125,7 @@ void ModelNode::renderGeometryEnvMappedOver(Mesh &mesh) {
 			TextureMan.set(mesh.data->textures[0], TextureManager::kModeDiffuse);
 
 			glDisable(GL_ALPHA_TEST);
+			glDepthMask(GL_FALSE);
 			glBlendFunc(GL_ZERO, GL_ONE);
 
 			mesh.data->rawMesh->render();
@@ -1116,6 +1135,16 @@ void ModelNode::renderGeometryEnvMappedOver(Mesh &mesh) {
 	TextureMan.activeTexture(0);
 	TextureMan.set(mesh.data->envMap, TextureManager::kModeEnvironmentMapReflective);
 	glEnable(GL_NORMALIZE);
+	glDepthMask(GL_FALSE);
+
+	// Additive reflection passes must fade toward black in fog rather than adding fog color twice.
+	const bool fogWasEnabled = GfxMan.isFogEnabled();
+	GLfloat savedFogColor[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+	if (fogWasEnabled) {
+		glGetFloatv(GL_FOG_COLOR, savedFogColor);
+		static const GLfloat kBlackFog[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+		glFogfv(GL_FOG_COLOR, kBlackFog);
+	}
 
 	const float reflAlpha = CLIP(mesh.alpha, 0.0f, 1.0f) * CLIP(waterAlpha, 0.0f, 1.0f);
 	if (reflAlpha < 0.999f) {
@@ -1129,6 +1158,10 @@ void ModelNode::renderGeometryEnvMappedOver(Mesh &mesh) {
 
 	mesh.data->rawMesh->render();
 
+	if (fogWasEnabled)
+		glFogfv(GL_FOG_COLOR, savedFogColor);
+
+	glDepthMask(GL_TRUE);
 	glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
 	glDisable(GL_NORMALIZE);
 	TextureMan.set();
