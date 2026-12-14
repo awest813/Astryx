@@ -211,6 +211,8 @@ int killExperience(int playerLevel, int challengeRating, int partyNPCs) {
 
 bool canLevelUp(const Creature &creature) {
 	const int level = creature.getHitDice();
+	if (level >= 20)
+		return false;
 	return creature.getCurrentXP() >= levelUpThreshold(level);
 }
 
@@ -218,12 +220,14 @@ int classHitDie(Class charClass) {
 	switch (progressionClass(charClass)) {
 	case kClassScout:
 	case kClassJediSentinel:
+	case kClassExpertDroid:
 		return 8;
 	case kClassScoundrel:
 	case kClassJediConsular:
 		return 6;
 	case kClassSoldier:
 	case kClassJediGuardian:
+	case kClassCombatDroid:
 	default:
 		return 10;
 	}
@@ -299,6 +303,13 @@ bool isClassSkill(Class c, Skill s) {
 		return (s == kSkillComputerUse || s == kSkillDemolitions ||
 		        s == kSkillAwareness || s == kSkillPersuade ||
 		        s == kSkillRepair || s == kSkillTreatInjury);
+	case kClassExpertDroid:
+		return (s == kSkillComputerUse || s == kSkillDemolitions ||
+		        s == kSkillAwareness || s == kSkillRepair ||
+		        s == kSkillSecurity);
+	case kClassCombatDroid:
+		return (s == kSkillDemolitions || s == kSkillAwareness ||
+		        s == kSkillRepair);
 	default:
 		return false;
 	}

@@ -308,14 +308,33 @@ void Module::showStatusSummary() {
 }
 
 void Module::showCredits(bool transparentBackground) {
+	_partyLeaderController.stopMovement();
+
 	// The credits music replaces the area's while they roll.
 	if (getCurrentArea())
 		getCurrentArea()->stopAmbientMusic();
 
+	const bool hudWasVisible = !transparentBackground && _ingame && _ingame->isVisible();
+	if (hudWasVisible)
+		_ingame->hide();
+
+	// Clear any black fade-out left by an ending cutscene so credits stay visible.
+	if (!transparentBackground) {
+		Graphics::Aurora::FadeQuad &fade = getFadeQuad();
+		fade.setWaitTime(0.0f);
+		fade.setRunTime(0.0f);
+		fade.fadeIn();
+	}
+
 	CreditsMenu credits(transparentBackground, _console);
 	credits.show();
+	updateFrameTimestamp();
 	credits.run();
 	credits.hide();
+	updateFrameTimestamp();
+
+	if (hudWasVisible && isRunning() && !_inDialog)
+		_ingame->show();
 
 	if (getCurrentArea() && isRunning())
 		getCurrentArea()->playAmbientMusic();

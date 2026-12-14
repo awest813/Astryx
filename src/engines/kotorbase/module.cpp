@@ -2687,7 +2687,7 @@ void Module::updateCombatAI() {
 			Creature *injuredAlly = nullptr;
 			float lowestRatio = 0.5f;
 			for (Creature *pm : partyMembers) {
-				if (!pm || pm->isDead())
+				if (!pm || pm->isDead() || pm->getRace() == kRaceDroid)
 					continue;
 				const int maxHP = pm->getMaxHitPoints();
 				if (maxHP <= 0)

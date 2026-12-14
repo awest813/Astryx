@@ -84,11 +84,19 @@ void LevelUpSkillsMenu::callbackActive(Widget &widget) {
 	for (int i = 0; i < _info.getNumClasses(); ++i)
 		nextLevel += _info.getLevelByPosition(i);
 
+	auto isAnyClassSkill = [this](KotORBase::Skill skill) {
+		for (int c = 0; c < _info.getNumClasses(); ++c) {
+			if (KotORBase::isClassSkill(_info.getClassByPosition(c), skill))
+				return true;
+		}
+		return false;
+	};
+
 	for (size_t i = 0; i < KotORBase::kSkillWidgetTagCount; ++i) {
 		const KotORBase::Skill skill = KotORBase::kSkillWidgetTags[i].skill;
 		const bool classSkill = KotORBase::isClassSkill(pcClass, skill);
 		const int cost = classSkill ? 1 : 2;
-		const uint32_t maxRank = static_cast<uint32_t>(classSkill ? (nextLevel + 3) : ((nextLevel + 3) / 2));
+		const uint32_t maxRank = static_cast<uint32_t>(isAnyClassSkill(skill) ? (nextLevel + 3) : ((nextLevel + 3) / 2));
 
 		if (tag == KotORBase::kSkillWidgetTags[i].plusTag || tag == KotORBase::kSkillWidgetTags[i].legacyPlusTag) {
 			if (_remainingPoints >= cost && _ranks[skill] < maxRank) {
@@ -121,7 +129,7 @@ void LevelUpSkillsMenu::callbackActive(Widget &widget) {
 					if ((pass == 0) != classSkill)
 						continue;
 					const int cost = classSkill ? 1 : 2;
-					const uint32_t maxRank = static_cast<uint32_t>(classSkill ? (nextLevel + 3) : ((nextLevel + 3) / 2));
+					const uint32_t maxRank = static_cast<uint32_t>(isAnyClassSkill(skill) ? (nextLevel + 3) : ((nextLevel + 3) / 2));
 					if (_remainingPoints >= cost && _ranks[skill] < maxRank) {
 						_ranks[skill]++;
 						_remainingPoints -= cost;
