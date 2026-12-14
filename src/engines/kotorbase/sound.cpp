@@ -94,7 +94,15 @@ SoundObject::SoundObject(const Aurora::GFF3Struct &sound) :
 	if (!soundStream)
 		return;
 
-	_sound = SoundMan.playSoundFile(soundStream, Sound::kSoundTypeSFX, _looping);
+	try {
+		_sound = SoundMan.playSoundFile(soundStream, Sound::kSoundTypeSFX, _looping);
+	} catch (Common::Exception &e) {
+		warning("SoundObject \"%s\": failed to play \"%s\": %s", _tag.c_str(), soundFile.c_str(), e.what());
+		return;
+	}
+
+	if (!SoundMan.isValidChannel(_sound))
+		return;
 
 	const float gain = CLIP(static_cast<float>(gff.getUint("Volume", 127)) / 127.0f, 0.0f, 1.0f);
 	SoundMan.setChannelGain(_sound, gain);
@@ -122,24 +130,30 @@ SoundObject::~SoundObject() {
 void SoundObject::setPosition(float x, float y, float z) {
 	Object::setPosition(x, y, z);
 
-	if (_positional)
+	if (_positional && SoundMan.isValidChannel(_sound))
 		SoundMan.setChannelPosition(_sound, x, y, z);
 }
 
 void SoundObject::setVolume(uint8_t volume) {
+	if (!SoundMan.isValidChannel(_sound))
+		return;
 	const float gain = CLIP(static_cast<float>(volume) / 127.0f, 0.0f, 1.0f);
 	SoundMan.setChannelGain(_sound, gain);
 }
 
 void SoundObject::play() {
-	SoundMan.startChannel(_sound);
+	if (SoundMan.isValidChannel(_sound))
+		SoundMan.startChannel(_sound);
 }
 
 void SoundObject::stop() {
-	SoundMan.stopChannel(_sound);
+	if (SoundMan.isValidChannel(_sound))
+		SoundMan.stopChannel(_sound);
 }
 
 void SoundObject::fadeAndStop(float duration) {
+	if (!SoundMan.isValidChannel(_sound))
+		return;
 	if (duration <= 0.0f) {
 		stop();
 		return;
