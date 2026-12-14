@@ -94,7 +94,7 @@ void Encounter::load(const Aurora::GFF3Struct &gff) {
 	_name = gff.getString("LocalizedName", _name);
 
 	if (gff.hasField("OnEntered") || !ute)
-		readScripts(gff);
+		readScripts(gff, false);
 
 	setFaction(static_cast<Faction>(_rules.faction));
 

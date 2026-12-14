@@ -107,7 +107,7 @@ void Waypoint::loadProperties(const Aurora::GFF3Struct &gff) {
 	_mapNote = gff.getString("MapNote", _mapNote);
 
 	// Scripts
-	readScripts(gff);
+	readScripts(gff, false);
 }
 
 } // End of namespace KotORBase
