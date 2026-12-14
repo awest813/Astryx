@@ -104,20 +104,25 @@ SoundObject::SoundObject(const Aurora::GFF3Struct &sound) :
 	if (!SoundMan.isValidChannel(_sound))
 		return;
 
-	const float gain = CLIP(static_cast<float>(gff.getUint("Volume", 127)) / 127.0f, 0.0f, 1.0f);
-	SoundMan.setChannelGain(_sound, gain);
-	SoundMan.setChannelRelative(_sound, false);
+	_gain = CLIP(static_cast<float>(gff.getUint("Volume", 127)) / 127.0f, 0.0f, 1.0f);
+	SoundMan.setChannelGain(_sound, _gain);
 	if (_positional) {
+		SoundMan.setChannelRelative(_sound, false);
 		float x, y, z;
 		getPosition(x, y, z);
 		SoundMan.setChannelPosition(_sound, x, y, z);
-	}
 
-	SoundMan.setChannelDistance(
-		_sound,
-		static_cast<float>(gff.getDouble("MinDistance")),
-		static_cast<float>(gff.getDouble("MaxDistance"))
-	);
+		const float minDist = MAX(static_cast<float>(gff.getDouble("MinDistance")), 0.0f);
+		float maxDist = static_cast<float>(gff.getDouble("MaxDistance"));
+		if (maxDist <= minDist)
+			maxDist = minDist + 20.0f;
+		SoundMan.setChannelDistance(_sound, minDist, maxDist);
+	} else {
+		// Non-positional area-wide ambient sound: keep listener-relative at origin
+		// so it does not attenuate as the player moves away from world (0, 0, 0).
+		SoundMan.setChannelRelative(_sound, true);
+		SoundMan.setChannelPosition(_sound, 0.0f, 0.0f, 0.0f);
+	}
 
 	if (sound.getBool("Active", gff.getBool("Active")))
 		play();
@@ -135,10 +140,10 @@ void SoundObject::setPosition(float x, float y, float z) {
 }
 
 void SoundObject::setVolume(uint8_t volume) {
+	_gain = CLIP(static_cast<float>(volume) / 127.0f, 0.0f, 1.0f);
 	if (!SoundMan.isValidChannel(_sound))
 		return;
-	const float gain = CLIP(static_cast<float>(volume) / 127.0f, 0.0f, 1.0f);
-	SoundMan.setChannelGain(_sound, gain);
+	SoundMan.setChannelGain(_sound, _gain);
 }
 
 void SoundObject::play() {
@@ -154,19 +159,20 @@ void SoundObject::stop() {
 void SoundObject::fadeAndStop(float duration) {
 	if (!SoundMan.isValidChannel(_sound))
 		return;
-	if (duration <= 0.0f) {
+	const float clampedDuration = CLIP(duration, 0.0f, 0.25f);
+	if (clampedDuration <= 0.0f || _gain <= 0.001f) {
 		stop();
 		return;
 	}
 
-	static const int kFadeSteps = 8;
-	const float stepSeconds = duration / static_cast<float>(kFadeSteps);
-	float gain = 1.0f;
+	static const int kFadeSteps = 6;
+	const uint32_t stepMs = MAX<uint32_t>(static_cast<uint32_t>((clampedDuration / static_cast<float>(kFadeSteps)) * 1000.0f), 1u);
+	float gain = _gain;
 
 	for (int step = 0; step < kFadeSteps; ++step) {
-		gain *= 0.65f;
+		gain *= 0.60f;
 		SoundMan.setChannelGain(_sound, gain);
-		EventMan.delay(static_cast<uint32_t>(stepSeconds * 1000.0f));
+		EventMan.delay(stepMs);
 	}
 
 	stop();

@@ -236,6 +236,11 @@ void CameraController::processRotation(float frameTime) {
 	if (_flycam)
 		return;
 
+	if (!std::isfinite(frameTime) || frameTime < 0.0f)
+		frameTime = 0.0f;
+	else if (frameTime > 0.25f)
+		frameTime = 0.25f;
+
 	if (_restoringGameplay) {
 		_restoreTime += frameTime;
 		float t = _restoreTime / _restoreDuration;
@@ -342,6 +347,11 @@ void CameraController::processMovement(float frameTime) {
 		CameraMan.update();
 		return;
 	}
+
+	if (!std::isfinite(frameTime) || frameTime < 0.0f)
+		frameTime = 0.0f;
+	else if (frameTime > 0.25f)
+		frameTime = 0.25f;
 
 	if (_restoringGameplay) {
 		float t = _restoreTime / _restoreDuration;

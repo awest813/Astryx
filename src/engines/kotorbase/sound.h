@@ -51,6 +51,7 @@ private:
 	bool _random;
 
 	unsigned int _interval;
+	float _gain { 1.0f };
 
 	std::vector<Common::UString> _soundFiles;
 

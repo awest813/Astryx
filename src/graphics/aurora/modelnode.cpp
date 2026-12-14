@@ -911,7 +911,18 @@ void ModelNode::renderGeometryNormal(Mesh &mesh) {
 		}
 	}
 
+	const GLboolean wasAlphaTest = additiveBlending ? glIsEnabled(GL_ALPHA_TEST) : GL_FALSE;
+	const bool restoreAdditiveFog = additiveBlending && !disableFog && GfxMan.isFogEnabled();
+	GLfloat prevAdditiveFog[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+
 	if (additiveBlending) {
+		if (wasAlphaTest)
+			glDisable(GL_ALPHA_TEST);
+		if (restoreAdditiveFog) {
+			glGetFloatv(GL_FOG_COLOR, prevAdditiveFog);
+			static const GLfloat kBlackFog[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+			glFogfv(GL_FOG_COLOR, kBlackFog);
+		}
 		glDepthMask(GL_FALSE);
 		glBlendFunc(additiveHasAlpha ? GL_SRC_ALPHA : GL_SRC_COLOR, GL_ONE);
 	} else if (punchThrough) {
@@ -961,6 +972,10 @@ void ModelNode::renderGeometryNormal(Mesh &mesh) {
 	if (additiveBlending) {
 		glDepthMask(GL_TRUE);
 		glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+		if (restoreAdditiveFog)
+			glFogfv(GL_FOG_COLOR, prevAdditiveFog);
+		if (wasAlphaTest)
+			glEnable(GL_ALPHA_TEST);
 	} else if (punchThrough) {
 		glAlphaFunc(GL_GREATER, 0.0f);
 	}
