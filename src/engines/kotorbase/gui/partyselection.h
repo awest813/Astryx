@@ -42,7 +42,8 @@ public:
 protected:
 	PartySelectionGUI(int slotCount);
 
-	void callbackActive(Widget &widget);
+	void callbackActive(Widget &widget) override;
+	void callbackKeyInput(const Events::Key &key, const Events::EventType &type) override;
 
 private:
 	int _slotCount;

@@ -167,6 +167,20 @@ Creature *Module::createPartyNPC(int npc, const Common::UString &templ) {
 	if (state != _npcStates.end())
 		creature->applyCreatureInfo(state->second);
 
+	// Match retail KotOR: benched and late-joining optional companions (Juhani,
+	// HK-47, Jolee, etc.) catch up to the PC's XP so they can level up.
+	if (_pc && creature) {
+		const int pcXP = _pc->getCreatureInfo().getExperience();
+		if (pcXP > creature->getCreatureInfo().getExperience())
+			creature->getCreatureInfo().setExperience(pcXP);
+	}
+
+	// Don't spawn a previously fallen benched companion dead.
+	if (creature && creature->getCurrentHitPoints() <= 0) {
+		creature->setCurrentHitPoints(creature->getMaxHitPoints());
+		creature->setForcePoints(creature->getMaxForcePoints());
+	}
+
 	return creature;
 }
 
@@ -3534,10 +3548,15 @@ void Module::removeCreatureFromParty(Creature *creature) {
 void Module::addAvailableNPCByObject(int npc, Creature *creature) {
 	if (!creature)
 		return;
+	rememberNPCState(npc, *creature);
 	_partyController.addAvailableNPCByTemplate(npc, creature->getTemplateResRef());
 }
 
 void Module::removeAvailableNPC(int npc) {
+	if (isNPCPartyMember(npc)) {
+		saveNPCState(npc);
+		removePartyMember(npc);
+	}
 	_partyController.removeAvailableNPC(npc);
 }
 

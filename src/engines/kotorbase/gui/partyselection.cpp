@@ -53,20 +53,28 @@ void PartySelectionGUI::loadConfiguration(const PartyConfiguration &config) {
 	_numSelectedSlots = 0;
 	_activeSlot = -1;
 
-	if (_config.forceNPC1 != -1) {
+	if (_config.forceNPC1 >= 0 && _config.forceNPC1 < _slotCount &&
+	    !_config.slotTemplate[_config.forceNPC1].empty()) {
 		_config.slotSelected[_config.forceNPC1] = true;
 		++_numSelectedSlots;
+	} else {
+		_config.forceNPC1 = -1;
 	}
 
-	if ((_config.forceNPC2 != -1) && (_config.forceNPC2 != _config.forceNPC1)) {
+	if (_config.forceNPC2 >= 0 && _config.forceNPC2 < _slotCount &&
+	    (_config.forceNPC2 != _config.forceNPC1) &&
+	    !_config.slotTemplate[_config.forceNPC2].empty()) {
 		_config.slotSelected[_config.forceNPC2] = true;
 		++_numSelectedSlots;
+	} else {
+		_config.forceNPC2 = -1;
 	}
 
 	// Members already ticked (the current party) count too, after the forced
 	// ones and up to the two companions a party can have.
-	for (int i = 0; i < 10; ++i) {
-		if (!_config.slotSelected[i] || (i == _config.forceNPC1) || (i == _config.forceNPC2))
+	for (int i = 0; i < _slotCount; ++i) {
+		if (!_config.slotSelected[i] || _config.slotTemplate[i].empty() ||
+		    (i == _config.forceNPC1) || (i == _config.forceNPC2))
 			continue;
 
 		if (_numSelectedSlots < 2)
@@ -76,16 +84,18 @@ void PartySelectionGUI::loadConfiguration(const PartyConfiguration &config) {
 	}
 
 	for (int i = 0; i < _slotCount; ++i) {
-		if (_config.slotTemplate[i].empty())
+		const bool available = !_config.slotTemplate[i].empty();
+		if (!available) {
 			toggleSlot(i, false);
-		else {
+		} else {
 			const Common::UString portrait(getPortrait(_config.slotTemplate[i]));
 			setSlotTexture(i, portrait);
 			toggleSlot(i, true);
 		}
 
 		if (Odyssey::WidgetCheckBox *checkBox = getCheckBox("BTN_NPC" + Common::composeString(i))) {
-			const bool selected = _config.slotSelected[i];
+			const bool selected = available && _config.slotSelected[i];
+			checkBox->setDisabled(!available);
 			checkBox->setState(selected);
 			checkBox->setHighlight(selected);
 		}
@@ -112,7 +122,7 @@ void PartySelectionGUI::callbackActive(Widget &widget) {
 		} catch (...) {
 			return;
 		}
-		if (index < 0 || index >= _slotCount)
+		if (index < 0 || index >= _slotCount || _config.slotTemplate[index].empty())
 			return;
 		_activeSlot = index;
 		onSelectionChanged();
@@ -136,6 +146,22 @@ void PartySelectionGUI::callbackActive(Widget &widget) {
 		}
 
 		onSelectionChanged();
+	}
+}
+
+void PartySelectionGUI::callbackKeyInput(const Events::Key &key, const Events::EventType &type) {
+	if (type != Events::kEventKeyDown)
+		return;
+
+	if (key == Events::kKeyEscape) {
+		if (_config.canCancel)
+			_returnCode = 1;
+		return;
+	}
+
+	if (key == Events::kKeyReturn || key == Events::kKeyKPEnter) {
+		_returnCode = 2;
+		return;
 	}
 }
 
@@ -163,6 +189,8 @@ const Common::UString PartySelectionGUI::getPortrait(const Common::UString &temp
 
 void PartySelectionGUI::setSlotTexture(int index, const Common::UString &texture) {
 	Odyssey::WidgetCheckBox *checkBox = getCheckBox("BTN_NPC" + Common::composeString(index));
+	if (!checkBox)
+		return;
 	checkBox->setFill(texture);
 	checkBox->setSelected(texture);
 	checkBox->setUnselected(texture);
@@ -171,17 +199,26 @@ void PartySelectionGUI::setSlotTexture(int index, const Common::UString &texture
 }
 
 void PartySelectionGUI::toggleSlot(int index, bool enabled) {
-	getLabel("LBL_NA" + Common::composeString(index))->setInvisible(enabled);
-	getLabel("LBL_CHAR" + Common::composeString(index))->setInvisible(enabled);
+	if (Odyssey::WidgetLabel *lblNA = getLabel("LBL_NA" + Common::composeString(index)))
+		lblNA->setInvisible(enabled);
+	if (Odyssey::WidgetLabel *lblChar = getLabel("LBL_CHAR" + Common::composeString(index)))
+		lblChar->setInvisible(enabled);
 }
 
 void PartySelectionGUI::onSelectionChanged() {
-	getLabel("LBL_COUNT")->setText(Common::composeString(2 - _numSelectedSlots));
+	if (Odyssey::WidgetLabel *lblCount = getLabel("LBL_COUNT"))
+		lblCount->setText(Common::composeString(2 - _numSelectedSlots));
 
 	for (int i = 0; i < _slotCount; ++i) {
 		Odyssey::WidgetCheckBox *checkBox = getCheckBox("BTN_NPC" + Common::composeString(i));
+		if (!checkBox)
+			continue;
 
-		if (_config.slotSelected[i])
+		const bool selected = !_config.slotTemplate[i].empty() && _config.slotSelected[i];
+		checkBox->setState(selected);
+		checkBox->setHighlight(selected || (_activeSlot == i));
+
+		if (selected)
 			checkBox->setBorderColor(0.0f, 1.0f, 0.0f, 1.0f);
 		else if (_activeSlot == i)
 			checkBox->setBorderColor(1.0f, 1.0f, 0.0f, 1.0f);
@@ -189,10 +226,19 @@ void PartySelectionGUI::onSelectionChanged() {
 			checkBox->setBorderColor(0.0f, 0.0f, 0.0f, 0.0f);
 	}
 
-	const bool activeSlotSelected = (_activeSlot >= 0 && _activeSlot < _slotCount) &&
-	                                _config.slotSelected[_activeSlot];
-	if (Odyssey::WidgetButton *btnAccept = getButton("BTN_ACCEPT"))
+	const bool validActive = (_activeSlot >= 0 && _activeSlot < _slotCount &&
+	                          !_config.slotTemplate[_activeSlot].empty());
+	const bool activeSlotSelected = validActive && _config.slotSelected[_activeSlot];
+	const bool canToggle = validActive &&
+	                       (_activeSlot != _config.forceNPC1) &&
+	                       (_activeSlot != _config.forceNPC2) &&
+	                       _config.slotSelectable[_activeSlot] &&
+	                       (activeSlotSelected || (_numSelectedSlots < 2));
+
+	if (Odyssey::WidgetButton *btnAccept = getButton("BTN_ACCEPT")) {
 		btnAccept->setText(activeSlotSelected ? "Remove" : "Add");
+		btnAccept->setDisabled(!canToggle);
+	}
 }
 
 } // End of namespace KotOR
