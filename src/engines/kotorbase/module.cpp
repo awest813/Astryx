@@ -216,6 +216,28 @@ void Module::resetSessionState() {
 	_temporaryPartyMembers.clear();
 	_autoSavePending = false;
 	_hasSavedPCPosition = false;
+	_pendingTutorialWindows.clear();
+	_tutorialWindowsEnabled = true;
+	_workbenchRequested = false;
+	_statusSummary.reset();
+	_statusSummaryWait = 0.0f;
+	_hudNotifications.reset();
+	_creditsRequested = false;
+	_creditsRunning = false;
+	_creditsTransparent = false;
+	_holdWorldFadeInForDialog = false;
+	_delayedConversation.reset();
+	_delayedContainer = nullptr;
+	_lastConversation.clear();
+	_lastAoECreator = nullptr;
+	_lastAcquiredItem = nullptr;
+	_forceNextLevelUp = false;
+	_grenadeTargetingActive = false;
+	_grenadeItemTag.clear();
+	_queuedUserDefinedEvents.clear();
+	_conversationPausedSince = 0;
+	_revivalTimer.reset();
+	_deathSequence.stop();
 }
 
 void Module::load(const Common::UString &module, const Common::UString &entryLocation,
@@ -4653,6 +4675,13 @@ void Module::saveState(Aurora::GFF3WriterStruct &gff) const {
 		item->addUint32("State", entry.second);
 	}
 
+	Aurora::GFF3WriterListPtr journalXPList = gff.addList("JournalQuestXP");
+	for (const auto &entry : _journalQuestXP) {
+		Aurora::GFF3WriterStructPtr item = journalXPList->addStruct();
+		item->addExoString("Quest", entry.first);
+		item->addSint32("XP", entry.second);
+	}
+
 	Aurora::GFF3WriterListPtr worldJournalList = gff.addList("WorldJournalEntries");
 	for (const auto &entry : _journalWorld) {
 		Aurora::GFF3WriterStructPtr item = worldJournalList->addStruct();
@@ -4682,6 +4711,7 @@ void Module::saveState(Aurora::GFF3WriterStruct &gff) const {
 
 	gff.addExoString("ReturnDestinationModule", _returnDestinationModule);
 	gff.addSint32("SelectedPlanet", _selectedPlanet);
+	gff.addByte("SoloMode", _soloMode ? 1 : 0);
 
 	Aurora::GFF3WriterListPtr planetAvailList = gff.addList("PlanetAvailable");
 	for (const auto &entry : _planetAvailable) {
@@ -4763,10 +4793,20 @@ void Module::loadState(const Aurora::GFF3Struct &gff) {
 	}
 
 	_journalQuestXP.clear();
-	for (const auto &quest : _journal) {
-		int xp = 0;
-		if (getJournalEntryXP(quest.first, quest.second, xp))
-			_journalQuestXP[quest.first] = xp;
+	if (gff.hasField("JournalQuestXP")) {
+		for (const auto &entry : gff.getList("JournalQuestXP")) {
+			if (!entry)
+				continue;
+			const Common::UString quest = entry->getString("Quest").toLower();
+			if (!quest.empty())
+				_journalQuestXP[quest] = entry->getSint("XP");
+		}
+	} else {
+		for (const auto &quest : _journal) {
+			int xp = 0;
+			if (getJournalEntryXP(quest.first, quest.second, xp))
+				_journalQuestXP[quest.first] = xp;
+		}
 	}
 
 	_journalWorld.clear();
@@ -4784,7 +4824,7 @@ void Module::loadState(const Aurora::GFF3Struct &gff) {
 			if (!entry)
 				continue;
 
-			const Common::UString quest = entry->getString("Quest");
+			const Common::UString quest = entry->getString("Quest").toLower();
 			const uint32_t state = entry->getUint("State");
 			const Common::UString portrait = entry->getString("Portrait");
 			if (!quest.empty() && !portrait.empty())
@@ -4809,11 +4849,15 @@ void Module::loadState(const Aurora::GFF3Struct &gff) {
 		}
 	}
 
+	_returnDestinationModule = "ebo_m12aa";
 	if (gff.hasField("ReturnDestinationModule"))
 		_returnDestinationModule = gff.getString("ReturnDestinationModule");
 
+	_selectedPlanet = -1;
 	if (gff.hasField("SelectedPlanet"))
 		_selectedPlanet = gff.getSint("SelectedPlanet");
+
+	_soloMode = gff.hasField("SoloMode") && (gff.getUint("SoloMode") != 0);
 
 	_planetAvailable.clear();
 	if (gff.hasField("PlanetAvailable")) {

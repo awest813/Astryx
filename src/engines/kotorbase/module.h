@@ -709,7 +709,7 @@ private:
 	uint32_t _noClicksUntil { 0 };
 	std::vector<Common::UString> _messages;
 	std::vector<Common::UString> _dialogMessages;
-	Common::UString _returnDestinationModule { "m12aa" };
+	Common::UString _returnDestinationModule { "ebo_m12aa" };
 
 	// Area Object Persistence: key = "areaTag:objectTag", value = state
 	std::map<Common::UString, std::shared_ptr<Aurora::GFF3File>> _areaObjectSaves;

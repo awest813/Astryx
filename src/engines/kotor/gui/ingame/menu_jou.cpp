@@ -172,6 +172,7 @@ void MenuJournal::showQuestDescription(int index) {
 	if (worldIndex >= 0 && worldIndex < (int)_worldTags.size()) {
 		for (const auto &worldEntry : _module->getJournalWorldEntries()) {
 			if (worldEntry.tag == _worldTags[worldIndex]) {
+				setQuestPortrait("");
 				const Common::UString title = worldEntryListLabel(worldEntry);
 				setWidgetText("LBL_ITEM_DESCRIPTION", title + "\n\n" + worldEntry.text);
 				setWidgetText("LBL_QUESTDESC", title + "\n\n" + worldEntry.text);
@@ -212,7 +213,7 @@ void MenuJournal::callbackActive(Widget &widget) {
 		return;
 	}
 
-	if (tag == "BTN_EXIT") {
+	if (tag == "BTN_EXIT" || tag == "BTN_BACK") {
 		_returnCode = 1;
 		return;
 	}
