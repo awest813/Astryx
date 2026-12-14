@@ -215,6 +215,8 @@ bool PartyController::handleEvent(const Events::Event &e) {
 		case Events::kEventKeyDown:
 		case Events::kEventKeyUp:
 			if (e.key.keysym.sym == Events::kKeyTab) {
+				if (_module && _module->getGlobalNumber("__player_restrict_mode") != 0)
+					return true;
 				if (_party.size() > 1 && (e.type == Events::kEventKeyUp)) {
 					for (size_t i = 1; i < _party.size(); ++i) {
 						if (_party[i].second && !_party[i].second->isDead()) {

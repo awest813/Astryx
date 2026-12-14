@@ -228,7 +228,7 @@ void Functions::getLastAssociateCommand(Aurora::NWScript::FunctionContext &ctx) 
 }
 
 void Functions::getLastDisarmed(Aurora::NWScript::FunctionContext &ctx) {
-	ctx.getReturn() = static_cast<Aurora::NWScript::Object *>(nullptr);
+	ctx.getReturn() = ctx.getTriggerer();
 }
 
 void Functions::getLastDisturbed(Aurora::NWScript::FunctionContext &ctx) {
@@ -239,11 +239,11 @@ void Functions::getLastDisturbed(Aurora::NWScript::FunctionContext &ctx) {
 }
 
 void Functions::getLastLocked(Aurora::NWScript::FunctionContext &ctx) {
-	ctx.getReturn() = static_cast<Aurora::NWScript::Object *>(nullptr);
+	ctx.getReturn() = ctx.getTriggerer();
 }
 
 void Functions::getLastUnlocked(Aurora::NWScript::FunctionContext &ctx) {
-	ctx.getReturn() = static_cast<Aurora::NWScript::Object *>(nullptr);
+	ctx.getReturn() = ctx.getTriggerer();
 }
 
 void Functions::versusAlignmentEffect(Aurora::NWScript::FunctionContext &ctx) {
@@ -288,7 +288,7 @@ void Functions::addMultiClass(Aurora::NWScript::FunctionContext &ctx) {
 void Functions::actionEquipMostEffectiveArmor(Aurora::NWScript::FunctionContext &ctx) {
 	Creature *caller = ObjectContainer::toCreature(ctx.getCaller());
 	if (caller)
-		caller->equipMostDamagingMelee(); // best available stand-in until armor scoring lands
+		caller->equipMostEffectiveArmor();
 	(void)ctx;
 }
 
@@ -495,13 +495,43 @@ void Functions::duplicateHeadAppearance(Aurora::NWScript::FunctionContext &ctx) 
 
 void Functions::getIsPlaceableObjectActionPossible(Aurora::NWScript::FunctionContext &ctx) {
 	Placeable *placeable = ObjectContainer::toPlaceable(ctx.getParams()[0].getObject());
-	ctx.getReturn() = placeable ? 1 : 0;
+	if (!placeable) {
+		ctx.getReturn() = 0;
+		return;
+	}
+
+	const int action = ctx.getParams()[1].getInt();
+	switch (action) {
+		case 0: // PLACEABLE_ACTION_USE
+			ctx.getReturn() = !placeable->isLocked() ? 1 : 0;
+			break;
+		case 1: // PLACEABLE_ACTION_UNLOCK
+			ctx.getReturn() = (placeable->isLocked() && !placeable->isKeyRequired()) ? 1 : 0;
+			break;
+		case 2: // PLACEABLE_ACTION_BASH
+			ctx.getReturn() = placeable->canBeBashed() ? 1 : 0;
+			break;
+		case 4: // PLACEABLE_ACTION_KNOCK
+			ctx.getReturn() = (placeable->isLocked() && !placeable->isKeyRequired() && !placeable->getPlotFlag()) ? 1 : 0;
+			break;
+		default:
+			ctx.getReturn() = 1;
+			break;
+	}
 }
 
 void Functions::doPlaceableObjectAction(Aurora::NWScript::FunctionContext &ctx) {
 	Placeable *placeable = ObjectContainer::toPlaceable(ctx.getParams()[0].getObject());
 	Creature *caller = ObjectContainer::toCreature(ctx.getCaller());
-	if (caller && placeable)
+	if (!caller || !placeable)
+		return;
+
+	const int action = ctx.getParams()[1].getInt();
+	if (action == 1) // PLACEABLE_ACTION_UNLOCK
+		caller->addAction(Action(kActionOpenLock, placeable));
+	else if (action == 2) // PLACEABLE_ACTION_BASH
+		caller->addAction(Action(kActionAttackObject, placeable));
+	else
 		caller->addAction(Action(kActionUseObject, placeable));
 }
 

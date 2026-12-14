@@ -1039,9 +1039,6 @@ void Module::leaveArea() {
 }
 
 void Module::clickObject(Object *object) {
-	if (getGlobalNumber("__player_restrict_mode") != 0)
-		return;
-
 	Object *currentTarget = _ingame->getTargetObject();
 	if (currentTarget != object) {
 		_ingame->setTargetObject(object);
@@ -1073,9 +1070,6 @@ void Module::clickObject(Object *object) {
 }
 
 void Module::useActionMenuOption(const ActionMenuOption &option, Object *target) {
-	if (getGlobalNumber("__player_restrict_mode") != 0)
-		return;
-
 	Creature *leader = getPartyLeader();
 	if (!leader || leader->isDead())
 		return;

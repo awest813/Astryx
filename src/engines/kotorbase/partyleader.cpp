@@ -56,8 +56,7 @@ void PartyLeaderController::stopMovement() {
 }
 
 bool PartyLeaderController::handleEvent(const Events::Event &e) {
-	if (_module->getGlobalNumber("__player_restrict_mode") != 0)
-		return false;
+	const bool restricted = (_module->getGlobalNumber("__player_restrict_mode") != 0);
 
 	switch (e.type) {
 		case Events::kEventKeyDown:
@@ -69,7 +68,7 @@ bool PartyLeaderController::handleEvent(const Events::Event &e) {
 				_backwardMovementWanted = (e.type == Events::kEventKeyDown);
 				return true;
 			} else if ((e.key.keysym.scancode == SDL_SCANCODE_X) && (e.type == Events::kEventKeyUp)) {
-				if (!_moving) {
+				if (!restricted && !_moving) {
 					if (Creature *partyLeader = _module->getPartyLeader())
 						if (!partyLeader->isDead() && !partyLeader->isIncapacitated())
 							partyLeader->playDrawWeaponAnimation();

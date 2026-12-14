@@ -3947,45 +3947,74 @@ void Creature::playSpellCastVisuals(int spell) {
 }
 
 void Creature::equipMostDamagingMelee() {
-	// Simple heuristic: search inventory for the melee weapon with the
-	// highest maximum damage potential.
-	Item *bestItem = nullptr;
+	Common::UString bestTag;
 	int maxDmg = -1;
 
 	for (const auto &it : _info.getInventory().getItems()) {
-		Item *item = findInventoryItemByTag(it.first);
-		if (!item || item->isRangedWeapon())
-			continue;
+		try {
+			Item item(it.second.tag);
+			if (!item.isSlotEquipable(kInventorySlotRightWeapon) || item.isRangedWeapon() || !canEquip(item))
+				continue;
 
-		int potential = item->getDieToRoll() * item->getNumDice();
-		if (potential > maxDmg) {
-			maxDmg = potential;
-			bestItem = item;
+			const int potential = item.getDieToRoll() * item.getNumDice();
+			if (potential > maxDmg) {
+				maxDmg = potential;
+				bestTag = it.second.tag;
+			}
+		} catch (...) {
 		}
 	}
 
-	if (bestItem)
-		equipItem(bestItem->getTag(), kInventorySlotRightWeapon);
+	if (!bestTag.empty())
+		equipItem(bestTag, kInventorySlotRightWeapon);
 }
 
 void Creature::equipMostDamagingRanged() {
-	Item *bestItem = nullptr;
+	Common::UString bestTag;
 	int maxDmg = -1;
 
 	for (const auto &it : _info.getInventory().getItems()) {
-		Item *item = findInventoryItemByTag(it.first);
-		if (!item || !item->isRangedWeapon())
-			continue;
+		try {
+			Item item(it.second.tag);
+			if (!item.isSlotEquipable(kInventorySlotRightWeapon) || !item.isRangedWeapon() || !canEquip(item))
+				continue;
 
-		int potential = item->getDieToRoll() * item->getNumDice();
-		if (potential > maxDmg) {
-			maxDmg = potential;
-			bestItem = item;
+			const int potential = item.getDieToRoll() * item.getNumDice();
+			if (potential > maxDmg) {
+				maxDmg = potential;
+				bestTag = it.second.tag;
+			}
+		} catch (...) {
 		}
 	}
 
-	if (bestItem)
-		equipItem(bestItem->getTag(), kInventorySlotRightWeapon);
+	if (!bestTag.empty())
+		equipItem(bestTag, kInventorySlotRightWeapon);
+}
+
+void Creature::equipMostEffectiveArmor() {
+	Common::UString bestTag;
+	int bestAC = -1;
+	if (Item *current = getEquipedItem(kInventorySlotBody))
+		bestAC = current->getACBonus();
+
+	for (const auto &it : _info.getInventory().getItems()) {
+		try {
+			Item item(it.second.tag);
+			if (!item.isSlotEquipable(kInventorySlotBody) || !canEquip(item))
+				continue;
+
+			const int ac = item.getACBonus();
+			if (ac > bestAC) {
+				bestAC = ac;
+				bestTag = it.second.tag;
+			}
+		} catch (...) {
+		}
+	}
+
+	if (!bestTag.empty())
+		equipItem(bestTag, kInventorySlotBody);
 }
 
 uint32_t Creature::getAppearanceType() const {

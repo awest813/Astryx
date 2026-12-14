@@ -253,6 +253,7 @@ public:
 
 	void equipMostDamagingMelee();
 	void equipMostDamagingRanged();
+	void equipMostEffectiveArmor();
 
 	/** Restore saveState()'s "Carried": gold, items, equipment and loot flags. */
 	void loadCarried(const Aurora::GFF3Struct &gff);
