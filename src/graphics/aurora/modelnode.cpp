@@ -72,7 +72,8 @@ ModelNode::MeshData::MeshData() : rawMesh(0), envMapMode(kModeEnvironmentBlended
 }
 
 ModelNode::Light::Light() : radius(0.0f), multiplier(1.0f), priority(5),
-	ambientOnly(false), dynamic(false), affectDynamic(true) {
+	ambientOnly(false), dynamic(false), affectDynamic(true),
+	flareRadius(0.0f), generateFlare(false) {
 	color[0] = 1.0f;
 	color[1] = 1.0f;
 	color[2] = 1.0f;
@@ -1206,7 +1207,18 @@ void ModelNode::renderEmitter(const Emitter &emitter) {
 	if (wasCull)
 		glDisable(GL_CULL_FACE);
 
+	const GLboolean wasAlphaTest = glIsEnabled(GL_ALPHA_TEST);
+	const bool restoreFogColor = emitter.additive && GfxMan.isFogEnabled();
+	GLfloat prevFogColor[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+
 	if (emitter.additive) {
+		if (wasAlphaTest)
+			glDisable(GL_ALPHA_TEST);
+		if (restoreFogColor) {
+			glGetFloatv(GL_FOG_COLOR, prevFogColor);
+			const GLfloat blackFog[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+			glFogfv(GL_FOG_COLOR, blackFog);
+		}
 		glBlendFunc(GL_SRC_ALPHA, GL_ONE);
 	} else if (emitter.punchThrough) {
 		glAlphaFunc(GL_GREATER, 0.4f);
@@ -1284,8 +1296,130 @@ void ModelNode::renderEmitter(const Emitter &emitter) {
 
 	glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+	if (restoreFogColor)
+		glFogfv(GL_FOG_COLOR, prevFogColor);
+	if (emitter.additive && wasAlphaTest)
+		glEnable(GL_ALPHA_TEST);
 	if (emitter.punchThrough)
 		glAlphaFunc(GL_GREATER, 0.0f);
+	if (wasCull)
+		glEnable(GL_CULL_FACE);
+	glDepthMask(GL_TRUE);
+	TextureMan.set();
+}
+
+void ModelNode::renderLensFlare(const Light &light) {
+	if (!light.generateFlare || light.flares.empty())
+		return;
+
+	// Extract current modelview matrix to position flares in eye-aligned billboard space.
+	GLfloat mv[16];
+	glGetFloatv(GL_MODELVIEW_MATRIX, mv);
+
+	// Node origin (0,0,0) in eye space is column 3 of the column-major modelview matrix.
+	const glm::vec3 lightEye(mv[12], mv[13], mv[14]);
+	if (lightEye.z >= -0.25f)
+		return; // Behind camera or on near plane.
+
+	const float dist = glm::length(lightEye);
+	if (dist < 0.25f)
+		return;
+
+	// Distance attenuation against flareRadius (when specified).
+	float distFade = 1.0f;
+	if (light.flareRadius > 0.0f) {
+		if (dist >= light.flareRadius)
+			return;
+		const float fadeBand = MAX(light.flareRadius * 0.25f, 1.0f);
+		distFade = CLIP((light.flareRadius - dist) / fadeBand, 0.0f, 1.0f);
+	} else if (dist > 250.0f) {
+		return;
+	}
+
+	// View-angle attenuation so flares fade smoothly near frustum edges.
+	const float cosAngle = -lightEye.z / dist;
+	if (cosAngle < 0.30f)
+		return;
+	const float angleFade = CLIP((cosAngle - 0.30f) / 0.35f, 0.0f, 1.0f);
+
+	glm::vec3 right(mv[0], mv[4], mv[8]);
+	glm::vec3 up(mv[1], mv[5], mv[9]);
+	const float rLen = glm::length(right);
+	const float uLen = glm::length(up);
+	if (rLen < 0.0001f || uLen < 0.0001f)
+		return;
+	const glm::vec3 rightUnit = right / rLen;
+	const glm::vec3 upUnit = up / uLen;
+
+	const float intensity = CLIP(light.multiplier, 0.25f, 2.0f) * distFade * angleFade;
+	if (intensity < 0.01f)
+		return;
+
+	TextureMan.activeTexture(0);
+	glDepthMask(GL_FALSE);
+	const GLboolean wasCull = glIsEnabled(GL_CULL_FACE);
+	if (wasCull)
+		glDisable(GL_CULL_FACE);
+	const GLboolean wasAlphaTest = glIsEnabled(GL_ALPHA_TEST);
+	if (wasAlphaTest)
+		glDisable(GL_ALPHA_TEST);
+
+	const bool restoreFogColor = GfxMan.isFogEnabled();
+	GLfloat prevFogColor[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+	if (restoreFogColor) {
+		glGetFloatv(GL_FOG_COLOR, prevFogColor);
+		const GLfloat blackFog[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+		glFogfv(GL_FOG_COLOR, blackFog);
+	}
+
+	glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+
+	const float clampedDist = CLIP(dist, 2.0f, 65.0f);
+	for (const FlareElement &elem : light.flares) {
+		if (elem.texture.empty())
+			continue;
+
+		const float halfSize = CLIP(elem.size, 0.1f, 12.0f) * 0.012f * clampedDist;
+		if (halfSize < 0.01f)
+			continue;
+
+		// Optical axis shift: position == 1.0 is directly on the light, 0.0 is screen center.
+		const float axisShift = CLIP(elem.position, -2.0f, 2.0f) - 1.0f;
+		const glm::vec3 center =
+			(rightUnit / rLen) * (axisShift * lightEye.x) +
+			(upUnit / uLen) * (axisShift * lightEye.y);
+
+		const glm::vec3 rVec = (rightUnit / rLen) * halfSize;
+		const glm::vec3 uVec = (upUnit / uLen) * halfSize;
+
+		const float r = CLIP(light.color[0] + elem.colorShift[0], 0.0f, 1.0f);
+		const float g = CLIP(light.color[1] + elem.colorShift[1], 0.0f, 1.0f);
+		const float b = CLIP(light.color[2] + elem.colorShift[2], 0.0f, 1.0f);
+		// Primary corona is brighter; secondary optical-axis ghosts are subtler.
+		const float elemAlpha = (std::fabs(axisShift) < 0.05f ? 0.55f : 0.28f) * intensity;
+
+		TextureMan.set(elem.texture, TextureManager::kModeDiffuse);
+		glColor4f(r, g, b, CLIP(elemAlpha, 0.0f, 0.85f));
+
+		const glm::vec3 p0 = center - rVec - uVec;
+		const glm::vec3 p1 = center + rVec - uVec;
+		const glm::vec3 p2 = center + rVec + uVec;
+		const glm::vec3 p3 = center - rVec + uVec;
+
+		glBegin(GL_QUADS);
+		glTexCoord2f(0.0f, 0.0f); glVertex3f(p0.x, p0.y, p0.z);
+		glTexCoord2f(1.0f, 0.0f); glVertex3f(p1.x, p1.y, p1.z);
+		glTexCoord2f(1.0f, 1.0f); glVertex3f(p2.x, p2.y, p2.z);
+		glTexCoord2f(0.0f, 1.0f); glVertex3f(p3.x, p3.y, p3.z);
+		glEnd();
+	}
+
+	glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+	if (restoreFogColor)
+		glFogfv(GL_FOG_COLOR, prevFogColor);
+	if (wasAlphaTest)
+		glEnable(GL_ALPHA_TEST);
 	if (wasCull)
 		glEnable(GL_CULL_FACE);
 	glDepthMask(GL_TRUE);
@@ -1332,6 +1466,9 @@ void ModelNode::render(RenderPass pass) {
 
 	if (pass == kRenderPassTransparent && _emitter && !_emitter->texture.empty())
 		renderEmitter(*_emitter);
+
+	if (pass == kRenderPassTransparent && _light && _light->generateFlare && !_light->flares.empty())
+		renderLensFlare(*_light);
 
 	if (_attachedModel) {
 		glPushMatrix();

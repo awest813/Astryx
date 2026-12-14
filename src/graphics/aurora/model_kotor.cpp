@@ -836,16 +836,98 @@ void ModelNode_KotOR::readLight(Model_KotOR::ParserContext &ctx) {
 	if (!_light)
 		_light = std::make_unique<Light>();
 
-	ctx.mdl->skip(4);  // flareRadius
+	const float flareRadius = ctx.mdl->readIEEEFloatLE();
+	_light->flareRadius = (std::isfinite(flareRadius) && flareRadius > 0.0f) ? flareRadius : 0.0f;
+
 	ctx.mdl->skip(12); // unknown array
-	ctx.mdl->skip(48); // 4 flare array definitions (sizes, positions, colorShifts, textures)
+
+	uint32_t flareSizesOff = 0, flareSizesCount = 0;
+	uint32_t flarePosOff = 0, flarePosCount = 0;
+	uint32_t flareColorOff = 0, flareColorCount = 0;
+	uint32_t flareTexOff = 0, flareTexCount = 0;
+	Model_KotOR::readArrayDef(*ctx.mdl, flareSizesOff, flareSizesCount);
+	Model_KotOR::readArrayDef(*ctx.mdl, flarePosOff, flarePosCount);
+	Model_KotOR::readArrayDef(*ctx.mdl, flareColorOff, flareColorCount);
+	Model_KotOR::readArrayDef(*ctx.mdl, flareTexOff, flareTexCount);
 
 	_light->priority      = ctx.mdl->readUint32LE();
 	_light->ambientOnly   = ctx.mdl->readUint32LE() != 0;
 	_light->dynamic       = ctx.mdl->readUint32LE() != 0;
 	_light->affectDynamic = ctx.mdl->readUint32LE() != 0;
 
-	ctx.mdl->skip(12); // shadowFlag, generateFlareFlag, fadingLightFlag
+	ctx.mdl->skip(4); // shadowFlag
+	const uint32_t generateFlareFlag = ctx.mdl->readUint32LE();
+	ctx.mdl->skip(4); // fadingLightFlag
+
+	_light->generateFlare = (generateFlareFlag != 0);
+
+	const size_t endPos = ctx.mdl->pos();
+	const size_t mdlSize = ctx.mdl->size();
+
+	if (_light->generateFlare && flareTexCount > 0 && flareTexCount <= 32) {
+		std::vector<float> sizes;
+		if (flareSizesCount > 0 && flareSizesCount <= 32 &&
+		    static_cast<size_t>(ctx.offModelData) + flareSizesOff + flareSizesCount * 4 <= mdlSize) {
+			ctx.mdl->seek(ctx.offModelData + flareSizesOff);
+			sizes.resize(flareSizesCount);
+			for (uint32_t i = 0; i < flareSizesCount; ++i)
+				sizes[i] = ctx.mdl->readIEEEFloatLE();
+		}
+
+		std::vector<float> positions;
+		if (flarePosCount > 0 && flarePosCount <= 32 &&
+		    static_cast<size_t>(ctx.offModelData) + flarePosOff + flarePosCount * 4 <= mdlSize) {
+			ctx.mdl->seek(ctx.offModelData + flarePosOff);
+			positions.resize(flarePosCount);
+			for (uint32_t i = 0; i < flarePosCount; ++i)
+				positions[i] = ctx.mdl->readIEEEFloatLE();
+		}
+
+		std::vector<float> colorShifts;
+		if (flareColorCount > 0 && flareColorCount <= 32 &&
+		    static_cast<size_t>(ctx.offModelData) + flareColorOff + flareColorCount * 12 <= mdlSize) {
+			ctx.mdl->seek(ctx.offModelData + flareColorOff);
+			colorShifts.resize(flareColorCount * 3);
+			for (uint32_t i = 0; i < flareColorCount * 3; ++i)
+				colorShifts[i] = ctx.mdl->readIEEEFloatLE();
+		}
+
+		std::vector<uint32_t> texNameOffsets;
+		if (static_cast<size_t>(ctx.offModelData) + flareTexOff + flareTexCount * 4 <= mdlSize) {
+			ctx.mdl->seek(ctx.offModelData + flareTexOff);
+			texNameOffsets.resize(flareTexCount);
+			for (uint32_t i = 0; i < flareTexCount; ++i)
+				texNameOffsets[i] = ctx.mdl->readUint32LE();
+		}
+
+		for (uint32_t i = 0; i < texNameOffsets.size(); ++i) {
+			const size_t strPos = static_cast<size_t>(ctx.offModelData) + texNameOffsets[i];
+			if (strPos >= mdlSize)
+				continue;
+
+			ctx.mdl->seek(strPos);
+			Common::UString texName = Common::readString(*ctx.mdl, Common::kEncodingASCII);
+			if (texName.empty() || texName.equalsIgnoreCase("NULL"))
+				continue;
+
+			FlareElement elem;
+			elem.size = (i < sizes.size() && std::isfinite(sizes[i]) && sizes[i] > 0.0f) ? sizes[i] : 1.0f;
+			elem.position = (i < positions.size() && std::isfinite(positions[i])) ? positions[i] : 1.0f;
+			if (i * 3 + 2 < colorShifts.size()) {
+				elem.colorShift[0] = std::isfinite(colorShifts[i * 3 + 0]) ? colorShifts[i * 3 + 0] : 0.0f;
+				elem.colorShift[1] = std::isfinite(colorShifts[i * 3 + 1]) ? colorShifts[i * 3 + 1] : 0.0f;
+				elem.colorShift[2] = std::isfinite(colorShifts[i * 3 + 2]) ? colorShifts[i * 3 + 2] : 0.0f;
+			}
+			try {
+				elem.texture = TextureMan.get(texName);
+			} catch (...) {
+			}
+			if (!elem.texture.empty())
+				_light->flares.push_back(elem);
+		}
+	}
+
+	ctx.mdl->seek(endPos);
 }
 
 void ModelNode_KotOR::buildMaterial() {

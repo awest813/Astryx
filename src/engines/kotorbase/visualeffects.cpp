@@ -36,6 +36,7 @@
 #include "src/aurora/2dafile.h"
 #include "src/aurora/resman.h"
 
+#include "src/graphics/camera.h"
 #include "src/graphics/graphics.h"
 #include "src/graphics/renderable.h"
 #include "src/events/events.h"
@@ -532,39 +533,73 @@ public:
 		const glm::vec3 up = glm::normalize(glm::cross(side, fwd));
 
 		const float t = static_cast<float>(EventMan.getTimestamp()) * 0.015f;
-		const int segs = _jagged ? 12 : 4;
+		const int segs = _jagged ? 12 : 6;
+
+		// Camera position for view-aligned billboarded energy ribbons (immune to 1px GL_LINE_WIDTH clamping).
+		const float *cam = CameraMan.getPosition();
+		const glm::vec3 camPos(cam[0], cam[1], cam[2]);
 
 		glDisable(GL_TEXTURE_2D);
 		glDepthMask(GL_FALSE);
+		const GLboolean wasCull = glIsEnabled(GL_CULL_FACE);
+		if (wasCull)
+			glDisable(GL_CULL_FACE);
+		const GLboolean wasAlphaTest = glIsEnabled(GL_ALPHA_TEST);
+		if (wasAlphaTest)
+			glDisable(GL_ALPHA_TEST);
+
+		const bool restoreFogColor = GfxMan.isFogEnabled();
+		GLfloat prevFogColor[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+		if (restoreFogColor) {
+			glGetFloatv(GL_FOG_COLOR, prevFogColor);
+			const GLfloat blackFog[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+			glFogfv(GL_FOG_COLOR, blackFog);
+		}
+
 		glBlendFunc(GL_SRC_ALPHA, GL_ONE);
 
-		// Outer colored energy halo + inner bright white-hot core.
-		for (int layer = 0; layer < 2; ++layer) {
-			const float width = (layer == 0) ? (_jagged ? 3.5f : 5.0f) : 1.5f;
-			glLineWidth(width);
-			if (layer == 0)
-				glColor4f(_r, _g, _b, 0.85f);
-			else
-				glColor4f(1.0f, 1.0f, 1.0f, 0.95f);
-
-			glBegin(GL_LINE_STRIP);
+		auto drawRibbon = [&](float halfWidth, float cr, float cg, float cb, float ca,
+		                      float phaseOffset, float jitterScale) {
+			glColor4f(cr, cg, cb, ca);
+			glBegin(GL_QUAD_STRIP);
 			for (int i = 0; i <= segs; ++i) {
 				const float u = static_cast<float>(i) / static_cast<float>(segs);
 				glm::vec3 p = _start + dir * u;
+				const float env = std::sin(u * 3.1415926f);
 				if (_jagged && i > 0 && i < segs) {
-					const float env = std::sin(u * 3.1415926f);
-					const float j1 = std::sin(t * 7.3f + static_cast<float>(i) * 4.1f) * 0.22f * env;
-					const float j2 = std::cos(t * 5.9f + static_cast<float>(i) * 6.7f) * 0.22f * env;
+					const float j1 = std::sin(t * 7.3f + phaseOffset + static_cast<float>(i) * 4.1f) * jitterScale * env;
+					const float j2 = std::cos(t * 5.9f + phaseOffset * 1.3f + static_cast<float>(i) * 6.7f) * jitterScale * env;
 					p += side * j1 + up * j2;
 				}
-				glVertex3f(p.x, p.y, p.z);
+				glm::vec3 toCam = camPos - p;
+				glm::vec3 perp = glm::cross(fwd, toCam);
+				const float pLen = glm::length(perp);
+				if (pLen > 0.0001f)
+					perp /= pLen;
+				else
+					perp = side;
+				const float taper = 0.55f + 0.45f * env;
+				const glm::vec3 off = perp * (halfWidth * taper);
+				glVertex3f(p.x - off.x, p.y - off.y, p.z - off.z);
+				glVertex3f(p.x + off.x, p.y + off.y, p.z + off.z);
 			}
 			glEnd();
-		}
+		};
 
-		glLineWidth(1.0f);
+		// Outer colored energy halo + bright white-hot core + secondary jagged fork for Force Lightning.
+		drawRibbon(_jagged ? 0.095f : 0.13f, _r, _g, _b, 0.65f, 0.0f, 0.22f);
+		drawRibbon(_jagged ? 0.035f : 0.045f, 1.0f, 1.0f, 1.0f, 0.92f, 0.0f, 0.22f);
+		if (_jagged)
+			drawRibbon(0.045f, _r * 0.85f + 0.15f, _g * 0.85f + 0.15f, _b * 0.85f + 0.15f, 0.48f, 2.7f, 0.34f);
+
 		glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
 		glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+		if (restoreFogColor)
+			glFogfv(GL_FOG_COLOR, prevFogColor);
+		if (wasAlphaTest)
+			glEnable(GL_ALPHA_TEST);
+		if (wasCull)
+			glEnable(GL_CULL_FACE);
 		glDepthMask(GL_TRUE);
 		glEnable(GL_TEXTURE_2D);
 	}

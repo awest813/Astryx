@@ -223,6 +223,13 @@ public:
 		MeshData();
 	};
 
+	struct FlareElement {
+		TextureHandle texture;
+		float size { 1.0f };
+		float position { 1.0f };
+		float colorShift[3] { 0.0f, 0.0f, 0.0f };
+	};
+
 	struct Light {
 		float color[3];      ///< Light RGB color.
 		float radius;        ///< Attenuation radius in world units.
@@ -231,6 +238,9 @@ public:
 		bool ambientOnly;    ///< Ambient-only fill light.
 		bool dynamic;        ///< Dynamic flag.
 		bool affectDynamic;  ///< Affects dynamic objects (creatures, doors, placeables).
+		float flareRadius;   ///< Lens flare visibility radius in world units (0 = default).
+		bool generateFlare;  ///< Whether this light generates a lens flare.
+		std::vector<FlareElement> flares; ///< Parsed Odyssey MDL lens flare elements.
 
 		Light();
 	};
@@ -432,6 +442,7 @@ private:
 	void renderGeometryEnvMappedUnder(Mesh &mesh);
 	void renderGeometryEnvMappedOver(Mesh &mesh);
 	void renderEmitter(const Emitter &emitter);
+	void renderLensFlare(const Light &light);
 
 	static bool renderableMesh(Mesh *mesh);
 

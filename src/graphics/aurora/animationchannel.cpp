@@ -115,6 +115,11 @@ void AnimationChannel::playDefaultAnimation() {
 void AnimationChannel::manageAnimations(float dt) {
 	_manageMutex.lock();
 
+	if (!std::isfinite(dt) || dt < 0.0f)
+		dt = 0.0f;
+	else if (dt > 0.25f)
+		dt = 0.25f;
+
 	float lastFrame = _animationLoopTime;
 	float nextFrame = _animationLoopTime + _animationSpeed * dt;
 
@@ -140,8 +145,16 @@ void AnimationChannel::manageAnimations(float dt) {
 	// The animation has run its requested course: return to the default animation.
 	if (_animationLength >= 0.0f && _animationTime >= _animationLength) {
 		playDefaultAnimationInternal();
-		setCurrentAnimation(_nextAnimation);
-		_nextAnimation = 0;
+		if (_nextAnimation) {
+			setCurrentAnimation(_nextAnimation);
+			_nextAnimation = 0;
+		} else {
+			// playDefaultAnimationInternal() kept the already-active default animation:
+			// keep it playing seamlessly instead of clearing _currentAnimation to nullptr.
+			_animationTime = 0.0f;
+			_animationLoopTime = 0.0f;
+			_animationLength = -1.0f;
+		}
 
 		if (_currentAnimation)
 			_currentAnimation->update(_model, 0.0f, 0.0f, _modelNodeMap);
