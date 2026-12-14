@@ -46,7 +46,8 @@ private:
 
 	void loadSettings();
 	void applyVolume(const Common::UString &sliderTag, const Common::UString &labelTag,
-	                 const Common::UString &configKey, int soundType, float value);
+	                 const Common::UString &configKey, int soundType, float value,
+	                 bool persist = true);
 };
 
 } // End of namespace KotOR

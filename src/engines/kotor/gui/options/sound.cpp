@@ -53,22 +53,23 @@ OptionsSoundMenu::~OptionsSoundMenu() {
 
 void OptionsSoundMenu::loadSettings() {
 	applyVolume("SLI_MUSIC", "LBL_MUSIC", "volume_music", Sound::kSoundTypeMusic,
-	            static_cast<float>(ConfigMan.getDouble("volume_music", 1.0)));
+	            static_cast<float>(ConfigMan.getDouble("volume_music", 1.0)), false);
 	applyVolume("SLI_VO",    "LBL_VO",    "volume_voice", Sound::kSoundTypeVoice,
-	            static_cast<float>(ConfigMan.getDouble("volume_voice", 1.0)));
+	            static_cast<float>(ConfigMan.getDouble("volume_voice", 1.0)), false);
 	applyVolume("SLI_FX",    "LBL_FX",    "volume_sfx",   Sound::kSoundTypeSFX,
-	            static_cast<float>(ConfigMan.getDouble("volume_sfx",   1.0)));
+	            static_cast<float>(ConfigMan.getDouble("volume_sfx",   1.0)), false);
 	applyVolume("SLI_MOVIE", "LBL_MOVIE", "volume_video", Sound::kSoundTypeVideo,
-	            static_cast<float>(ConfigMan.getDouble("volume_video", 1.0)));
+	            static_cast<float>(ConfigMan.getDouble("volume_video", 1.0)), false);
 }
 
 void OptionsSoundMenu::applyVolume(const Common::UString &sliderTag, const Common::UString &labelTag,
-                                   const Common::UString &configKey, int soundType, float value) {
+                                   const Common::UString &configKey, int soundType, float value,
+                                   bool persist) {
 	value = CLIP(value, 0.0f, 1.0f);
 	if (Odyssey::WidgetSlider *slider = getSlider(sliderTag))
 		slider->setValue(value);
 
-	ConfigMan.setDouble(configKey, static_cast<double>(value), true);
+	ConfigMan.setDouble(configKey, static_cast<double>(value), persist);
 	SoundMan.setTypeGain(static_cast<Sound::SoundType>(soundType), value);
 
 	if (Odyssey::WidgetLabel *lbl = getLabel(labelTag)) {

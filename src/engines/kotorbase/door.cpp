@@ -34,6 +34,7 @@
 #include "src/aurora/gff3writer.h"
 #include "src/aurora/2dafile.h"
 #include "src/aurora/2dareg.h"
+#include "src/aurora/nwscript/objectman.h"
 
 #include "src/graphics/aurora/model.h"
 
@@ -231,10 +232,14 @@ bool Door::open(Object *opener) {
 		                    ((_module && _module->getInventoryOf(*creature).hasItem(_keyTag)) ||
 		                     creature->getInventory().hasItem(_keyTag));
 		if (hasKey) {
+			const uint32_t doorID = getID();
 			_locked = false;
 			if (_module)
 				_module->showFloatingText(this, "Unlocked");
 			runScript(kScriptUnlock, this, opener);
+			// The OnUnlock script may have destroyed the door.
+			if (ObjectMan.findObject(doorID) != static_cast<Aurora::NWScript::Object *>(this))
+				return true;
 		} else {
 			if (creature)
 				creature->setBlockingDoor(this);
