@@ -118,6 +118,7 @@ private:
 	bool _cinematic { false };
 
 	float _shakeTime { 0.0f };
+	float _shakeDuration { 0.0f };
 	float _shakeIntensity { 0.0f };
 
 	glm::vec3 _target;

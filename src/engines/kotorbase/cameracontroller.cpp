@@ -34,6 +34,7 @@
 
 #include "src/graphics/camera.h"
 #include "src/graphics/graphics.h"
+#include "src/graphics/windowman.h"
 #include "src/graphics/aurora/model.h"
 #include "src/graphics/aurora/modelnode.h"
 
@@ -126,7 +127,10 @@ void CameraController::updateTarget() {
 }
 
 void CameraController::updateCameraStyle() {
-	const Area::CameraStyle &style = _module->getCurrentArea()->getCameraStyle();
+	Area *area = _module ? _module->getCurrentArea() : nullptr;
+	if (!area)
+		return;
+	const Area::CameraStyle &style = area->getCameraStyle();
 
 	_distance = style.distance;
 	_pitch = style.pitch;
@@ -287,6 +291,9 @@ void CameraController::processRotation(float frameTime) {
 	}
 	_deathCamActive = false;
 
+	if (!WindowMan.hasInputFocus())
+		stopMovement();
+
 	// Smooth keyboard rotation using camerastyle.2da rotation speed with OG accel/decel.
 	float maxTurnRateDeg = 180.0f;
 	if (Area *area = _module->getCurrentArea()) {
@@ -428,11 +435,12 @@ void CameraController::processMovement(float frameTime) {
 	glm::vec3 actualPosition = getCameraPosition(_actualDistance);
 
 	if (_shakeTime > 0.0f) {
-		_shakeTime -= frameTime;
-		// Pseudo-random jitter in [-1, 1] * intensity, using the engine RNG.
-		actualPosition.x += RNG.getNext(-1.0f, 1.0f) * _shakeIntensity;
-		actualPosition.y += RNG.getNext(-1.0f, 1.0f) * _shakeIntensity;
-		actualPosition.z += RNG.getNext(-1.0f, 1.0f) * _shakeIntensity;
+		_shakeTime = MAX(_shakeTime - frameTime, 0.0f);
+		const float decay = (_shakeDuration > 0.0f) ? CLIP(_shakeTime / _shakeDuration, 0.0f, 1.0f) : 1.0f;
+		const float mag = _shakeIntensity * decay;
+		actualPosition.x += RNG.getNext(-1.0f, 1.0f) * mag;
+		actualPosition.y += RNG.getNext(-1.0f, 1.0f) * mag;
+		actualPosition.z += RNG.getNext(-1.0f, 1.0f) * mag;
 	}
 
 	CameraMan.setPosition(actualPosition.x, actualPosition.y, actualPosition.z);
@@ -440,8 +448,11 @@ void CameraController::processMovement(float frameTime) {
 }
 
 void CameraController::shake(float duration, float intensity) {
-	_shakeTime = duration;
-	_shakeIntensity = intensity;
+	if (duration <= 0.0f || intensity <= 0.0f)
+		return;
+	_shakeTime = MAX(_shakeTime, duration);
+	_shakeDuration = MAX(_shakeDuration, _shakeTime);
+	_shakeIntensity = MAX(_shakeIntensity, intensity);
 }
 
 void CameraController::stopMovement() {
@@ -796,9 +807,11 @@ void CameraController::applyView(const glm::vec3 &position, const glm::vec3 &dir
 
 	glm::vec3 shaken = position;
 	if (_shakeTime > 0.0f) {
-		shaken.x += RNG.getNext(-1.0f, 1.0f) * _shakeIntensity;
-		shaken.y += RNG.getNext(-1.0f, 1.0f) * _shakeIntensity;
-		shaken.z += RNG.getNext(-1.0f, 1.0f) * _shakeIntensity;
+		const float decay = (_shakeDuration > 0.0f) ? CLIP(_shakeTime / _shakeDuration, 0.0f, 1.0f) : 1.0f;
+		const float mag = _shakeIntensity * decay;
+		shaken.x += RNG.getNext(-1.0f, 1.0f) * mag;
+		shaken.y += RNG.getNext(-1.0f, 1.0f) * mag;
+		shaken.z += RNG.getNext(-1.0f, 1.0f) * mag;
 	}
 
 	CameraMan.setPosition(shaken.x, shaken.y, shaken.z);
@@ -808,7 +821,7 @@ void CameraController::applyView(const glm::vec3 &position, const glm::vec3 &dir
 
 void CameraController::updateCinematic(float frameTime) {
 	if (_shakeTime > 0.0f)
-		_shakeTime -= frameTime;
+		_shakeTime = MAX(_shakeTime - frameTime, 0.0f);
 
 	if (_holding) {
 		_holdTime -= frameTime;
@@ -846,8 +859,10 @@ void CameraController::updateCinematic(float frameTime) {
 		float t = CLIP(_blendTime / _blendDuration, 0.0f, 1.0f);
 		const float smooth = t * t * (3.0f - 2.0f * t);
 
-		const glm::vec3 fromDirection = glm::normalize(_blendFromDirection);
-		const glm::vec3 toDirection   = glm::normalize(direction);
+		const float fromLen = glm::length(_blendFromDirection);
+		const float toLen   = glm::length(direction);
+		const glm::vec3 fromDirection = (fromLen > 0.0001f) ? (_blendFromDirection / fromLen) : glm::vec3(0.0f, 1.0f, 0.0f);
+		const glm::vec3 toDirection   = (toLen > 0.0001f)   ? (direction / toLen)             : fromDirection;
 
 		position  = _blendFromPosition + (position - _blendFromPosition) * smooth;
 		direction = fromDirection + (toDirection - fromDirection) * smooth;
