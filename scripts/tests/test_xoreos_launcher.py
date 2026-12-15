@@ -239,6 +239,38 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(launcher.error_excerpt(output), "ERROR: Unable to detect the game\nERROR: more")
         self.assertEqual(launcher.error_excerpt("only status\n"), "only status")
 
+    def test_extra_args_and_volumes_in_command(self) -> None:
+        options = launcher.LaunchOptions(
+            1920, 1080, False, False, True,
+            volume=0.8, volume_music=0.5, extra_args='--debug=All:1 --debuggl=true',
+        )
+        command = launcher.build_command("xoreos", path="/g/kotor", options=options, remember=False)
+        self.assertIn("--volume=0.80", command)
+        self.assertIn("--volume_music=0.50", command)
+        self.assertIn("--debug=All:1", command)
+        self.assertIn("--debuggl=true", command)
+
+        saved_cmd = launcher.build_command("xoreos", target="kotor", options=options)
+        self.assertEqual(saved_cmd, ["xoreos", "kotor", "--errordialog=false", "--debug=All:1", "--debuggl=true"])
+
+    def test_parse_helpers(self) -> None:
+        self.assertTrue(launcher.parse_bool_config("true"))
+        self.assertTrue(launcher.parse_bool_config("1"))
+        self.assertFalse(launcher.parse_bool_config("false"))
+        self.assertTrue(launcher.parse_bool_config("", default=True))
+        self.assertAlmostEqual(launcher.parse_float_config("0.65"), 0.65)
+        self.assertEqual(launcher.parse_float_config("2.5"), 1.0)
+        self.assertEqual(launcher.parse_float_config("bad", default=0.75), 0.75)
+        self.assertEqual(launcher.parse_int_config("4"), 4)
+        self.assertEqual(launcher.parse_int_config("bad", default=2), 2)
+
+    def test_describe_engine_and_saves_dir(self) -> None:
+        self.assertEqual(launcher.describe_engine(None), "Not built yet")
+        fake_bin = Path("F:/Astryx/build-vcpkg-portable/bin/Debug/xoreos.exe")
+        desc = launcher.describe_engine(fake_bin)
+        self.assertIn("Debug", desc)
+        self.assertIn("build-vcpkg-portable", desc)
+
 
 if __name__ == "__main__":
     unittest.main()
